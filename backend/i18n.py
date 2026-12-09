@@ -331,6 +331,68 @@ UI = {
     "phone_mode": {"en": "Basic phone", "te": "సాధారణ ఫోన్", "hi": "साधारण फ़ोन", "kn": "ಸಾಮಾನ್ಯ ಫೋನ್"},
 }
 
+# Vaido: what the patient hears at the counter and on calls. Built only from these templates plus the
+# medicine rows the pharmacist confirmed. No dose advice, no disease name in a call's first sentence.
+VAIDO = {
+    "consent_line": {
+        "en": "This is {pharmacy}. With your permission, we will call this phone to remind you about your medicines "
+              "and refills. If you agree, we will also tell your family when needed. You can stop the calls any time "
+              "by pressing 9 on any call. Is that okay?",
+        "te": "ఇది {pharmacy}. మీ అనుమతితో, మీ మందులు మరియు రీఫిల్ గురించి గుర్తు చేయడానికి ఈ ఫోన్‌కు కాల్ చేస్తాము. "
+              "మీరు ఒప్పుకుంటే, అవసరమైనప్పుడు మీ కుటుంబానికి కూడా తెలియజేస్తాము. ఏ కాల్‌లోనైనా 9 నొక్కి ఎప్పుడైనా ఆపవచ్చు. మీకు సరేనా?",
+        "hi": "यह {pharmacy} है. आपकी अनुमति से, हम आपकी दवाइयों और रीफ़िल की याद दिलाने के लिए इस फ़ोन पर कॉल करेंगे. "
+              "आप चाहें तो ज़रूरत पड़ने पर आपके परिवार को भी बताएँगे. किसी भी कॉल पर 9 दबाकर आप कभी भी रोक सकते हैं. क्या यह ठीक है?",
+        "kn": "ಇದು {pharmacy}. ನಿಮ್ಮ ಅನುಮತಿಯೊಂದಿಗೆ, ನಿಮ್ಮ ಮಾತ್ರೆಗಳು ಮತ್ತು ರೀಫಿಲ್ ಬಗ್ಗೆ ನೆನಪಿಸಲು ಈ ಫೋನ್‌ಗೆ ಕರೆ ಮಾಡುತ್ತೇವೆ. "
+              "ನೀವು ಒಪ್ಪಿದರೆ, ಅಗತ್ಯವಿದ್ದಾಗ ನಿಮ್ಮ ಕುಟುಂಬಕ್ಕೂ ತಿಳಿಸುತ್ತೇವೆ. ಯಾವುದೇ ಕರೆಯಲ್ಲಿ 9 ಒತ್ತಿ ಯಾವಾಗ ಬೇಕಾದರೂ ನಿಲ್ಲಿಸಬಹುದು. ನಿಮಗೆ ಸರಿಯೇ?",
+    },
+    "sched_intro": {
+        "en": "{pharmacy}. Here is your medicine schedule, as your doctor and pharmacist decided.",
+        "te": "{pharmacy}. మీ డాక్టర్ మరియు ఫార్మసిస్ట్ నిర్ణయించిన ప్రకారం, మీ మందుల వివరాలు ఇవి.",
+        "hi": "{pharmacy}. आपके डॉक्टर और फ़ार्मासिस्ट ने जो तय किया है, उसके अनुसार आपकी दवाइयाँ ये हैं.",
+        "kn": "{pharmacy}. ನಿಮ್ಮ ಡಾಕ್ಟರ್ ಮತ್ತು ಫಾರ್ಮಸಿಸ್ಟ್ ನಿರ್ಧರಿಸಿದಂತೆ, ನಿಮ್ಮ ಮಾತ್ರೆಗಳ ವಿವರ ಇಲ್ಲಿದೆ.",
+    },
+    "sched_med": {
+        "en": "{name}: {times}, {food}, {duration}.",
+        "te": "{name}: {times}, {food}, {duration}.",
+        "hi": "{name}: {times}, {food}, {duration}.",
+        "kn": "{name}: {times}, {food}, {duration}.",
+    },
+    "part_morning": {"en": "morning", "te": "ఉదయం", "hi": "सुबह", "kn": "ಬೆಳಿಗ್ಗೆ"},
+    "part_afternoon": {"en": "afternoon", "te": "మధ్యాహ్నం", "hi": "दोपहर", "kn": "ಮಧ್ಯಾಹ್ನ"},
+    "part_night": {"en": "night", "te": "రాత్రి", "hi": "रात", "kn": "ರಾತ್ರಿ"},
+    "part_count": {"en": "{part}, {n} tablets", "te": "{part} {n} మాత్రలు", "hi": "{part} {n} गोलियाँ",
+                   "kn": "{part} {n} ಮಾತ್ರೆಗಳು"},
+    "every_day": {"en": "every day", "te": "ప్రతి రోజూ", "hi": "हर रोज़", "kn": "ಪ್ರತಿ ದಿನ"},
+    "for_days": {"en": "for {n} days", "te": "{n} రోజుల పాటు", "hi": "{n} दिन तक", "kn": "{n} ದಿನಗಳವರೆಗೆ"},
+    # Rule: antibiotics are always "exactly as prescribed for N days", never "stop when you feel better".
+    "antibiotic_exact": {
+        "en": "Take {name} exactly as your doctor prescribed, for {n} days.",
+        "te": "{name} మీ డాక్టర్ రాసినట్లే సరిగ్గా {n} రోజులు వేసుకోండి.",
+        "hi": "{name} डॉक्टर ने जैसा लिखा है, ठीक वैसे ही {n} दिन तक लीजिए.",
+        "kn": "{name} ನಿಮ್ಮ ಡಾಕ್ಟರ್ ಬರೆದಂತೆಯೇ ಸರಿಯಾಗಿ {n} ದಿನ ತೆಗೆದುಕೊಳ್ಳಿ.",
+    },
+    "sched_outro_calls": {
+        "en": "Vaido will call you on this phone. If you have a problem, press 2 on the call and your pharmacist "
+              "will call you.",
+        "te": "వైదో ఈ ఫోన్‌కు కాల్ చేస్తుంది. ఏదైనా సమస్య ఉంటే, కాల్‌లో 2 నొక్కండి, మీ ఫార్మసిస్ట్ మీకు కాల్ చేస్తారు.",
+        "hi": "वैदो इस फ़ोन पर कॉल करेगा. कोई परेशानी हो तो कॉल पर 2 दबाइए, आपके फ़ार्मासिस्ट आपको कॉल करेंगे.",
+        "kn": "ವೈದೋ ಈ ಫೋನ್‌ಗೆ ಕರೆ ಮಾಡುತ್ತದೆ. ಏನಾದರೂ ತೊಂದರೆ ಇದ್ದರೆ, ಕರೆಯಲ್ಲಿ 2 ಒತ್ತಿ, ನಿಮ್ಮ ಫಾರ್ಮಸಿಸ್ಟ್ ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತಾರೆ.",
+    },
+    "sched_outro_nocalls": {
+        "en": "If anything is unclear, please ask your pharmacist.",
+        "te": "ఏదైనా అర్థం కాకపోతే, దయచేసి మీ ఫార్మసిస్ట్‌ను అడగండి.",
+        "hi": "कुछ भी समझ न आए तो कृपया अपने फ़ार्मासिस्ट से पूछिए.",
+        "kn": "ಏನಾದರೂ ಅರ್ಥವಾಗದಿದ್ದರೆ, ದಯವಿಟ್ಟು ನಿಮ್ಮ ಫಾರ್ಮಸಿಸ್ಟ್ ಅವರನ್ನು ಕೇಳಿ.",
+    },
+}
+
+
+def v(key: str, lang: str, **kw) -> str:
+    """A Vaido phrase in the patient's language (English if a translation is missing)."""
+    text = _pick(VAIDO, key, lang)
+    return text.format(**kw) if kw else text
+
+
 EXAMPLES = {
     "en": ["Which tablet at night?", "Capsule before food?", "What is the BP tablet for?"],
     "te": ["రాత్రి ఏ మాత్ర?", "క్యాప్సూల్ భోజనానికి ముందా?", "బీపీ మాత్ర ఎందుకు?"],
@@ -414,4 +476,5 @@ def strings(lang: str) -> dict:
         "phrases": {k: _pick(PHRASES, k, lang) for k in PHRASES},
         "examples": EXAMPLES[lang],
         "food": {k: _pick(FOOD, k, lang) for k in FOOD},
+        "vaido": {k: _pick(VAIDO, k, lang) for k in VAIDO},
     }

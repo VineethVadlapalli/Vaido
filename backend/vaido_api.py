@@ -1,18 +1,36 @@
 """Vaido API: pharmacy counter, calls, refills, owner dashboard.
 
 Mounted by main.py. Vaido never gives medical advice: every patient-facing sentence is built from
-templates plus what the doctor and pharmacist confirmed. Nothing here calculates or changes a dose.
+i18n templates plus the rows the pharmacist confirmed. Nothing here calculates or changes a dose.
+All scheduling uses the demo clock (clock_now), never the wall clock directly.
 """
+import json
+import re
+import uuid
+from datetime import date, datetime, timedelta
 from pathlib import Path
+from typing import Literal
+from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter
+from fastapi import APIRouter, File, Form, UploadFile
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, Field, field_validator
 
-from .vaido_db import VaidoDB
+from . import i18n, vaido_meds
+from .vaido_db import VaidoDB, loads
 
 router = APIRouter()
 db: VaidoDB | None = None
 
+IST = ZoneInfo("Asia/Kolkata")
 MEDICAL_ADVICE_LINE = "Vaido does not give medical advice. It repeats what your doctor and pharmacist decided."
+LANGS = ("te", "kn", "hi", "en")
+PURPOSES = ("reminders", "refill_calls", "family_alerts")
+CALL_PURPOSES = ("reminders", "refill_calls")
+WELCOME_DELAY_MIN = 2
+CHRONIC_CHECK_WEEKS = 8
+DOSE_CHECK_TIME = {"night": "20:30", "afternoon": "14:30", "morning": "09:30"}  # 30 min after the latest dose
+MAX_PHOTO_BYTES = 8 * 1024 * 1024
 
 
 def init(path: str | Path) -> VaidoDB:
@@ -21,10 +39,422 @@ def init(path: str | Path) -> VaidoDB:
     return db
 
 
+def err(code: str, status: int = 422, **extra) -> JSONResponse:
+    return JSONResponse({"error": code, **extra}, status_code=status)
+
+
+# ------------------------------------------------------------------ demo clock
+
+def clock_offset() -> int:
+    row = db.one("SELECT offset_minutes FROM clock WHERE id = 1")
+    return row["offset_minutes"] if row else 0
+
+
+def clock_now() -> datetime:
+    """Demo time: real IST time plus the demo offset (Phase 2 adds the +1 day / +7 days controls)."""
+    real = datetime.now(IST).replace(tzinfo=None, microsecond=0)
+    return real + timedelta(minutes=clock_offset())
+
+
+def clock_today() -> date:
+    return clock_now().date()
+
+
+def iso(dt: datetime) -> str:
+    return dt.strftime("%Y-%m-%dT%H:%M:%S")
+
+
+@router.get("/api/clock")
+def clock():
+    now = clock_now()
+    return {"now": iso(now), "today": now.date().isoformat(), "offset_minutes": clock_offset()}
+
+
+# ------------------------------------------------------------------ basics
+
 @router.get("/api/pharmacy")
 def pharmacy():
     """The pharmacy (chain) and its stores, for the role switcher's store picker."""
     p = db.pharmacy()
     for s in p["stores"]:
-        s["patients"] = db.one("SELECT COUNT(*) AS n FROM patients WHERE store_id = ?", (s["id"],))["n"]
+        s["patients"] = db.one("SELECT COUNT(*) AS n FROM patients WHERE store_id = ? AND enrolled_at IS NOT NULL",
+                               (s["id"],))["n"]
     return p
+
+
+def store_or_none(store_id: int) -> dict | None:
+    return db.one("SELECT s.*, p.name AS pharmacy_name FROM stores s JOIN pharmacies p ON p.id = s.pharmacy_id "
+                  "WHERE s.id = ?", (store_id,))
+
+
+@router.get("/api/counter/options")
+def counter_options():
+    return {"medicines": vaido_meds.options(), "languages": [{"id": k, **i18n.LANGS[k]} for k in LANGS],
+            "purposes": list(PURPOSES), "age_bands": ["under 40", "40-59", "60+"]}
+
+
+class ParseIn(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
+
+
+@router.post("/api/counter/parse")
+def counter_parse(body: ParseIn):
+    """Typed or spoken prescription lines -> draft rows (local rules, no AI). The pharmacist confirms each row."""
+    return {"rows": vaido_meds.parse_text(body.text)}
+
+
+# ------------------------------------------------------------------ medicine rows + spoken schedule
+
+class MedRow(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    strength: str = Field("", max_length=30)
+    morning: int = Field(0, ge=0, le=4)
+    afternoon: int = Field(0, ge=0, le=4)
+    night: int = Field(0, ge=0, le=4)
+    food_timing: Literal["before", "after", "any"] = "after"
+    duration_days: int | None = Field(None, ge=1, le=365)
+    is_antibiotic: bool = False
+    is_chronic: bool = False
+    pack_size: int | None = Field(None, ge=1, le=1000)
+    unit_price: float | None = Field(None, ge=0, le=100000)
+    confirmed: bool = False
+
+
+def row_problems(m: MedRow) -> list[str]:
+    out = []
+    if m.morning + m.afternoon + m.night == 0:
+        out.append("no_dose_time")
+    if m.is_antibiotic and not m.duration_days:
+        out.append("antibiotic_needs_days")
+    if not m.is_chronic and not m.duration_days:
+        out.append("days_or_chronic")
+    if m.is_antibiotic and m.is_chronic:
+        out.append("antibiotic_and_chronic")
+    return out
+
+
+def spoken_name(m: dict) -> str:
+    return f"{m['name']} {m['strength']}".strip()
+
+
+def times_phrase(m: dict, lang: str) -> str:
+    parts = []
+    for part in ("morning", "afternoon", "night"):
+        n = m[part]
+        if n:
+            word = i18n.v(f"part_{part}", lang)
+            parts.append(word if n == 1 else i18n.v("part_count", lang, part=word, n=n))
+    return i18n.join(parts, lang, article=False)
+
+
+def schedule_text(meds: list[dict], lang: str, pharmacy_name: str, calls: bool) -> dict:
+    """Everything the patient hears at the counter, assembled only from confirmed rows + templates."""
+    lines = [i18n.v("sched_intro", lang, pharmacy=pharmacy_name)]
+    for m in meds:
+        duration = (i18n.v("for_days", lang, n=m["duration_days"]) if m.get("duration_days")
+                    else i18n.v("every_day", lang))
+        lines.append(i18n.v("sched_med", lang, name=spoken_name(m), times=times_phrase(m, lang),
+                            food=i18n.food(m["food_timing"], lang), duration=duration))
+        if m.get("is_antibiotic") and m.get("duration_days"):
+            lines.append(i18n.v("antibiotic_exact", lang, name=m["name"], n=m["duration_days"]))
+    lines.append(i18n.v("sched_outro_calls" if calls else "sched_outro_nocalls", lang))
+    return {"lang": lang, "lines": lines, "text": " ".join(lines)}
+
+
+class ScheduleIn(BaseModel):
+    store_id: int
+    language: Literal["te", "kn", "hi", "en"]
+    medicines: list[MedRow] = Field(min_length=1, max_length=15)
+    calls: bool = True
+
+
+@router.post("/api/counter/schedule-text")
+def counter_schedule_text(body: ScheduleIn):
+    s = store_or_none(body.store_id)
+    if not s:
+        return err("store_not_found", 404)
+    return schedule_text([m.model_dump() for m in body.medicines], body.language, s["pharmacy_name"], body.calls)
+
+
+@router.get("/api/consent-line")
+def consent_line(store_id: int, lang: str = "te"):
+    s = store_or_none(store_id)
+    if not s:
+        return err("store_not_found", 404)
+    lang = lang if lang in LANGS else "en"
+    return {"lang": lang, "text": i18n.v("consent_line", lang, pharmacy=s["pharmacy_name"]),
+            "english": i18n.v("consent_line", "en", pharmacy=s["pharmacy_name"])}
+
+
+# ------------------------------------------------------------------ patients
+
+def norm_phone(raw: str) -> str | None:
+    digits = re.sub(r"\D", "", raw or "")
+    if len(digits) == 12 and digits.startswith("91"):
+        digits = digits[2:]
+    if len(digits) == 11 and digits.startswith("0"):
+        digits = digits[1:]
+    return f"+91{digits}" if re.fullmatch(r"[6-9]\d{9}", digits) else None
+
+
+class FamilyIn(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    relation: str = Field("", max_length=30)
+    phone: str
+    language: Literal["te", "kn", "hi", "en"] = "en"
+
+
+class PatientIn(BaseModel):
+    store_id: int
+    name: str = Field(min_length=1, max_length=60)
+    phone: str
+    language: Literal["te", "kn", "hi", "en"]
+    age_band: str = Field("", max_length=20)
+    has_smartphone: bool = False
+    family: FamilyIn | None = None
+
+    @field_validator("name")
+    @classmethod
+    def strip_name(cls, v: str) -> str:
+        return v.strip()
+
+
+@router.post("/api/patients")
+def create_patient(body: PatientIn):
+    """Create the patient, or update them if this store already has the phone number (re-enrolment)."""
+    if not store_or_none(body.store_id):
+        return err("store_not_found", 404)
+    phone = norm_phone(body.phone)
+    if not phone:
+        return err("bad_phone", field="phone")
+    fam_phone = None
+    if body.family:
+        fam_phone = norm_phone(body.family.phone)
+        if not fam_phone:
+            return err("bad_phone", field="family.phone")
+    existing = db.one("SELECT id FROM patients WHERE store_id = ? AND phone = ?", (body.store_id, phone))
+    with db.conn() as c:
+        if existing:
+            pid = existing["id"]
+            c.execute("UPDATE patients SET name=?, language=?, age_band=?, has_smartphone=? WHERE id=?",
+                      (body.name, body.language, body.age_band, int(body.has_smartphone), pid))
+        else:
+            pid = c.execute("INSERT INTO patients(store_id, name, phone, language, age_band, has_smartphone) "
+                            "VALUES (?, ?, ?, ?, ?, ?)",
+                            (body.store_id, body.name, phone, body.language, body.age_band,
+                             int(body.has_smartphone))).lastrowid
+        if body.family:
+            c.execute("DELETE FROM family_contacts WHERE patient_id = ?", (pid,))
+            c.execute("INSERT INTO family_contacts(patient_id, name, relation, phone, language) VALUES (?, ?, ?, ?, ?)",
+                      (pid, body.family.name.strip(), body.family.relation, fam_phone, body.family.language))
+    return {"id": pid, "phone": phone, "existing": bool(existing)}
+
+
+def active_consent(patient_id: int) -> dict | None:
+    c = db.one("SELECT * FROM consents WHERE patient_id = ? ORDER BY id DESC LIMIT 1", (patient_id,))
+    if not c or c["withdrawn_at"]:
+        return None
+    c["purposes"] = loads(c["purposes"], {})
+    return c
+
+
+@router.get("/api/patients")
+def list_patients(store_id: int):
+    rows = db.all("""
+        SELECT p.*, (SELECT COUNT(*) FROM family_contacts f WHERE f.patient_id = p.id) AS family_count,
+               (SELECT COUNT(*) FROM medicines m JOIN prescriptions r ON r.id = m.prescription_id
+                 WHERE r.patient_id = p.id AND r.id = (SELECT MAX(id) FROM prescriptions WHERE patient_id = p.id
+                                                       AND confirmed_by_pharmacist = 1)) AS medicine_count
+        FROM patients p WHERE p.store_id = ? AND p.enrolled_at IS NOT NULL
+        ORDER BY p.enrolled_at DESC, p.id DESC LIMIT 200""", (store_id,))
+    for r in rows:
+        c = active_consent(r["id"])
+        r["consent"] = c["purposes"] if c else None
+    return {"patients": rows}
+
+
+# ------------------------------------------------------------------ prescriptions
+
+def photo_dir() -> Path:
+    d = db.path.parent / "rx_photos"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+@router.post("/api/prescriptions")
+async def create_prescription(patient_id: int = Form(...), doctor_name: str = Form(""),
+                              photo: UploadFile | None = File(None)):
+    if not db.one("SELECT id FROM patients WHERE id = ?", (patient_id,)):
+        return err("patient_not_found", 404)
+    photo_path = None
+    if photo is not None and photo.filename:
+        if not (photo.content_type or "").startswith("image/"):
+            return err("photo_not_image")
+        data = await photo.read()
+        if len(data) > MAX_PHOTO_BYTES:
+            return err("photo_too_large")
+        ext = {"image/png": ".png", "image/webp": ".webp"}.get(photo.content_type, ".jpg")
+        name = f"{uuid.uuid4().hex}{ext}"
+        (photo_dir() / name).write_bytes(data)
+        photo_path = name
+    with db.conn() as c:
+        rid = c.execute("INSERT INTO prescriptions(patient_id, doctor_name, photo_path) VALUES (?, ?, ?)",
+                        (patient_id, doctor_name.strip()[:80], photo_path)).lastrowid
+    return {"id": rid, "photo": bool(photo_path)}
+
+
+@router.get("/api/prescriptions/{rx_id}/photo")
+def prescription_photo(rx_id: int):
+    r = db.one("SELECT photo_path FROM prescriptions WHERE id = ?", (rx_id,))
+    if not r or not r["photo_path"]:
+        return err("no_photo", 404)
+    return FileResponse(photo_dir() / Path(r["photo_path"]).name)
+
+
+class ConfirmIn(BaseModel):
+    confirmed_by: str = Field(min_length=1, max_length=60)
+    medicines: list[MedRow] = Field(min_length=1, max_length=15)
+
+
+def default_pack(m: MedRow) -> int:
+    per_day = m.morning + m.afternoon + m.night
+    return per_day * (m.duration_days or 30)
+
+
+@router.post("/api/prescriptions/{rx_id}/confirm")
+def confirm_prescription(rx_id: int, body: ConfirmIn):
+    """The pharmacist confirms every row. Unconfirmed or incomplete rows are rejected, nothing is guessed."""
+    rx = db.one("SELECT * FROM prescriptions WHERE id = ?", (rx_id,))
+    if not rx:
+        return err("prescription_not_found", 404)
+    unconfirmed = [i for i, m in enumerate(body.medicines) if not m.confirmed]
+    if unconfirmed:
+        return err("row_not_confirmed", rows=unconfirmed)
+    problems = {i: p for i, m in enumerate(body.medicines) if (p := row_problems(m))}
+    if problems:
+        return err("row_incomplete", rows=problems)
+    with db.conn() as c:
+        c.execute("DELETE FROM medicines WHERE prescription_id = ?", (rx_id,))
+        for m in body.medicines:
+            c.execute("INSERT INTO medicines(prescription_id, name, strength, morning, afternoon, night, food_timing, "
+                      "duration_days, is_antibiotic, is_chronic, pack_size, unit_price) "
+                      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                      (rx_id, m.name.strip(), m.strength.strip(), m.morning, m.afternoon, m.night, m.food_timing,
+                       m.duration_days, int(m.is_antibiotic), int(m.is_chronic), m.pack_size or default_pack(m),
+                       m.unit_price))
+        c.execute("UPDATE prescriptions SET confirmed_by_pharmacist = 1, confirmed_at = ? WHERE id = ?",
+                  (iso(clock_now()), rx_id))
+    return {"ok": True, "id": rx_id, "medicines": len(body.medicines), "confirmed_by": body.confirmed_by}
+
+
+# ------------------------------------------------------------------ consent
+
+class Purposes(BaseModel):
+    reminders: bool = False
+    refill_calls: bool = False
+    family_alerts: bool = False
+
+
+class ConsentIn(BaseModel):
+    patient_id: int
+    purposes: Purposes
+    method: Literal["verbal_at_counter", "keypress"] = "verbal_at_counter"
+    recorded_by: str = Field(min_length=1, max_length=60)
+    language: Literal["te", "kn", "hi", "en"]
+
+
+@router.post("/api/consents")
+def record_consent(body: ConsentIn):
+    """Who agreed, when, to which purposes, in which language. Family alerts need a family contact."""
+    if not db.one("SELECT id FROM patients WHERE id = ?", (body.patient_id,)):
+        return err("patient_not_found", 404)
+    purposes = body.purposes.model_dump()
+    has_family = db.one("SELECT 1 AS x FROM family_contacts WHERE patient_id = ?", (body.patient_id,))
+    note = None
+    if purposes["family_alerts"] and not has_family:
+        purposes["family_alerts"] = False
+        note = "family_alerts_ignored_no_contact"
+    now = iso(clock_now())
+    with db.conn() as c:
+        cid = c.execute("INSERT INTO consents(patient_id, purposes, method, language, recorded_by, created_at) "
+                        "VALUES (?, ?, ?, ?, ?, ?)",
+                        (body.patient_id, json.dumps(purposes), body.method, body.language, body.recorded_by, now)
+                        ).lastrowid
+    return {"id": cid, "purposes": purposes, "created_at": now, "note": note}
+
+
+# ------------------------------------------------------------------ enrol: courses + call schedule
+
+class EnrolIn(BaseModel):
+    patient_id: int
+    prescription_id: int
+    enrol_seconds: float | None = Field(None, ge=0, le=3600)
+
+
+def at(day: date, hhmm: str) -> datetime:
+    h, m = hhmm.split(":")
+    return datetime.combine(day, datetime.min.time()).replace(hour=int(h), minute=int(m))
+
+
+def dose_check_time(meds: list[dict]) -> str:
+    for part in ("night", "afternoon", "morning"):
+        if any(m[part] for m in meds):
+            return DOSE_CHECK_TIME[part]
+    return DOSE_CHECK_TIME["night"]
+
+
+def plan_dose_checks(meds: list[dict], start: date, now: datetime) -> list[datetime]:
+    """Daily during antibiotic courses, weekly for long-term medicines. One call covers all medicines."""
+    hhmm = dose_check_time(meds)
+    days: set[date] = set()
+    for m in meds:
+        if m["is_antibiotic"] and m["duration_days"]:
+            days.update(start + timedelta(days=i) for i in range(m["duration_days"]))
+        if m["is_chronic"]:
+            days.update(start + timedelta(days=7 * w) for w in range(1, CHRONIC_CHECK_WEEKS + 1))
+    return sorted(t for t in (at(d, hhmm) for d in days) if t > now)
+
+
+@router.post("/api/enrol")
+def enrol(body: EnrolIn):
+    patient = db.one("SELECT * FROM patients WHERE id = ?", (body.patient_id,))
+    if not patient:
+        return err("patient_not_found", 404)
+    rx = db.one("SELECT * FROM prescriptions WHERE id = ? AND patient_id = ?", (body.prescription_id, body.patient_id))
+    if not rx:
+        return err("prescription_not_found", 404)
+    if not rx["confirmed_by_pharmacist"]:
+        return err("prescription_not_confirmed", 409)
+    consent = active_consent(body.patient_id)
+    if not consent:
+        return err("consent_required", 409)
+    meds = db.all("SELECT * FROM medicines WHERE prescription_id = ? ORDER BY id", (rx["id"],))
+    now = clock_now()
+    today = now.date()
+    purposes = consent["purposes"]
+    may_call = any(purposes.get(p) for p in CALL_PURPOSES)
+    calls: list[tuple] = []
+    if may_call:
+        calls.append(("welcome", now + timedelta(minutes=WELCOME_DELAY_MIN)))
+    if purposes.get("reminders"):
+        calls += [("dose_check", t) for t in plan_dose_checks(meds, today, now)]
+    with db.conn() as c:
+        # re-enrolment replaces the future plan; history (answered calls) stays
+        c.execute("DELETE FROM calls WHERE patient_id = ? AND status = 'scheduled'", (body.patient_id,))
+        for m in meds:
+            c.execute("UPDATE medicines SET start_date = ? WHERE id = ?", (today.isoformat(), m["id"]))
+            if m["duration_days"]:
+                c.execute("INSERT INTO courses(medicine_id, start_date, end_date) VALUES (?, ?, ?)",
+                          (m["id"], today.isoformat(), (today + timedelta(days=m["duration_days"] - 1)).isoformat()))
+        c.executemany("INSERT INTO calls(patient_id, type, scheduled_at) VALUES (?, ?, ?)",
+                      [(body.patient_id, kind, iso(t)) for kind, t in calls])
+        c.execute("UPDATE patients SET enrolled_at = ?, enrol_seconds = ? WHERE id = ?",
+                  (iso(now), body.enrol_seconds, body.patient_id))
+    dose_checks = [t for k, t in calls if k == "dose_check"]
+    return {
+        "ok": True, "patient_id": body.patient_id, "enrolled_at": iso(now), "enrol_seconds": body.enrol_seconds,
+        "calls_scheduled": len(calls), "welcome_at": iso(calls[0][1]) if may_call else None,
+        "dose_checks": len(dose_checks), "first_dose_check": iso(dose_checks[0]) if dose_checks else None,
+        "courses": sum(1 for m in meds if m["duration_days"]),
+        "no_calls_reason": None if may_call else "no_call_consent",
+    }

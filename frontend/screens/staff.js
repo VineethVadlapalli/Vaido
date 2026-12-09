@@ -1,4 +1,4 @@
-/* Shared helpers for Vaido staff screens (counter, owner), plus their Phase 0 placeholders.
+/* Shared helpers for Vaido staff screens (counter, owner), plus the owner placeholder until Phase 6.
    The store picker in the role bar is the "which counter am I at" switch: no login in the demo. */
 const Staff = (() => {
   let cached = null;
@@ -41,23 +41,6 @@ const Staff = (() => {
 
   return { pharmacy, storeId, store };
 })();
-
-App.register('counter', {
-  staff: true,
-  wide: true,
-  async render(root) {
-    const { esc } = App;
-    await Staff.pharmacy();
-    const s = Staff.store();
-    root.innerHTML = `
-      <section class="staff">
-        <h1>🧑‍⚕️ Pharmacist counter</h1>
-        <p class="sub">${esc(s.name)} · Pharmacist ${esc(s.pharmacist_name)}</p>
-        <div class="soon">Counter enrolment (prescription → consent → play schedule → enrol) arrives in Phase 1.</div>
-        <p><a href="#pharmacist">Open the Round 2 pharmacist voice entry</a></p>
-      </section>`;
-  },
-});
 
 App.register('owner', {
   staff: true,

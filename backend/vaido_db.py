@@ -127,6 +127,10 @@ CREATE TABLE IF NOT EXISTS family_contacts (
     phone TEXT NOT NULL,
     language TEXT NOT NULL DEFAULT 'en'
 );
+CREATE TABLE IF NOT EXISTS clock (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    offset_minutes INTEGER NOT NULL DEFAULT 0
+);
 CREATE INDEX IF NOT EXISTS ix_patients_store ON patients(store_id);
 CREATE INDEX IF NOT EXISTS ix_calls_patient ON calls(patient_id, scheduled_at);
 CREATE INDEX IF NOT EXISTS ix_calls_due ON calls(status, scheduled_at);
