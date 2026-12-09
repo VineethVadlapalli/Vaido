@@ -260,6 +260,7 @@ const App = (() => {
     document.body.classList.toggle('wide', !!def.wide);
     document.body.classList.toggle('vaido', !!def.staff);
     document.body.classList.toggle('shell', shell);
+    document.body.classList.toggle('patient', shell && !def.staff);   // Round 2 patient app, skinned to match
     document.querySelectorAll('#rolebar [data-role]').forEach(a => a.classList.toggle('on', a.dataset.role === (def.role || ({ checkin: 'meds', ask: 'meds', week: 'meds', phone: 'meds', pharmacist: 'counter' }[name]) || name)));
     $('#clockbar').hidden = !def.staff || name === 'home';
     if (def.staff && name !== 'home' && typeof Staff !== 'undefined') { Staff.loadClock(); Staff.refreshInboxCount(); }

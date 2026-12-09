@@ -54,3 +54,18 @@ def test_family_is_inside_the_shared_shell():
     assert "staff: true" in js and "t('family_title')" in js   # same shell, patient text still from i18n
     app_js = client.get("/app.js").text
     assert "classList.toggle('shell', shell)" in app_js        # one sidebar on every screen
+
+
+def test_frontend_is_revalidated_so_redeploys_show_up():
+    assert client.get("/screens/family.js").headers["cache-control"] == "no-cache"
+    assert client.get("/").headers["cache-control"] == "no-cache"
+    assert "immutable" in client.get("/fonts/Inter-normal-latin.woff2").headers["cache-control"]
+
+
+def test_patient_app_uses_the_shared_skin():
+    html = client.get("/").text
+    assert html.index("icons.js") < html.index("patient-skin.js") < html.index("app.js")
+    assert "classList.toggle('patient'" in client.get("/app.js").text
+    skin = client.get("/patient-skin.js").text
+    assert "Icon.svg" in skin and "MutationObserver" in skin
+    assert "body.patient .tabs" in client.get("/vaido.css").text

@@ -31,7 +31,7 @@ body.vaido :focus-visible { outline: 3px solid var(--v-brand); outline-offset: 2
 
 /* ---------------------------------------------------------------- app shell: dark sidebar on every screen */
 body.shell { max-width: none; margin: 0; padding-left: var(--v-sidebar); }
-body.shell:not(.vaido) > :is(#topbar, #banner, #dock, main, #tabs, #footer) { width: 100%; max-width: 560px; margin-left: auto; margin-right: auto; }
+body.shell:not(.vaido) > :is(#topbar, #banner, #dock, main, #footer) { width: 100%; max-width: 1240px; margin-left: auto; margin-right: auto; }
 .rolebar { position: fixed; inset: 0 auto 0 0; z-index: 30; width: var(--v-sidebar); display: flex; flex-direction: column; gap: 4px;
   padding: 20px 14px; background: var(--v-side); color: var(--v-side-text); font-family: var(--v-font); overflow-y: auto; }
 .rb-brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 20px; text-decoration: none; color: #fff; }
@@ -472,7 +472,7 @@ body.vaido .disclaimer .shield { display: block; color: var(--v-brand); }
 .demo-left .ct-side { position: static; }
 
 /* the voice-status banner (spec: app must say "Sarvam key not set") */
-body.vaido .banner { max-width: 1240px; margin: 16px auto 0; width: calc(100% - 48px); padding: 10px 14px; border-radius: 12px; border: 0;
+body.vaido .banner, body.patient > #banner.banner { max-width: 1240px; margin: 16px auto 0; width: calc(100% - 48px); padding: 10px 14px; border-radius: 12px; border: 0;
   background: var(--v-accent-soft); color: var(--v-accent-ink); font-family: var(--v-font); font-size: 14px; font-weight: 600; text-align: left; }
 .fp-sig svg, .fp-bat svg { display: block; fill: currentColor; }
 .fp-status { align-items: center; }
@@ -554,3 +554,129 @@ body.vaido h1 { display: block; }
 .bubble-say.b1 { display: none; }
 .page-head h1 .badge { font-family: var(--v-font); font-size: 13px; vertical-align: middle; margin-left: 6px; }
 @media (max-width: 860px) { .clockbar { bottom: 80px; } .toast { bottom: 150px; } }
+
+/* ================================================================ Patient app (Round 2) in the Vaido skin
+   Same canvas, type, tokens, icons and card language as the staff screens. Large text stays: 18-22 px. */
+body.patient { background: var(--v-canvas); color: var(--v-ink); font-family: var(--v-font); font-feature-settings: "tnum" 1, "cv11" 1; }
+body.patient .pi { display: inline-grid; place-items: center; flex: none; line-height: 0; }
+body.patient .pi svg { width: 1em; height: 1em; }
+body.patient h1, body.patient h2, body.patient .btn, body.patient .look, body.patient .tabs a, body.patient .mic-label, body.patient .week-count { font-family: var(--v-font); }
+
+/* toolbar: language + voice, right-aligned like a page action row */
+body.patient .topbar { background: transparent; padding: 20px 24px 0; justify-content: flex-end; gap: 10px; }
+body.patient .topbar .chip { min-height: 40px; font-size: 15px; font-weight: 600; border: 1px solid var(--v-line); border-radius: 10px; background: var(--v-surface); color: var(--v-ink); box-shadow: 0 1px 2px rgba(15,23,42,.04); }
+body.patient .topbar .chip .pi { font-size: 18px; color: var(--v-brand); }
+body.patient .voice-chip { order: -1; margin-right: auto; font-size: 13px; font-weight: 600; color: var(--v-muted); background: var(--v-surface); border: 1px solid var(--v-line); border-radius: 999px; padding: 6px 12px; }
+body.patient .voice-chip.sarvam { color: var(--v-ok-ink); background: var(--v-ok-soft); border-color: var(--v-ok-line); }
+
+/* the assistant: one calm card, not a sticky cream strip */
+body.patient > #dock.dock {
+  position: static; margin: 16px auto 0; width: calc(100% - 48px); padding: 14px 18px; grid-template-columns: 56px 1fr; gap: 16px;
+  background: var(--v-surface); backdrop-filter: none; border: 1px solid var(--v-line); border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(15,23,42,.04);
+}
+body.patient .avatar { width: 56px; height: 56px; }
+body.patient .saathi .ring { stroke: var(--v-line); }
+body.patient[data-voice="speaking"] .saathi .ring, body.patient[data-voice="thinking"] .saathi .ring { stroke: var(--v-accent); }
+body.patient[data-voice="listening"] .saathi .ring, body.patient[data-voice="hearing"] .saathi .ring { stroke: var(--v-brand); }
+body.patient .bubble { background: transparent; box-shadow: none; padding: 0; min-height: 0; border-radius: 0; }
+body.patient .bubble::before { display: none; }
+body.patient[data-voice="speaking"] .bubble { box-shadow: none; }
+body.patient .caption { font-size: 18px; font-weight: 500; color: var(--v-ink); }
+body.patient .caption:empty::before { content: "Vaido speaks in your language. Tap anything to hear it again."; color: var(--v-muted); font-weight: 400; }
+body.patient .heard { color: var(--v-muted); border-top: 1px solid var(--v-line); font-size: 15px; display: flex; gap: 6px; align-items: center; }
+body.patient .turn { background: var(--v-brand); border-radius: 10px; font-size: 17px; font-weight: 600; margin: 0 0 8px; width: max-content; }
+
+/* page */
+body.patient main { padding: 8px 24px 120px; }
+body.patient h1 { display: block; font-family: var(--v-display); font-weight: 400; font-size: 44px; letter-spacing: -.01em; line-height: 1.1; margin: 22px 0 16px; }
+body.patient h1 > .pi { display: none; }
+html:not([lang="en"]) body.patient h1 { font-family: var(--v-font); font-weight: 650; font-size: 36px; }
+body.patient h2 { font-size: 20px; font-weight: 650; display: flex; align-items: center; gap: 8px; }
+body.patient .sub, body.patient .note { color: var(--v-muted); font-size: 17px; display: flex; align-items: center; gap: 8px; }
+body.patient .trust { display: inline-flex; background: var(--v-ok-soft); color: var(--v-ok-ink); border: 1px solid var(--v-ok-line); border-radius: 999px; font-size: 15px; font-weight: 600; padding: 6px 14px; margin: 0 0 16px; }
+
+/* buttons: the same shapes as the counter */
+body.patient .btn {
+  min-height: 56px; font-size: 18px; font-weight: 600; border-radius: 12px; border: 1px solid var(--v-line);
+  background: var(--v-surface); color: var(--v-ink); box-shadow: 0 1px 2px rgba(15,23,42,.05); gap: 10px;
+}
+body.patient .btn .ico { font-size: 22px; display: inline-flex; }
+body.patient .btn.primary { background: var(--v-brand); border-color: var(--v-brand); color: #fff; box-shadow: 0 6px 16px rgba(39,71,214,.22); }
+body.patient .btn.primary:active { background: var(--v-brand-ink); }
+body.patient .btn.teal { background: var(--v-brand-soft); border-color: transparent; color: var(--v-brand-ink); }
+body.patient .btn.ghost { background: var(--v-surface); }
+body.patient .btn.yes { background: var(--v-ok); border-color: var(--v-ok); color: #fff; }
+body.patient .btn.no { background: var(--v-surface); border-color: var(--v-danger); color: var(--v-danger-ink); }
+body.patient .btn.selected, body.patient .time-btn.selected { border-color: var(--v-brand); background: var(--v-brand-tint); box-shadow: 0 0 0 3px var(--v-brand-soft); }
+body.patient #root > .btn.primary { width: auto; padding: 0 28px; display: inline-flex; margin-bottom: 8px; }
+
+/* medicine cards: a grid of white cards, like the counter's rows */
+body.patient #cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); gap: 16px; margin-top: 16px; }
+body.patient .med-card { margin: 0; border: 1px solid var(--v-line); border-radius: 16px; box-shadow: 0 1px 2px rgba(15,23,42,.04); padding: 18px; grid-template-columns: 96px 1fr; transition: border-color .16s, box-shadow .16s, transform .16s; }
+body.patient .med-card:hover { border-color: var(--v-line-2); box-shadow: 0 8px 24px rgba(15,23,42,.07); }
+body.patient .med-card.active { border-color: var(--v-accent); background: #FFFDF7; box-shadow: 0 0 0 3px var(--v-accent-soft); }
+body.patient .med-card .speaker { opacity: 1; color: var(--v-muted); font-size: 20px; }
+body.patient .med-card .look { font-size: 21px; font-weight: 650; letter-spacing: -.01em; }
+body.patient .med-card .name { font-size: 15px; color: var(--v-muted); }
+body.patient .pill-box { height: 96px; border-radius: 14px; background: var(--v-canvas); box-shadow: inset 0 0 0 1px var(--v-line); }
+body.patient .slot { border: 1px solid var(--v-line); border-radius: 10px; color: var(--v-muted); background: var(--v-surface); font-size: 14px; font-weight: 600; padding: 6px 2px; gap: 2px; }
+body.patient .slot .s-ico { font-size: 18px; filter: none; opacity: .35; }
+body.patient .slot.on { border-color: var(--v-accent); background: var(--v-accent-soft); color: var(--v-accent-ink); }
+body.patient .slot.on .s-ico { opacity: 1; color: var(--v-accent-ink); }
+body.patient .tag { font-size: 14px; font-weight: 600; border-radius: 999px; background: var(--v-canvas); border: 1px solid var(--v-line); color: var(--v-ink-2); padding: 4px 10px; gap: 6px; }
+body.patient .tag .pi { font-size: 15px; color: var(--v-muted); }
+body.patient .tag.course { background: var(--v-accent-soft); border-color: #F5D69B; color: var(--v-accent-ink); }
+
+/* check-in, ask, week */
+body.patient .time-grid { grid-template-columns: repeat(3, minmax(0, 220px)); gap: 12px; }
+body.patient .time-btn { min-height: 104px; font-size: 17px; }
+body.patient .time-btn .ico { font-size: 30px; color: var(--v-accent-ink); }
+body.patient .dose-list, body.patient .examples { grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
+body.patient .dose { border: 1px solid var(--v-line); border-radius: 14px; box-shadow: none; font-size: 18px; font-weight: 600; background: var(--v-surface); }
+body.patient .dose .st { font-size: 24px; color: var(--v-ok); }
+body.patient .result { border-radius: 14px; font-size: 19px; font-weight: 600; border: 1px solid; }
+body.patient .result .big { font-size: 36px; }
+body.patient .result.ok { background: var(--v-ok-soft); color: var(--v-ok-ink); border-color: var(--v-ok-line); }
+body.patient .result.bad { background: var(--v-accent-soft); color: var(--v-accent-ink); border-color: #F5D69B; }
+body.patient .mic-btn { width: 160px; height: 160px; background: var(--v-brand); font-size: 64px; box-shadow: 0 14px 34px rgba(39,71,214,.32); }
+body.patient .mic-btn.on { animation-name: micpulse-v; }
+@keyframes micpulse-v { 0% { box-shadow: 0 0 0 0 rgba(39,71,214,.45); } 100% { box-shadow: 0 0 0 30px rgba(39,71,214,0); } }
+body.patient .mic-label { font-size: 20px; font-weight: 600; }
+body.patient .example { font-size: 17px; min-height: 56px; }
+body.patient .example .ico { color: var(--v-brand); }
+body.patient .answer-card { background: var(--v-brand-tint); border: 1px solid var(--v-brand-soft); border-left: 4px solid var(--v-brand); border-radius: 14px; font-size: 19px; font-weight: 600; }
+body.patient .week-dots { max-width: 560px; }
+body.patient .week-dots .dot { width: 40px; height: 40px; font-size: 16px; font-weight: 600; color: #fff; }
+body.patient .dot.all { background: var(--v-ok); }
+body.patient .dot.missed { background: var(--v-danger); }
+body.patient .dot.none, body.patient .dot.today { background: var(--v-line-2); color: var(--v-ink-2); }
+body.patient .dot.today { outline: 2px solid var(--v-brand); }
+body.patient .week-count { font-family: var(--v-display); font-weight: 400; font-size: 64px; text-align: left; }
+body.patient .week-count small { font-family: var(--v-font); font-size: 17px; font-weight: 500; }
+
+body.patient .legend span { display: inline-flex; align-items: center; gap: 6px; }
+body.patient > #footer { padding-bottom: 96px; }
+/* the four patient tabs: a dark floating bar, the same object as the demo-time pill */
+body.patient .tabs {
+  position: fixed; bottom: 20px; left: calc(50% + var(--v-sidebar) / 2); transform: translateX(-50%);
+  width: auto; max-width: none; margin: 0; display: flex; gap: 4px; padding: 6px; z-index: 30;
+  background: var(--v-side); border: 0; border-radius: 18px; box-shadow: 0 16px 40px rgba(11,19,37,.28);
+}
+body.patient .tabs a { flex-direction: row; gap: 8px; min-height: 48px; padding: 0 18px; border-radius: 12px; color: var(--v-side-text); font-size: 15px; font-weight: 600; white-space: nowrap; }
+body.patient .tabs a .ico { font-size: 18px; display: inline-flex; }
+body.patient .tabs a:hover { color: #fff; background: var(--v-side-2); }
+body.patient .tabs a.on { color: #111827; background: var(--v-accent); box-shadow: none; }
+@media (max-width: 860px) {
+  body.patient > #dock.dock, body.patient > #banner.banner { width: calc(100% - 32px); }
+  body.patient .topbar { padding: 14px 16px 0; }
+  body.patient main { padding: 8px 16px 140px; }
+  body.patient h1 { font-size: 34px; }
+  body.patient .tabs { left: 50%; bottom: 84px; width: calc(100% - 24px); justify-content: space-between; }
+  body.patient .tabs a { flex: 1; flex-direction: column; gap: 2px; padding: 6px 2px; font-size: 12px; min-height: 54px; justify-content: center; }
+  body.patient .tabs { background: var(--v-surface); border: 1px solid var(--v-line); box-shadow: 0 10px 28px rgba(15,23,42,.14); bottom: 88px; padding: 4px; }
+  body.patient .tabs a { color: var(--v-muted); min-height: 50px; }
+  body.patient .tabs a:hover { background: var(--v-canvas); color: var(--v-ink); }
+  body.patient .tabs a.on { background: var(--v-brand-soft); color: var(--v-brand-ink); }
+  body.patient .time-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

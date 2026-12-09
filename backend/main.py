@@ -422,5 +422,17 @@ def sarvam_stats():
     return {**sarvam.stats, **limits.daily_used(), "status": SARVAM_STATE["status"], "last_errors": list(LAST_ERRORS)}
 
 
+@app.middleware("http")
+async def frontend_cache_headers(request, call_next):
+    """Browsers must revalidate the app's HTML/JS/CSS on every load (ETag makes that a cheap 304),
+    so a redeploy is never hidden behind a stale cached screen. Fonts never change: cache them for a year."""
+    response = await call_next(request)
+    path = request.url.path
+    if not path.startswith("/api/"):
+        response.headers["Cache-Control"] = ("public, max-age=31536000, immutable" if path.startswith("/fonts/")
+                                             else "no-cache")
+    return response
+
+
 # Static frontend last, so /api routes win.
 app.mount("/", StaticFiles(directory=FRONTEND, html=True), name="frontend")
