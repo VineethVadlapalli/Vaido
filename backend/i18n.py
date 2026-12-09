@@ -481,6 +481,31 @@ VAIDO = {
         "hi": "यह संदेश मिल गया तो 1 दबाइए. फिर से सुनने के लिए 3 दबाइए.",
         "kn": "ಈ ಮಾಹಿತಿ ಸಿಕ್ಕಿದರೆ 1 ಒತ್ತಿ. ಮತ್ತೆ ಕೇಳಲು 3 ಒತ್ತಿ.",
     },
+    # ---- Phase 4: antibiotic course guard. Never "stop when you feel better", never a dose change.
+    "course_day": {
+        "en": "Today is day {k} of {n} for your {medicine}.",
+        "te": "ఈ రోజు మీ {medicine} కి {n} రోజుల్లో {k}వ రోజు.",
+        "hi": "आज आपकी {medicine} का {n} में से {k}वाँ दिन है.",
+        "kn": "ಇಂದು ನಿಮ್ಮ {medicine} ನ {n} ದಿನಗಳಲ್ಲಿ {k}ನೇ ದಿನ.",
+    },
+    "last_day_tomorrow": {"en": "Tomorrow is your last day.", "te": "రేపు మీ చివరి రోజు.",
+                          "hi": "कल आपका आख़िरी दिन है.", "kn": "ನಾಳೆ ನಿಮ್ಮ ಕೊನೆಯ ದಿನ."},
+    "last_day_today": {"en": "Today is your last day.", "te": "ఈ రోజు మీ చివరి రోజు.",
+                       "hi": "आज आपका आख़िरी दिन है.", "kn": "ಇಂದು ನಿಮ್ಮ ಕೊನೆಯ ದಿನ."},
+    "course_end_done": {
+        "en": "Your {n}-day {medicine} course has ended. Thank you for confirming your doses every day.",
+        "te": "మీ {medicine} {n} రోజుల కోర్సు ముగిసింది. ప్రతి రోజు మందు వేసుకున్నట్లు చెప్పినందుకు ధన్యవాదాలు.",
+        "hi": "आपकी {medicine} का {n} दिन का कोर्स पूरा हो गया है. हर दिन दवा की पुष्टि करने के लिए धन्यवाद.",
+        "kn": "ನಿಮ್ಮ {medicine} {n} ದಿನಗಳ ಕೋರ್ಸ್ ಮುಗಿದಿದೆ. ಪ್ರತಿದಿನ ಮಾತ್ರೆ ತೆಗೆದುಕೊಂಡಿದ್ದನ್ನು ತಿಳಿಸಿದ್ದಕ್ಕೆ ಧನ್ಯವಾದಗಳು.",
+    },
+    "course_end_check": {
+        "en": "Your pharmacist will call you about your {medicine}.",
+        "te": "మీ {medicine} గురించి మీ ఫార్మసిస్ట్ మీకు కాల్ చేస్తారు.",
+        "hi": "आपकी {medicine} के बारे में आपके फ़ार्मासिस्ट आपको कॉल करेंगे.",
+        "kn": "ನಿಮ್ಮ {medicine} ಬಗ್ಗೆ ನಿಮ್ಮ ಫಾರ್ಮಸಿಸ್ಟ್ ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತಾರೆ.",
+    },
+    "menu_course_end": {"en": "Press 3 to hear this again.", "te": "మళ్ళీ వినడానికి 3 నొక్కండి.",
+                        "hi": "फिर से सुनने के लिए 3 दबाइए.", "kn": "ಮತ್ತೆ ಕೇಳಲು 3 ಒತ್ತಿ."},
     "say_goodbye": {"en": "Thank you. Goodbye.", "te": "ధన్యవాదాలు. నమస్కారం.", "hi": "धन्यवाद. नमस्ते.",
                     "kn": "ಧನ್ಯವಾದಗಳು. ನಮಸ್ಕಾರ."},
 }

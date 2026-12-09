@@ -446,6 +446,13 @@ def plan_dose_checks(meds: list[dict], start: date, now: datetime) -> list[datet
     return sorted(t for t in (at(d, hhmm) for d in days) if t > now)
 
 
+def last_days_antibiotic(meds: list[dict], start: date, day: date) -> dict | None:
+    """The antibiotic whose course ends today or tomorrow: that day's call is the special last-days call."""
+    ending = [m for m in meds if m["is_antibiotic"] and m["duration_days"]
+              and 0 <= (start + timedelta(days=m["duration_days"] - 1) - day).days <= 1]
+    return min(ending, key=lambda m: m["duration_days"]) if ending else None
+
+
 @router.post("/api/enrol")
 def enrol(body: EnrolIn):
     patient = db.one("SELECT * FROM patients WHERE id = ?", (body.patient_id,))
@@ -464,21 +471,24 @@ def enrol(body: EnrolIn):
     today = now.date()
     purposes = consent["purposes"]
     may_call = any(purposes.get(p) for p in CALL_PURPOSES)
-    calls: list[tuple] = []
+    calls: list[tuple] = []   # (type, time, medicine_id)
     if may_call:
-        calls.append(("welcome", now + timedelta(minutes=WELCOME_DELAY_MIN)))
+        calls.append(("welcome", now + timedelta(minutes=WELCOME_DELAY_MIN), None))
     if purposes.get("reminders"):
-        calls += [("dose_check", t) for t in plan_dose_checks(meds, today, now)]
+        for t in plan_dose_checks(meds, today, now):
+            last = last_days_antibiotic(meds, today, t.date())
+            calls.append(("antibiotic_last_days", t, last["id"]) if last else ("dose_check", t, None))
     with db.conn() as c:
         # re-enrolment replaces the future plan; history (answered calls) stays
         c.execute("DELETE FROM calls WHERE patient_id = ? AND status = 'scheduled'", (body.patient_id,))
         for m in meds:
             c.execute("UPDATE medicines SET start_date = ? WHERE id = ?", (today.isoformat(), m["id"]))
+            c.execute("DELETE FROM courses WHERE medicine_id = ? AND status = 'active'", (m["id"],))
             if m["duration_days"]:
                 c.execute("INSERT INTO courses(medicine_id, start_date, end_date) VALUES (?, ?, ?)",
                           (m["id"], today.isoformat(), (today + timedelta(days=m["duration_days"] - 1)).isoformat()))
-        c.executemany("INSERT INTO calls(patient_id, type, scheduled_at) VALUES (?, ?, ?)",
-                      [(body.patient_id, kind, iso(t)) for kind, t in calls])
+        c.executemany("INSERT INTO calls(patient_id, type, scheduled_at, medicine_id) VALUES (?, ?, ?, ?)",
+                      [(body.patient_id, kind, iso(t), mid) for kind, t, mid in calls])
         refills = []
         for m in meds:
             days = days_per_pack(m)
@@ -489,7 +499,7 @@ def enrol(body: EnrolIn):
                                 "call_at": when})
         c.execute("UPDATE patients SET enrolled_at = ?, enrol_seconds = ? WHERE id = ?",
                   (iso(now), body.enrol_seconds, body.patient_id))
-    dose_checks = [t for k, t in calls if k == "dose_check"]
+    dose_checks = [t for k, t, _ in calls if k in ("dose_check", "antibiotic_last_days")]
     return {
         "ok": True, "patient_id": body.patient_id, "enrolled_at": iso(now), "enrol_seconds": body.enrol_seconds,
         "calls_scheduled": len(calls) + sum(1 for r in refills if r["call_at"]), "welcome_at": iso(calls[0][1]) if may_call else None,

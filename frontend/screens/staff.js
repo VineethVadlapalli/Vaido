@@ -141,6 +141,7 @@ App.register('owner', {
     const { esc } = App;
     const ph = await Staff.pharmacy(true);
     const total = ph.stores.reduce((n, s) => n + s.patients, 0);
+    const co = await App.api('/api/courses/summary');
     root.innerHTML = `
       <div class="page-head"><div>
         <h1>${esc(ph.name)}</h1>
@@ -154,6 +155,11 @@ App.register('owner', {
                 <td>${esc(s.pharmacist_name)}</td><td>${esc(s.phone)}</td><td class="num"><b>${s.patients}</b></td></tr>`).join('')}</tbody>
         </table>
       </div>
-      <div class="card owner-soon">${Icon.svg('chart', 22)} Refills kept, refills lost and call answer rate arrive with the owner dashboard (Phase 6).</div>`;
+      <div class="pk-stats">
+        <div class="card pk-stat owner-course"><small>Antibiotic courses completed</small>
+          <b>${co.completion_pct == null ? '–' : co.completion_pct + '%'}</b>
+          <span>${co.completed} completed, ${co.incomplete} incomplete, ${co.active} running</span></div>
+      </div>
+      <div class="card owner-soon">${Icon.svg('chart', 22)} The full owner dashboard (refills kept in rupees, lost refills, answer rate, stock forecast) arrives in Phase 6.</div>`;
   },
 });

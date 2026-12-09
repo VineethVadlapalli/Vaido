@@ -125,9 +125,12 @@ def check_no_answer_twice(patient_id: int) -> bool:
 
 
 def mark_no_answer(call_id: int) -> None:
+    from . import vaido_courses
     with db().conn() as c:
         c.execute("UPDATE calls SET status = 'no_answer', duration_s = 0 WHERE id = ?", (call_id,))
-    check_no_answer_twice(db().one("SELECT patient_id FROM calls WHERE id = ?", (call_id,))["patient_id"])
+    pid = db().one("SELECT patient_id FROM calls WHERE id = ?", (call_id,))["patient_id"]
+    check_no_answer_twice(pid)
+    vaido_courses.check_missed(pid)
 
 
 # ------------------------------------------------------------------ the engine
@@ -147,6 +150,13 @@ def tick(now: datetime | None = None) -> list[int]:
     rang = []
     for pid, calls in by_patient.items():
         latest, older = calls[-1], calls[:-1]
+        live = db().one("SELECT scheduled_at FROM calls WHERE patient_id = ? AND status IN ('ringing', 'answered') "
+                        "ORDER BY scheduled_at DESC LIMIT 1", (pid,))
+        if live and live["scheduled_at"] >= latest["scheduled_at"]:
+            # a newer call is already on the phone: these older ones were jumped past
+            with db().conn() as c:
+                c.executemany("UPDATE calls SET status = 'skipped' WHERE id = ?", [(x["id"],) for x in calls])
+            continue
         with db().conn() as c:
             c.executemany("UPDATE calls SET status = 'skipped' WHERE id = ?", [(x["id"],) for x in older])
             c.execute("UPDATE calls SET status = 'completed' WHERE patient_id = ? AND status = 'answered'", (pid,))
@@ -159,6 +169,8 @@ def tick(now: datetime | None = None) -> list[int]:
         patient = patient_ctx(pid)
         provider().ring(latest, patient, patient)
         rang.append(latest["id"])
+    from . import vaido_courses
+    vaido_courses.sweep_courses(now)  # close finished antibiotic courses; their course-end call rings next
     return rang
 
 
@@ -191,7 +203,26 @@ def purpose_line(patient: dict, call: dict) -> str:
                             "ORDER BY ready_at DESC, id DESC LIMIT 1", (patient["id"],))
         key = "call_purpose_ready_delivery" if delivery and delivery["delivery_requested"] else "call_purpose_ready"
         return i18n.v(key, lang, pharmacy=patient["pharmacy_name"])
-    return i18n.v("call_purpose_welcome" if kind == "welcome" else "call_purpose_dose", lang)
+    if kind in ("antibiotic_last_days", "course_end"):
+        from . import vaido_courses
+        med = call_medicine(call)
+        course = vaido_courses.course_for_medicine(med["id"]) if med else None
+        if med and course:
+            k, n = vaido_courses.day_of(course, clock_now().date())
+            if kind == "course_end":
+                return (i18n.v("course_end_done", lang, medicine=med["name"], n=n) if course["status"] == "completed"
+                        else i18n.v("course_end_check", lang, medicine=med["name"]))
+            last = "last_day_today" if k >= n else "last_day_tomorrow"
+            return f'{i18n.v("antibiotic_exact", lang, name=med["name"], n=n)} {i18n.v(last, lang)}'
+    if kind == "welcome":
+        return i18n.v("call_purpose_welcome", lang)
+    line = i18n.v("call_purpose_dose", lang)
+    from . import vaido_courses
+    course = vaido_courses.active_course_today(patient["id"], clock_now().date())
+    if course:
+        k, n = vaido_courses.day_of(course, clock_now().date())
+        line += " " + i18n.v("course_day", lang, k=k, n=n, medicine=course["name"])
+    return line
 
 
 def opening(patient: dict, call: dict) -> list[str]:
@@ -200,7 +231,8 @@ def opening(patient: dict, call: dict) -> list[str]:
             purpose_line(patient, call)]
 
 
-MENUS = {"welcome": "menu_welcome", "refill_due": "menu_refill", "refill_ready": "menu_ready"}
+MENUS = {"welcome": "menu_welcome", "refill_due": "menu_refill", "refill_ready": "menu_ready",
+         "course_end": "menu_course_end"}
 
 
 def menu(call_type: str, lang: str) -> str:
@@ -342,6 +374,10 @@ def reply_for_key(call: dict, patient: dict, key: str) -> tuple[list[str], str]:
         return [i18n.v("say_withdrawn", lang, pharmacy=patient["pharmacy_name"])], "end"
     if call["type"] == "refill_due":
         return refill_reply(call, patient, key)
+    if call["type"] == "course_end":
+        if key == "3":
+            return [purpose_line(patient, call)], "menu"
+        return [i18n.v("say_goodbye", lang)], "end"
     if call["type"] == "refill_ready":
         if key == "3":
             return [purpose_line(patient, call)], "menu"
@@ -426,6 +462,8 @@ def end_call(call_id: int, body: EndIn):
         with db().conn() as c:
             c.execute("UPDATE calls SET status = 'completed', duration_s = ? WHERE id = ?",
                       (min(body.duration_s, MAX_CALL_SECONDS), call_id))
+        from . import vaido_courses
+        vaido_courses.check_missed(call["patient_id"])
         return {"ok": True, "status": "completed"}
     mark_no_answer(call_id)
     return {"ok": True, "status": "no_answer"}

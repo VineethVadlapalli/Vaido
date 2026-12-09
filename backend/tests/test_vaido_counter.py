@@ -158,7 +158,9 @@ def test_enrol_creates_welcome_call_daily_antibiotic_and_weekly_chronic_checks()
     assert r["ok"] and r["enrol_seconds"] == 18.4 and r["courses"] == 1
     calls = vaido_api.db.all("SELECT type, scheduled_at FROM calls WHERE patient_id = ? ORDER BY scheduled_at", (pid,))
     assert calls[0]["type"] == "welcome"
-    checks = [datetime.fromisoformat(c["scheduled_at"]) for c in calls if c["type"] == "dose_check"]
+    # Phase 4: the last two days of an antibiotic course get the special last-days call instead
+    checks = [datetime.fromisoformat(c["scheduled_at"]) for c in calls
+              if c["type"] in ("dose_check", "antibiotic_last_days")]
     assert all(t.strftime("%H:%M") == "20:30" for t in checks)  # night dose -> call after it
     days = sorted({t.date() for t in checks})
     enrolled = datetime.fromisoformat(r["enrolled_at"]).date()

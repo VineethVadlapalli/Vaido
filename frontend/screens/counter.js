@@ -488,7 +488,7 @@ App.register('counter', {
         <ul>
           <li><span class="ic-c">${I('phone', 18)}</span><span>${d.welcome_at ? `<b>Welcome call</b>${esc(fmt(d.welcome_at))}` : '<b>No calls</b>The patient did not agree to calls'}</span></li>
           ${d.dose_checks ? `<li><span class="ic-c">${I('bell', 18)}</span><span><b>${d.dose_checks} dose-check calls</b>First ${esc(fmt(d.first_dose_check))}</span></li>` : ''}
-          ${d.courses ? `<li><span class="ic-c">${I('pill', 18)}</span><span><b>${d.courses} course${d.courses > 1 ? 's' : ''} tracked</b>Until the last day</span></li>` : ''}
+          ${d.courses ? `<li><span class="ic-c">${I('pill', 18)}</span><span><b>${d.courses} course${d.courses > 1 ? 's' : ''} tracked</b>Daily calls, last two days reminded</span></li>` : ''}
           ${(d.refills || []).length ? `<li><span class="ic-c">${I('calendar', 18)}</span><span><b>${d.first_refill_call ? 'Refill call' : 'Refill tracked'}</b>${d.first_refill_call ? esc(fmt(d.first_refill_call)) + ', 3 days before it runs out' : 'Runs out ' + esc(new Date(d.refills[0].run_out + 'T12:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }))}</span></li>` : ''}
         </ul>
         <button class="btn primary lg block" id="nextPatient">${I('plus', 20)} Next patient</button>

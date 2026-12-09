@@ -19,6 +19,7 @@ const VCall = (() => {
             <label class="v-field">Whose phone<select class="vp-pick" aria-label="Which patient's phone"></select></label>
             <span class="vp-next">${I('calendar', 18)}<span class="vp-next-t">Loading…</span></span>
           </div>
+          <div class="vp-course" hidden></div>
           <div class="card">
             <div class="convo vp-log" aria-live="polite"></div>
             <form class="vp-type" hidden>
@@ -55,7 +56,7 @@ const VCall = (() => {
     const fmtClock = iso => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
     const fmtWhen = iso => new Date(iso).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
     const TYPE = { welcome: 'Welcome call', dose_check: 'Dose-check call', refill_due: 'Refill call', antibiotic_last_days: 'Antibiotic last-days call',
-      refill_ready: 'Medicine-ready call', course_end: 'Course-complete call', family_alert: 'Family alert call' };
+      refill_ready: 'Medicine-ready call', course_end: 'Course-end call', family_alert: 'Family alert call' };
 
     // ---------------------------------------------------------------- patients
     async function loadPatients() {
@@ -91,10 +92,43 @@ const VCall = (() => {
       $('.vp-next-t').textContent = d.consent_active
         ? (d.next_call ? `Next: ${TYPE[d.next_call.type] || d.next_call.type}, ${fmtWhen(d.next_call.scheduled_at)}` : 'No more calls scheduled')
         : 'Consent withdrawn: no calls';
+      drawCourse();
       if (S.phase === 'idle') {
         if (d.call && d.call.status === 'ringing') startRinging(d.call);
         else phone.show({ title: d.patient.name, body: '', foot: 'Waiting for a call', mode: 'idle' });
       }
+    }
+
+    // ---------------------------------------------------------------- antibiotic countdown (Phase 4)
+    const STATE = { taken: ['ok', 'check', 'Took it'], missed: ['miss', 'x', 'Missed'], problem: ['prob', 'alert', 'Problem reported'],
+      unknown: ['unk', '', 'No call'], pending: ['pend', '', 'Not yet'] };
+    async function drawCourse() {
+      const box = $('.vp-course');
+      let d;
+      try { d = await api(`/api/patients/${S.pid}/courses`); } catch (e) { return; }
+      if (!live()) return;
+      const co = d.courses.find(c => c.status === 'active') || d.courses[0];
+      box.hidden = !co || compact;
+      if (!co || compact) return;
+      const head = co.status === 'active'
+        ? `<b class="cd-big">Day ${co.day} <span>of ${co.of}</span></b>`
+        : `<b class="cd-big ${co.status}">${co.status === 'completed' ? 'Course completed' : 'Course incomplete'}</b>`;
+      const sub = co.status === 'active'
+        ? (co.days_left === 0 ? 'Last day today' : co.days_left === 1 ? 'Last day tomorrow: the special call rings' : `${co.days_left} days left`)
+        : (co.status === 'completed' ? 'Every day confirmed' : 'Pharmacist will call the patient');
+      box.innerHTML = `
+        <div class="card cd">
+          <div class="cd-top">
+            <span class="al-ic ${co.status === 'incomplete' || co.missed_days >= 2 ? 'danger' : 'brand'}">${I('pill', 20)}</span>
+            <div><small>Antibiotic course, ${esc(co.medicine)}</small>${head}<span class="cd-sub">${esc(sub)}</span></div>
+            ${co.missed_days ? `<span class="badge ${co.missed_days >= 2 ? 'danger' : 'accent'}">${co.missed_days} missed day${co.missed_days > 1 ? 's' : ''}${co.missed_alert ? ', pharmacist alerted' : ''}</span>` : ''}
+          </div>
+          <ol class="cd-days">${co.days.map(x => {
+            const [cls, ic, label] = STATE[x.state] || STATE.pending;
+            return `<li class="${cls} ${x.today ? 'today' : ''}" title="Day ${x.day}: ${label}"><span>${ic ? I(ic, 14) : ''}</span><small>Day ${x.day}</small></li>`;
+          }).join('')}</ol>
+          <p class="cd-note">${I('shield', 14)} The call repeats the doctor's instruction: take it exactly as prescribed, for ${co.of} days.</p>
+        </div>`;
     }
 
     function startRinging(call) {

@@ -700,3 +700,27 @@ body.patient .tabs a.on { color: #111827; background: var(--v-accent); box-shado
 .pk-filters .chip-btn b { background: var(--v-brand-soft); color: var(--v-brand-ink); }
 .pk-filters .chip-btn.on b { background: rgba(255,255,255,.18); color: #fff; }
 .pk-filters .chip-btn[data-f="lost"] b { background: var(--v-danger); color: #fff; }
+
+/* ---------------------------------------------------------------- Antibiotic countdown (Phase 4) */
+.vp-course { margin-bottom: 16px; }
+.cd { padding: 18px 20px; }
+.cd-top { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; }
+.cd-top small { display: block; color: var(--v-muted); font-size: 13px; font-weight: 600; }
+.cd-big { display: block; font-family: var(--v-display); font-weight: 400; font-size: 40px; line-height: 1.05; letter-spacing: -.01em; }
+.cd-big span { font-size: 24px; color: var(--v-muted); }
+.cd-big.completed { color: var(--v-ok-ink); font-size: 30px; }
+.cd-big.incomplete { color: var(--v-danger-ink); font-size: 30px; }
+.cd-sub { color: var(--v-ink-2); font-size: 14px; font-weight: 600; }
+.cd-days { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.cd-days li { display: grid; justify-items: center; gap: 4px; }
+.cd-days li > span { width: 100%; height: 34px; border-radius: 10px; display: grid; place-items: center;
+  background: var(--v-canvas); border: 1px dashed var(--v-line-2); color: var(--v-muted); }
+.cd-days li small { font-size: 12px; color: var(--v-muted); font-weight: 600; }
+.cd-days li.ok > span { background: var(--v-ok); border: 0; color: #fff; }
+.cd-days li.miss > span { background: var(--v-danger); border: 0; color: #fff; }
+.cd-days li.prob > span { background: var(--v-accent-soft); border: 1px solid var(--v-accent-line); color: var(--v-accent-ink); }
+.cd-days li.unk > span { background: var(--v-line); border: 0; }
+.cd-days li.today > span { outline: 2px solid var(--v-brand); outline-offset: 2px; }
+.cd-days li.today small { color: var(--v-brand-ink); }
+.cd-note { margin: 14px 0 0; display: flex; gap: 6px; align-items: center; color: var(--v-muted); font-size: 13px; }
+.owner-course b { font-family: var(--v-display); font-weight: 400; font-size: 34px; }

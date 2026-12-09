@@ -158,6 +158,9 @@ class VaidoDB:
             c.executescript(SCHEMA)
         # Phase 3: the date the patient's current supply of a long-term medicine runs out
         self.ensure_columns("medicines", {"supply_until": "TEXT"})
+        # Phase 4: antibiotic course guard
+        self.ensure_columns("courses", {"missed_days": "INTEGER NOT NULL DEFAULT 0", "missed_alert_id": "INTEGER",
+                                        "evaluated_at": "TEXT"})
         self.seed_base()
 
     @contextmanager
