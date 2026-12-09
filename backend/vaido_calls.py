@@ -1,0 +1,422 @@
+"""Vaido calls: provider interface, demo clock controls, the call engine, scripts and the alerts inbox.
+
+Phone calls are SIMULATED for the demo: SimulatedCallProvider only marks a call as ringing and the
+on-screen basic-phone widget picks it up. ExotelCallProvider is a stub for real telephony later.
+
+Safety rules enforced here:
+- no call rings without an active consent for that purpose (pressing 9 withdraws it)
+- every call opens with the pharmacy and pharmacist name and says it is automated; no disease names
+- scripts come from i18n templates and confirmed medicine rows only, never from a model
+- a reported problem only ever gets "Your pharmacist will call you" and an alert for the pharmacist
+"""
+import json
+import math
+import os
+from abc import ABC, abstractmethod
+from datetime import datetime, timedelta
+
+from fastapi import APIRouter
+from pydantic import BaseModel, Field
+
+from . import i18n, limits, sarvam_client, vaido_api, vaido_reply
+from .vaido_api import clock_now, err, iso
+
+router = APIRouter()
+
+MAX_CALL_SECONDS = 45
+DAY_JUMP_TIME = (21, 0)  # "+1 day" lands at 9 PM, after the evening dose-check calls
+DECISIVE_KEYS = {"1", "2", "9"}
+
+
+def db():
+    return vaido_api.db
+
+
+# ------------------------------------------------------------------ providers
+
+class CallProvider(ABC):
+    name = "base"
+
+    @abstractmethod
+    def ring(self, call: dict, patient: dict, store: dict) -> None:
+        """Start the call. The provider later reports answer / keypresses / end through the /api/calls routes."""
+
+
+class SimulatedCallProvider(CallProvider):
+    """Rings the on-screen basic phone: the call row becomes 'ringing' and the widget polls for it."""
+    name = "simulated"
+
+    def ring(self, call: dict, patient: dict, store: dict) -> None:
+        with db().conn() as c:
+            c.execute("UPDATE calls SET status = 'ringing' WHERE id = ? AND status = 'scheduled'", (call["id"],))
+
+
+class ExotelCallProvider(CallProvider):
+    """Real telephony, NOT built. Nothing here calls Exotel.
+
+    TODO (after the hackathon):
+    - Register the pharmacy's caller ID and call templates on the DLT portal (TRAI) before any outbound call.
+    - POST to Exotel's Calls/connect API with the patient number, caller ID and an ExoML flow URL.
+    - ExoML flow: Play (pre-generated bulbul audio for the opening + menu) -> Gather (1 digit, 8 s timeout)
+      -> callback to /api/calls/{id}/key; optional Record for the voice reply -> /api/calls/{id}/reply.
+    - Status callback (completed / no-answer / busy, duration) -> /api/calls/{id}/end.
+    - Enforce the 45 s cap with the flow's max duration; keep EXOTEL_SID / EXOTEL_TOKEN in .env only.
+    """
+    name = "exotel"
+
+    def ring(self, call: dict, patient: dict, store: dict) -> None:
+        raise NotImplementedError("Real telephony is not built: use CALL_PROVIDER=simulated")
+
+
+def provider() -> CallProvider:
+    return {"exotel": ExotelCallProvider}.get(os.environ.get("CALL_PROVIDER", "simulated"), SimulatedCallProvider)()
+
+
+# ------------------------------------------------------------------ data helpers
+
+def patient_ctx(patient_id: int) -> dict | None:
+    return db().one("""SELECT p.*, s.name AS store_name, s.town, s.pharmacist_name, s.phone AS store_phone,
+                              ph.name AS pharmacy_name
+                       FROM patients p JOIN stores s ON s.id = p.store_id JOIN pharmacies ph ON ph.id = s.pharmacy_id
+                       WHERE p.id = ?""", (patient_id,))
+
+
+def current_medicines(patient_id: int) -> list[dict]:
+    rx = db().one("SELECT id FROM prescriptions WHERE patient_id = ? AND confirmed_by_pharmacist = 1 "
+                  "ORDER BY id DESC LIMIT 1", (patient_id,))
+    return db().all("SELECT * FROM medicines WHERE prescription_id = ? ORDER BY id", (rx["id"],)) if rx else []
+
+
+def consent_allows(patient_id: int, call_type: str) -> bool:
+    c = vaido_api.active_consent(patient_id)
+    if not c:
+        return False
+    p = c["purposes"]
+    if call_type in ("dose_check", "antibiotic_last_days", "course_end"):
+        return bool(p.get("reminders"))
+    if call_type in ("refill_due", "refill_ready"):
+        return bool(p.get("refill_calls"))
+    return bool(p.get("reminders") or p.get("refill_calls"))
+
+
+def add_alert(c, patient: dict, kind: str, transcript: str | None = None, call_id: int | None = None) -> int:
+    return c.execute("INSERT INTO alerts(store_id, patient_id, type, transcript, call_id, created_at) "
+                     "VALUES (?, ?, ?, ?, ?, ?)",
+                     (patient["store_id"], patient["id"], kind, transcript, call_id, iso(clock_now()))).lastrowid
+
+
+def family_hook(patient_id: int, reason: str) -> None:
+    """Phase 5 sends the family alert (simulated call + on-screen notice) if family consent exists."""
+    print(f"[vaido] family hook: patient={patient_id} reason={reason} (family alerts arrive in Phase 5)", flush=True)
+
+
+def check_no_answer_twice(patient_id: int) -> bool:
+    last = db().all("SELECT status FROM calls WHERE patient_id = ? AND status IN ('answered', 'completed', 'no_answer') "
+                    "ORDER BY scheduled_at DESC, id DESC LIMIT 2", (patient_id,))
+    if len(last) < 2 or any(r["status"] != "no_answer" for r in last):
+        return False
+    if db().one("SELECT 1 AS x FROM alerts WHERE patient_id = ? AND type = 'no_answer_twice' AND status != 'resolved'",
+                (patient_id,)):
+        return False
+    with db().conn() as c:
+        add_alert(c, patient_ctx(patient_id), "no_answer_twice")
+    family_hook(patient_id, "no_answer_twice")
+    return True
+
+
+def mark_no_answer(call_id: int) -> None:
+    with db().conn() as c:
+        c.execute("UPDATE calls SET status = 'no_answer', duration_s = 0 WHERE id = ?", (call_id,))
+    check_no_answer_twice(db().one("SELECT patient_id FROM calls WHERE id = ?", (call_id,))["patient_id"])
+
+
+# ------------------------------------------------------------------ the engine
+
+def tick(now: datetime | None = None) -> list[int]:
+    """Ring due calls. Per patient only the LATEST due call rings; older due calls the demo clock jumped
+    past are 'skipped' (not counted as answered or missed). A call still ringing when a newer one is due
+    was not answered."""
+    now = now or clock_now()
+    due = db().all("SELECT * FROM calls WHERE status = 'scheduled' AND scheduled_at <= ? ORDER BY patient_id, "
+                   "scheduled_at, id", (iso(now),))
+    by_patient: dict[int, list[dict]] = {}
+    for call in due:
+        by_patient.setdefault(call["patient_id"], []).append(call)
+    rang = []
+    for pid, calls in by_patient.items():
+        latest, older = calls[-1], calls[:-1]
+        with db().conn() as c:
+            c.executemany("UPDATE calls SET status = 'skipped' WHERE id = ?", [(x["id"],) for x in older])
+            c.execute("UPDATE calls SET status = 'completed' WHERE patient_id = ? AND status = 'answered'", (pid,))
+        for stale in db().all("SELECT id FROM calls WHERE patient_id = ? AND status = 'ringing'", (pid,)):
+            mark_no_answer(stale["id"])
+        if not consent_allows(pid, latest["type"]):
+            with db().conn() as c:
+                c.execute("UPDATE calls SET status = 'skipped' WHERE id = ?", (latest["id"],))
+            continue
+        patient = patient_ctx(pid)
+        provider().ring(latest, patient, patient)
+        rang.append(latest["id"])
+    return rang
+
+
+# ------------------------------------------------------------------ scripts (templates + confirmed rows only)
+
+def schedule_lines(patient: dict, lang: str) -> list[str]:
+    meds = current_medicines(patient["id"])
+    if not meds:
+        return []
+    full = vaido_api.schedule_text(meds, lang, patient["pharmacy_name"], calls=True)["lines"]
+    return full[1:-1]  # medicine lines only: keeps the call short
+
+
+def opening(patient: dict, call_type: str) -> list[str]:
+    lang = patient["language"]
+    purpose = "call_purpose_welcome" if call_type == "welcome" else "call_purpose_dose"
+    return [i18n.v("call_open", lang, pharmacy=patient["pharmacy_name"], pharmacist=patient["pharmacist_name"]),
+            i18n.v(purpose, lang)]
+
+
+def menu(call_type: str, lang: str) -> str:
+    return i18n.v("menu_welcome" if call_type == "welcome" else "menu_dose", lang)
+
+
+def call_view(call: dict) -> dict:
+    patient = patient_ctx(call["patient_id"])
+    return {"id": call["id"], "type": call["type"], "status": call["status"], "scheduled_at": call["scheduled_at"],
+            "caller": patient["pharmacy_name"], "caller_town": patient["town"], "lang": patient["language"],
+            "max_seconds": MAX_CALL_SECONDS}
+
+
+# ------------------------------------------------------------------ routes: demo clock
+
+class ClockIn(BaseModel):
+    action: str = Field(pattern="^(now|days|next_call|to)$")
+    days: int = Field(1, ge=1, le=60)
+    to: str | None = None
+    patient_id: int | None = None
+
+
+def set_clock(target: datetime) -> None:
+    real = vaido_api.clock_now() - timedelta(minutes=vaido_api.clock_offset())
+    minutes = max(0, math.ceil((target - real).total_seconds() / 60))
+    with db().conn() as c:
+        c.execute("INSERT INTO clock(id, offset_minutes) VALUES (1, ?) "
+                  "ON CONFLICT(id) DO UPDATE SET offset_minutes = excluded.offset_minutes", (minutes,))
+
+
+@router.post("/api/clock")
+def move_clock(body: ClockIn):
+    """Demo clock: Now / +N days (lands at 9 PM) / jump to the next scheduled call / a given time. Never backwards
+    past real time."""
+    now = clock_now()
+    if body.action == "now":
+        set_clock(now - timedelta(minutes=vaido_api.clock_offset()))
+    elif body.action == "days":
+        day = now.date() + timedelta(days=body.days)
+        set_clock(datetime.combine(day, datetime.min.time()).replace(hour=DAY_JUMP_TIME[0], minute=DAY_JUMP_TIME[1]))
+    elif body.action == "next_call":
+        sql, args = "SELECT scheduled_at FROM calls WHERE status = 'scheduled' AND scheduled_at > ?", [iso(now)]
+        if body.patient_id:
+            sql += " AND patient_id = ?"
+            args.append(body.patient_id)
+        nxt = db().one(sql + " ORDER BY scheduled_at LIMIT 1", tuple(args))
+        if not nxt:
+            return err("no_scheduled_call", 404)
+        set_clock(datetime.fromisoformat(nxt["scheduled_at"]))
+    else:
+        try:
+            set_clock(datetime.fromisoformat(body.to or ""))
+        except ValueError:
+            return err("bad_time")
+    rang = tick()
+    return {**vaido_api.clock(), "rang": rang}
+
+
+# ------------------------------------------------------------------ routes: the patient's phone
+
+@router.get("/api/phone/{patient_id}")
+def phone(patient_id: int):
+    """What the patient's basic phone shows right now (runs the scheduler first)."""
+    patient = patient_ctx(patient_id)
+    if not patient:
+        return err("patient_not_found", 404)
+    tick()
+    call = db().one("SELECT * FROM calls WHERE patient_id = ? AND status IN ('ringing', 'answered') "
+                    "ORDER BY scheduled_at DESC LIMIT 1", (patient_id,))
+    nxt = db().one("SELECT type, scheduled_at FROM calls WHERE patient_id = ? AND status = 'scheduled' "
+                   "ORDER BY scheduled_at LIMIT 1", (patient_id,))
+    return {"patient": {k: patient[k] for k in ("id", "name", "phone", "language", "store_id", "pharmacy_name",
+                                                "pharmacist_name", "town")},
+            "consent_active": vaido_api.active_consent(patient_id) is not None,
+            "call": call_view(call) if call else None, "next_call": nxt, "clock": vaido_api.clock()}
+
+
+def get_call(call_id: int) -> tuple[dict | None, dict | None]:
+    call = db().one("SELECT * FROM calls WHERE id = ?", (call_id,))
+    return (call, patient_ctx(call["patient_id"])) if call else (None, None)
+
+
+@router.post("/api/calls/{call_id}/answer")
+def answer(call_id: int):
+    call, patient = get_call(call_id)
+    if not call:
+        return err("call_not_found", 404)
+    if call["status"] not in ("ringing", "answered"):
+        return err("call_not_ringing", 409, status=call["status"])
+    with db().conn() as c:
+        c.execute("UPDATE calls SET status = 'answered' WHERE id = ?", (call_id,))
+    say = opening(patient, call["type"])
+    return {**call_view({**call, "status": "answered"}), "say": say, "menu": menu(call["type"], patient["language"]),
+            "english": {"say": opening({**patient, "language": "en"}, call["type"]),
+                        "menu": menu(call["type"], "en")}}
+
+
+class KeyIn(BaseModel):
+    key: str = Field(pattern=r"^[0-9*#]$")
+
+
+def withdraw(patient: dict, call_id: int) -> None:
+    now = iso(clock_now())
+    with db().conn() as c:
+        c.execute("UPDATE consents SET withdrawn_at = ? WHERE patient_id = ? AND withdrawn_at IS NULL",
+                  (now, patient["id"]))
+        c.execute("INSERT INTO consents(patient_id, purposes, method, language, recorded_by, created_at, withdrawn_at) "
+                  "VALUES (?, ?, 'keypress', ?, 'patient (pressed 9)', ?, ?)",
+                  (patient["id"], json.dumps({p: False for p in vaido_api.PURPOSES}), patient["language"], now, now))
+        c.execute("DELETE FROM calls WHERE patient_id = ? AND status = 'scheduled'", (patient["id"],))
+
+
+def reply_for_key(call: dict, patient: dict, key: str) -> tuple[list[str], str]:
+    """-> (sentences to say, what next: menu | reply | end). Templates only."""
+    lang = patient["language"]
+    if key == "9":
+        withdraw(patient, call["id"])
+        return [i18n.v("say_withdrawn", lang, pharmacy=patient["pharmacy_name"])], "end"
+    if key == "3":
+        return schedule_lines(patient, lang), "menu"
+    if call["type"] == "welcome":
+        return [i18n.v("say_goodbye", lang)], "end"
+    if key == "1":
+        return [i18n.v("say_noted", lang)], "reply"
+    if key == "2":
+        with db().conn() as c:
+            add_alert(c, patient, "problem_reported", call_id=call["id"])
+        return [i18n.v("say_pharmacist_will_call", lang)], "reply"
+    return [], "menu"
+
+
+@router.post("/api/calls/{call_id}/key")
+def keypress(call_id: int, body: KeyIn):
+    call, patient = get_call(call_id)
+    if not call:
+        return err("call_not_found", 404)
+    if call["status"] != "answered":
+        return err("call_not_answered", 409, status=call["status"])
+    say, then = reply_for_key(call, patient, body.key)
+    if body.key in DECISIVE_KEYS and not call["keypress"]:
+        with db().conn() as c:
+            c.execute("UPDATE calls SET keypress = ? WHERE id = ?", (body.key, call_id))
+    out = {"key": body.key, "say": say, "then": then, "lang": patient["language"]}
+    if then == "menu":
+        out["menu"] = menu(call["type"], patient["language"])
+    if then == "reply":
+        out["prompt"] = i18n.v("say_reply_prompt", patient["language"])
+    return out
+
+
+class ReplyIn(BaseModel):
+    text: str = Field("", max_length=500)
+
+
+@router.post("/api/calls/{call_id}/reply")
+def voice_reply(call_id: int, body: ReplyIn):
+    """The patient's short spoken message (already transcribed by Sarvam STT or the browser).
+    Routed to a category; anything but took_it becomes an alert with the transcript. Never answered."""
+    call, patient = get_call(call_id)
+    if not call:
+        return err("call_not_found", 404)
+    text = body.text.strip()
+    use_llm = bool(text) and sarvam_client.enabled() and limits.take_daily()
+    result = vaido_reply.classify(text, use_llm)
+    cat = result["category"]
+    lang = patient["language"]
+    with db().conn() as c:
+        c.execute("UPDATE calls SET transcript = ?, category = ? WHERE id = ?", (text or None, cat, call_id))
+        alert_id = None
+        if text and cat != "took_it":
+            existing = c.execute("SELECT id FROM alerts WHERE call_id = ?", (call_id,)).fetchone()
+            if existing:  # pressed 2 earlier: attach what they said to that alert
+                alert_id = existing["id"]
+                c.execute("UPDATE alerts SET transcript = ? WHERE id = ?", (text, alert_id))
+            else:
+                alert_id = add_alert(c, patient, vaido_reply.ALERT_TYPE[cat], transcript=text, call_id=call_id)
+    say = ([i18n.v("say_goodbye", lang)] if cat == "took_it" or not text
+           else [i18n.v("say_pharmacist_will_call", lang), i18n.v("say_goodbye", lang)])
+    return {"category": cat, "source": result["source"], "alert_id": alert_id, "say": say, "then": "end", "lang": lang}
+
+
+class EndIn(BaseModel):
+    answered: bool
+    duration_s: float = Field(0, ge=0, le=600)
+
+
+@router.post("/api/calls/{call_id}/end")
+def end_call(call_id: int, body: EndIn):
+    call, _ = get_call(call_id)
+    if not call:
+        return err("call_not_found", 404)
+    if call["status"] in ("completed", "no_answer", "skipped"):
+        return {"ok": True, "status": call["status"]}
+    if body.answered and call["status"] == "answered":
+        with db().conn() as c:
+            c.execute("UPDATE calls SET status = 'completed', duration_s = ? WHERE id = ?",
+                      (min(body.duration_s, MAX_CALL_SECONDS), call_id))
+        return {"ok": True, "status": "completed"}
+    mark_no_answer(call_id)
+    return {"ok": True, "status": "no_answer"}
+
+
+# ------------------------------------------------------------------ routes: pharmacist alerts inbox
+
+ALERT_LABELS = {
+    "problem_reported": "Reported a problem", "missed_doses": "Missed doses", "no_answer_twice": "No answer twice",
+    "refill_requested": "Wants to talk about refill", "question_for_pharmacist": "Has a question",
+    "call_pharmacist": "Left a message",
+}
+
+
+@router.get("/api/inbox")
+def inbox(store_id: int, status: str = "open"):
+    tick()
+    where = "a.store_id = ?" + ("" if status == "all" else " AND a.status != 'resolved'")
+    rows = db().all(f"""SELECT a.*, p.name AS patient_name, p.phone, p.language, c.type AS call_type, c.keypress,
+                               (SELECT COUNT(*) FROM family_contacts f WHERE f.patient_id = p.id) AS family_count
+                        FROM alerts a JOIN patients p ON p.id = a.patient_id LEFT JOIN calls c ON c.id = a.call_id
+                        WHERE {where} ORDER BY a.status = 'resolved', a.created_at DESC, a.id DESC LIMIT 200""",
+                    (store_id,))
+    for r in rows:
+        r["label"] = ALERT_LABELS.get(r["type"], r["type"])
+    counts = db().one("SELECT SUM(status = 'open') AS open, SUM(status = 'called') AS called, "
+                      "SUM(status = 'resolved') AS resolved FROM alerts WHERE store_id = ?", (store_id,))
+    return {"alerts": rows, "counts": {k: v or 0 for k, v in counts.items()}}
+
+
+class ResolveIn(BaseModel):
+    resolved_by: str = Field("", max_length=60)
+
+
+@router.post("/api/inbox/{alert_id}/called")
+def alert_called(alert_id: int):
+    with db().conn() as c:
+        n = c.execute("UPDATE alerts SET status = 'called', called_at = ? WHERE id = ? AND status = 'open'",
+                      (iso(clock_now()), alert_id)).rowcount
+    return {"ok": True, "changed": bool(n)}
+
+
+@router.post("/api/inbox/{alert_id}/resolve")
+def alert_resolve(alert_id: int, body: ResolveIn):
+    with db().conn() as c:
+        n = c.execute("UPDATE alerts SET status = 'resolved', resolved_at = ?, resolved_by = ? WHERE id = ?",
+                      (iso(clock_now()), body.resolved_by or "pharmacist", alert_id)).rowcount
+    return {"ok": True} if n else err("alert_not_found", 404)

@@ -16,10 +16,12 @@
     <a class="rb-brand" href="#home">Vaido</a>
     <a href="#counter" data-role="counter">🧑‍⚕️ Pharmacist counter</a>
     <a href="#owner" data-role="owner">📊 Owner dashboard</a>
-    <a href="#phone" data-role="phone">📞 Patient phone</a>
+    <a href="#vphone" data-role="vphone">📞 Patient phone</a>
     <a href="#family" data-role="family">👪 Family</a>
+    <a href="#demo" data-role="demo">🎬 Demo mode</a>
     <label class="rb-store">Store <select id="storePick" aria-label="Store"></select></label>
   </nav>
+  <div class="clockbar" id="clockbar" hidden></div>
   <header class="topbar" id="topbar" hidden>
     <a class="chip home-chip" href="#home" aria-label="Vaido home">⌂</a>
     <button class="chip lang-chip" id="langChip" aria-label="Change language">🌐 <span></span></button>
@@ -74,11 +76,14 @@
   <div class="toast" id="toast" role="status" aria-live="assertive"></div>
 
   <script src="voice.js"></script>
+  <script src="phone-widget.js"></script>
   <script src="app.js"></script>
   <script src="screens/start.js"></script>
   <script src="screens/home.js"></script>
   <script src="screens/staff.js"></script>
   <script src="screens/counter.js"></script>
+  <script src="screens/inbox.js"></script>
+  <script src="screens/vphone.js"></script>
   <script src="screens/language.js"></script>
   <script src="screens/meds.js"></script>
   <script src="screens/checkin.js"></script>

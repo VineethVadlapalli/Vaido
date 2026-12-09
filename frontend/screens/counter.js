@@ -80,6 +80,7 @@ App.register('counter', {
     // ---------------------------------------------------------------- layout
     root.innerHTML = `
       <section class="staff counter">
+        ${Staff.pharmTabs('counter')}
         <div class="ct-head">
           <div><h1>🧑‍⚕️ Pharmacist counter</h1>
             <p class="sub">${esc(store.name)} · Pharmacist <b>${esc(store.pharmacist_name)}</b></p></div>
@@ -407,7 +408,7 @@ App.register('counter', {
             ${d.courses ? `<li>💊 ${d.courses} course${d.courses > 1 ? 's' : ''} tracked</li>` : ''}
           </ul>
           <button class="btn primary" id="nextPatient">Next patient</button></div>`;
-        box.querySelector('#nextPatient').addEventListener('click', () => App.render('counter'));
+        box.querySelector('#nextPatient').addEventListener('click', () => App.render(App.state.screen));
         return;
       }
       const m = missing();

@@ -13,7 +13,7 @@ App.register('home', {
         text: 'Confirm the prescription, take consent, play the schedule, enrol in 20 seconds.' },
       { id: 'owner', icon: '📊', title: 'Owner dashboard',
         text: 'Refills kept, refills lost, call answer rate, across all stores.' },
-      { id: 'phone', icon: '📞', title: 'Patient phone (simulated)', lang: 'te',
+      { id: 'vphone', icon: '📞', title: 'Patient phone (simulated)',
         text: 'A basic phone gets a short call: press 1, 2 or 3. No smartphone needed.' },
       { id: 'family', icon: '👪', title: 'Family', lang: 'en',
         text: 'Only what the patient agreed to share: doses, refills, alerts.' },
@@ -35,7 +35,8 @@ App.register('home', {
         <p class="home-pharm">Demo pharmacy: <b>${esc(ph.name)}</b> · ${ph.stores.length} stores
           (${ph.stores.map(s => esc(s.town)).join(', ')})</p>
         <p class="home-more"><a href="#meds">Patient smartphone app (Round 2)</a> ·
-          <a href="#pharmacist">Pharmacist voice entry (Round 2)</a></p>
+          <a href="#pharmacist">Pharmacist voice entry (Round 2)</a> ·
+          <a href="#phone">Basic-phone call (Round 2)</a> · <a href="#demo"><b>🎬 Demo mode</b></a></p>
       </section>`;
     root.querySelectorAll('.tile').forEach(b => b.addEventListener('click', () => {
       const x = TILES[+b.dataset.i];

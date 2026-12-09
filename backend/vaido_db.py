@@ -85,7 +85,7 @@ CREATE TABLE IF NOT EXISTS calls (
                                        'refill_ready', 'course_end', 'family_alert')),
     scheduled_at TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'scheduled'
-        CHECK (status IN ('scheduled', 'ringing', 'answered', 'no_answer', 'completed')),
+        CHECK (status IN ('scheduled', 'ringing', 'answered', 'no_answer', 'completed', 'skipped')),
     keypress TEXT,
     duration_s REAL,
     transcript TEXT,
@@ -153,6 +153,7 @@ SEED_STORES = [
 class VaidoDB:
     def __init__(self, path: str | Path):
         self.path = Path(path)
+        self.migrate_calls_status()
         with self.conn() as c:
             c.executescript(SCHEMA)
         self.seed_base()
@@ -164,6 +165,26 @@ class VaidoDB:
         c.execute("PRAGMA foreign_keys = ON")
         try:
             yield c
+            c.commit()
+        finally:
+            c.close()
+
+    def migrate_calls_status(self) -> None:
+        """Phase 2 added the 'skipped' call status (calls the demo clock jumped past). SQLite cannot change a
+        CHECK constraint in place, so an older calls table is rebuilt with every row copied across."""
+        c = sqlite3.connect(self.path)
+        try:
+            row = c.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='calls'").fetchone()
+            if not row or "'skipped'" in row[0]:
+                return
+            c.execute("PRAGMA foreign_keys = OFF")
+            c.execute("PRAGMA legacy_alter_table = ON")  # keep alerts.call_id pointing at 'calls'
+            c.execute("ALTER TABLE calls RENAME TO calls_old")
+            create = SCHEMA[SCHEMA.index("CREATE TABLE IF NOT EXISTS calls ("):]
+            c.executescript(create[:create.index(");") + 2])
+            cols = ", ".join(r[1] for r in c.execute("PRAGMA table_info(calls_old)"))
+            c.execute(f"INSERT INTO calls ({cols}) SELECT {cols} FROM calls_old")
+            c.execute("DROP TABLE calls_old")
             c.commit()
         finally:
             c.close()

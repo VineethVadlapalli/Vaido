@@ -257,7 +257,9 @@ const App = (() => {
     $('#banner').hidden = name === 'start' || def.fullscreen || !$('#banner').textContent;
     document.body.dataset.screen = name;
     document.body.classList.toggle('wide', !!def.wide);
-    document.querySelectorAll('#rolebar [data-role]').forEach(a => a.classList.toggle('on', a.dataset.role === name));
+    document.querySelectorAll('#rolebar [data-role]').forEach(a => a.classList.toggle('on', a.dataset.role === (def.role || name)));
+    $('#clockbar').hidden = !def.staff || name === 'home';
+    if (def.staff && name !== 'home' && window.Staff) { Staff.loadClock(); Staff.refreshInboxCount(); }
     renderFooter();
     document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.screen === name));
     const root = $('#root');
