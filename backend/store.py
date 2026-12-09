@@ -1,4 +1,4 @@
-"""SQLite storage: dose log, family alerts, settings. Created automatically on startup.
+"""SQLite storage for the Round 2 single-patient app: dose log, family alerts, settings. Created automatically on startup.
 
 On first run it seeds 6 days of sample history (mostly taken, two misses) so the
 week view and family alerts have something to show in a demo.
@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS dose_log (
     logged_at TEXT NOT NULL,
     PRIMARY KEY (day, slot, medicine_id)
 );
-CREATE TABLE IF NOT EXISTS alerts (
+CREATE TABLE IF NOT EXISTS dose_alerts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     created_at TEXT NOT NULL,
     day TEXT NOT NULL,
@@ -43,6 +43,15 @@ CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 SEED_MISSES = {(-3, "14:00", "amoxicillin"), (-1, "20:00", "amlodipine")}
 
 
+def migrate_round2_alerts(c: sqlite3.Connection) -> None:
+    """Round 2 kept single-patient family alerts in `alerts`. Vaido needs that name for the pharmacist
+    inbox, so the old table (recognised by its `kind` column) is renamed to `dose_alerts`, rows kept."""
+    cols = {r[1] for r in c.execute("PRAGMA table_info(alerts)")}
+    has_new = c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='dose_alerts'").fetchone()
+    if "kind" in cols and not has_new:
+        c.execute("ALTER TABLE alerts RENAME TO dose_alerts")
+
+
 def today() -> date:
     return datetime.now(IST).date()
 
@@ -56,6 +65,7 @@ class Store:
         self.path = Path(path or os.environ.get("DB_PATH") or DEFAULT_DB)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.conn() as c:
+            migrate_round2_alerts(c)
             c.executescript(SCHEMA)
         first = self.get_setting("first_run")
         if first is None or (today() - date.fromisoformat(first)).days > STALE_DEMO_DAYS:
@@ -94,7 +104,7 @@ class Store:
         schedule.set_medicines(None)  # back to the sample prescription
         with self.conn() as c:
             c.execute("DELETE FROM dose_log")
-            c.execute("DELETE FROM alerts")
+            c.execute("DELETE FROM dose_alerts")
             c.execute("DELETE FROM settings")
         self.set_setting("first_run", start.isoformat())
         rows = []
@@ -137,7 +147,7 @@ class Store:
     # ---- alerts
     def _add_alert(self, day: date, kind: str, slot: str = "", mid: str = "", **params) -> dict | None:
         with self.conn() as c:
-            cur = c.execute("INSERT OR IGNORE INTO alerts(created_at, day, slot, medicine_id, kind, params) "
+            cur = c.execute("INSERT OR IGNORE INTO dose_alerts(created_at, day, slot, medicine_id, kind, params) "
                             "VALUES (?, ?, ?, ?, ?, ?)",
                             (now_iso(), day.isoformat(), slot, mid, kind, json.dumps(params)))
             if cur.rowcount == 0:
@@ -160,13 +170,13 @@ class Store:
                 new.append(a)
             else:  # keep the count current
                 with self.conn() as c:
-                    c.execute("UPDATE alerts SET params=? WHERE kind='many_missed' AND day=?",
+                    c.execute("UPDATE dose_alerts SET params=? WHERE kind='many_missed' AND day=?",
                               (json.dumps({"count": len(missed)}), day.isoformat()))
         return new
 
     def alerts(self, limit: int = 20) -> list[dict]:
         with self.conn() as c:
-            rows = c.execute("SELECT * FROM alerts ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+            rows = c.execute("SELECT * FROM dose_alerts ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
         out = []
         for r in rows:
             d = dict(r)

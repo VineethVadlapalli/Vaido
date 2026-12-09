@@ -1,4 +1,4 @@
-"""Every phrase Dawa Saathi speaks or shows, in Telugu, Hindi, English and Kannada.
+"""Every phrase Vaido speaks or shows, in Telugu, Hindi, English and Kannada.
 
 Medical answers are built ONLY from these templates + prescription.json.
 The LLM never writes what the patient hears.
@@ -47,10 +47,10 @@ PHRASES = {
         "kn": "ನಿಮ್ಮ ಭಾಷೆ ಹೇಳಿ, ಅಥವಾ ಒತ್ತಿ.",
     },
     "welcome": {
-        "en": "Namaste, {patient}. I am Dawa Saathi. I will help you with your medicines.",
-        "te": "నమస్కారం {patient}. నేను దవా సాథీ. మీ మందుల గురించి నేను మీకు చెబుతాను.",
-        "hi": "नमस्ते {patient}. मैं दवा साथी हूँ. आपकी दवाइयों में मैं आपकी मदद करूँगी.",
-        "kn": "ನಮಸ್ಕಾರ {patient}. ನಾನು ದವಾ ಸಾಥಿ. ನಿಮ್ಮ ಮಾತ್ರೆಗಳ ಬಗ್ಗೆ ನಾನು ಹೇಳುತ್ತೇನೆ.",
+        "en": "Namaste, {patient}. I am Vaido. I will help you with your medicines.",
+        "te": "నమస్కారం {patient}. నేను వైదో. మీ మందుల గురించి నేను మీకు చెబుతాను.",
+        "hi": "नमस्ते {patient}. मैं वैदो हूँ. आपकी दवाइयों में मैं आपकी मदद करूँगी.",
+        "kn": "ನಮಸ್ಕಾರ {patient}. ನಾನು ವೈದೋ. ನಿಮ್ಮ ಮಾತ್ರೆಗಳ ಬಗ್ಗೆ ನಾನು ಹೇಳುತ್ತೇನೆ.",
     },
     "reminder_one": {
         "en": "It's {time}. Time for the {meds}, {food}. Have you taken it?",
@@ -322,6 +322,12 @@ UI = {
     "call_again": {"en": "Call again", "te": "మళ్ళీ కాల్", "hi": "फिर से कॉल", "kn": "ಮತ್ತೆ ಕರೆ"},
     "updated": {"en": "Updated", "te": "నవీకరించబడింది", "hi": "अपडेट", "kn": "ನವೀಕರಿಸಲಾಗಿದೆ"},
     "family": {"en": "Family", "te": "కుటుంబం", "hi": "परिवार", "kn": "ಕುಟುಂಬ"},
+    "no_advice": {
+        "en": "Vaido does not give medical advice. It repeats what your doctor and pharmacist decided.",
+        "te": "వైదో వైద్య సలహా ఇవ్వదు. మీ డాక్టర్ మరియు ఫార్మసిస్ట్ నిర్ణయించినదే మళ్ళీ చెబుతుంది.",
+        "hi": "वैदो कोई डॉक्टरी सलाह नहीं देता. यह वही दोहराता है जो आपके डॉक्टर और फ़ार्मासिस्ट ने तय किया है.",
+        "kn": "ವೈದೋ ವೈದ್ಯಕೀಯ ಸಲಹೆ ನೀಡುವುದಿಲ್ಲ. ನಿಮ್ಮ ಡಾಕ್ಟರ್ ಮತ್ತು ಫಾರ್ಮಸಿಸ್ಟ್ ನಿರ್ಧರಿಸಿದ್ದನ್ನೇ ಮತ್ತೆ ಹೇಳುತ್ತದೆ.",
+    },
     "phone_mode": {"en": "Basic phone", "te": "సాధారణ ఫోన్", "hi": "साधारण फ़ोन", "kn": "ಸಾಮಾನ್ಯ ಫೋನ್"},
 }
 

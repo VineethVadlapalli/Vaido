@@ -1,4 +1,4 @@
-/* Dawa Saathi app shell: routing, language, API, and the shared voice "converse" loop.
+/* Vaido app shell: routing, language, API, and the shared voice "converse" loop.
    Every voice step also renders big tap buttons; after 2 failed voice turns only the buttons remain. */
 const App = (() => {
   const state = {
@@ -13,6 +13,7 @@ const App = (() => {
   const screens = {};
   const $ = sel => document.querySelector(sel);
   const NO_NAV = new Set(['start', 'language']);
+  const HOME = 'home';
 
   // ------------------------------------------------------------ helpers
   function esc(s) {
@@ -190,6 +191,23 @@ const App = (() => {
     renderChrome();
   }
 
+  // Rule: the medical-advice line is on every screen, plus the patient's language on patient screens.
+  function renderFooter() {
+    const local = $('#footerLocal');
+    const def = screens[state.screen] || {};
+    const show = state.lang && state.lang !== 'en' && !def.staff;
+    local.textContent = show ? t('no_advice') : '';
+    local.lang = show ? state.lang : '';
+  }
+
+  /* One tap on a Vaido tile is the user gesture browsers need before audio and the microphone. */
+  async function startAs(target, lang) {
+    Voice.unlock();
+    state.started = true;
+    if (lang && !state.lang) await setLang(lang);
+    go(target);
+  }
+
   function renderChrome() {
     const L = state.config.languages.find(l => l.id === state.lang);
     $('#langChip span').textContent = L ? L.name : '';
@@ -210,6 +228,7 @@ const App = (() => {
     };
     banner.hidden = !why || state.screen === 'start';
     banner.textContent = why ? 'ℹ️ ' + (BANNERS[why] || BANNERS.key_not_set) : '';
+    renderFooter();
   }
 
   // ------------------------------------------------------------ routing
@@ -219,20 +238,27 @@ const App = (() => {
   }
 
   async function render(name) {
-    if (!screens[name]) name = state.lang ? 'meds' : 'start';
-    if (!state.started) name = 'start';                 // first tap unlocks audio + mic
-    else if (!state.lang && !NO_NAV.has(name)) name = 'language';
+    if (!screens[name]) name = HOME;
+    const staff = !!screens[name].staff;               // Vaido role screens: no patient language gate
+    if (!staff) {
+      if (!state.started) name = 'start';              // first tap unlocks audio + mic
+      else if (!state.lang && !NO_NAV.has(name)) name = 'language';
+    }
     state.epoch++;
     state.screen = name;
     Voice.stop();
     setCaption(''); setHeard('');
     const chrome = !NO_NAV.has(name);
     const def = screens[name];
-    $('#topbar').hidden = name === 'start' || def.fullscreen;
-    $('#dock').hidden = name === 'start' || def.fullscreen || def.hideDock;
-    $('#tabs').hidden = !chrome || def.hideNav || def.fullscreen;
+    $('#rolebar').hidden = !def.staff;
+    $('#topbar').hidden = name === 'start' || def.fullscreen || def.staff;
+    $('#dock').hidden = name === 'start' || def.fullscreen || def.hideDock || def.staff;
+    $('#tabs').hidden = !chrome || def.hideNav || def.fullscreen || def.staff;
     $('#banner').hidden = name === 'start' || def.fullscreen || !$('#banner').textContent;
     document.body.dataset.screen = name;
+    document.body.classList.toggle('wide', !!def.wide);
+    document.querySelectorAll('#rolebar [data-role]').forEach(a => a.classList.toggle('on', a.dataset.role === name));
+    renderFooter();
     document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.screen === name));
     const root = $('#root');
     root.innerHTML = '<div class="loading"><span class="spinner"></span></div>';
@@ -249,7 +275,7 @@ const App = (() => {
     try {
       state.config = await api('/api/config');
     } catch (e) {
-      $('#root').innerHTML = '<div class="result bad">⚠️ Cannot reach the Dawa Saathi server.</div>';
+      $('#root').innerHTML = '<div class="result bad">⚠️ Cannot reach the Vaido server.</div>';
       return;
     }
     Voice.configure({ sarvam: state.config.sarvam_enabled, status: state.config.sarvam_status });
@@ -271,14 +297,15 @@ const App = (() => {
     await Promise.all(state.config.languages.map(l => loadStrings(l.id).catch(() => null)));
     $('#langChip').addEventListener('click', () => go('language'));
     window.addEventListener('hashchange', () => render(location.hash.slice(1)));
-    // Always begin on the start screen: one tap unlocks audio + microphone in every browser.
+    // Vaido opens on the role switcher. Patient screens still pass through the one-tap start screen,
+    // which unlocks audio + microphone in every browser.
     state.started = false;
     state.pending = location.hash.slice(1);
-    render('start');
+    render(state.pending || HOME);
   }
 
   return {
-    state, screens, api, t, phrase, esc, toast, speak, understand, converse, listenAndUnderstand,
+    state, screens, api, t, phrase, startAs, renderFooter, esc, toast, speak, understand, converse, listenAndUnderstand,
     setLang, langCode, go, render, boot, pill, avatar, slotIcon, foodTag, btn, setCaption, setHeard, alive, chime, ting,
     register(name, def) { screens[name] = def; },
   };

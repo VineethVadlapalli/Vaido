@@ -1,5 +1,5 @@
 /* Basic-phone mode: the 8 PM check-in as an incoming voice call. Voice first; keypad fallback
-   (1 = yes, 2 = no, 9 = end). Shows Dawa Saathi works for patients without a smartphone (IVR-style). */
+   (1 = yes, 2 = no, 9 = end). Shows Vaido works for patients without a smartphone (IVR-style). */
 App.register('phone', {
   fullscreen: true,
   async render(root, epoch) {
@@ -29,7 +29,7 @@ App.register('phone', {
       <section class="call ringing">
         <div class="call-top">📞 ${esc(t('basic_phone'))}</div>
         <div class="call-av">${avatar}</div>
-        <div class="call-name">Dawa Saathi</div>
+        <div class="call-name">Vaido</div>
         <div class="call-sub">${esc(t('calling'))}</div>
         <div class="call-actions">
           <button class="call-btn decline" id="decline" aria-label="${esc(t('decline_call'))}">${HANDSET}</button>
@@ -47,7 +47,7 @@ App.register('phone', {
       const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'];
       root.innerHTML = `
         <section class="call">
-          <div class="call-top">📞 Dawa Saathi · <span id="clock">00:00</span></div>
+          <div class="call-top">📞 Vaido · <span id="clock">00:00</span></div>
           <div class="call-av small">${avatar}</div>
           <div class="call-caption" id="cap"></div>
           <div class="call-heard" id="heard"></div>

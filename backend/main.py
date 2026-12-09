@@ -1,4 +1,4 @@
-"""Dawa Saathi — FastAPI app: JSON API under /api, static frontend at /.
+"""Vaido (formerly Dawa Saathi): FastAPI app: JSON API under /api, static frontend at /.
 
 Works with no secrets: without SARVAM_API_KEY the voice endpoints answer 503
 {"error": "key_not_set"} and the browser falls back to the Web Speech API.
@@ -14,14 +14,18 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import i18n, intents, limits, pharmacy, sarvam_client as sarvam, schedule
+from . import i18n, intents, limits, pharmacy, sarvam_client as sarvam, schedule, vaido_api
 from .store import Store, today
 
 ROOT = Path(__file__).resolve().parent.parent
 FRONTEND = ROOT / "frontend"
 
-app = FastAPI(title="Dawa Saathi", docs_url="/api/docs", openapi_url="/api/openapi.json")
+app = FastAPI(title="Vaido", docs_url="/api/docs", openapi_url="/api/openapi.json")
 store = Store()
+vdb = vaido_api.init(store.path)
+app.include_router(vaido_api.router)
+print(f"[vaido] started: db={store.path} sarvam_key={'set' if os.environ.get('SARVAM_API_KEY', '').strip() else 'not set'}",
+      flush=True)
 
 
 def sarvam_enabled() -> bool:
@@ -115,7 +119,7 @@ class TtsIn(BaseModel):
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "sarvam": sarvam_enabled(), "sarvam_status": sarvam_status(),
+    return {"ok": True, "app": "vaido", "sarvam": sarvam_enabled(), "sarvam_status": sarvam_status(),
             "version": os.environ.get("RENDER_GIT_COMMIT", "local")[:7]}
 
 
@@ -128,6 +132,7 @@ def config():
         "default_lang": i18n.DEFAULT_LANG,
         "slots": schedule.all_slots(),
         "patient": schedule.load()["patient"],
+        "medical_advice_line": vaido_api.MEDICAL_ADVICE_LINE,
     }
 
 

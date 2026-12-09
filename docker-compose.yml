@@ -1,6 +1,7 @@
 services:
-  app:
+  vaido:
     build: .
+    container_name: vaido
     ports:
       - "8080:8080"
     environment:
@@ -9,6 +10,7 @@ services:
       SARVAM_VOICE_TE: ${SARVAM_VOICE_TE:-kavitha_te_narration}
       SARVAM_VOICE_HI: ${SARVAM_VOICE_HI:-roopa_hi_companion}
     volumes:
+      # Volume name kept from Dawa Saathi so existing data (dose log, cached audio) survives the rename.
       - dawa-data:/data
     restart: unless-stopped
 

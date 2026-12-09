@@ -32,7 +32,7 @@ def test_voice_endpoints_say_key_not_set():
 
 def test_main_screen_served():
     r = client.get("/")
-    assert r.status_code == 200 and "Dawa Saathi" in r.text
+    assert r.status_code == 200 and "<title>Vaido</title>" in r.text
 
 
 def test_checkin_missed_creates_family_alert():

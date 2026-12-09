@@ -1,10 +1,23 @@
-# Dawa Saathi · దవా సాథీ · दवा साथी
+# Vaido · వైదో · वैदो · ವೈದೋ
 
-**A voice companion that turns a pharmacist-confirmed prescription into spoken guidance in the patient's own language.**
-The patient hears her schedule, answers dose-time check-ins by voice, asks questions in her own words, and her family is alerted when doses are missed repeatedly. No typing anywhere. It also works as a plain phone call, for patients without a smartphone.
+*Formerly Dawa Saathi.*
+
+**Refill retention and medicine understanding for neighbourhood pharmacies in India.**
+At the counter the pharmacist confirms the prescription and enrols the patient in about 20 seconds, with consent.
+The patient hears their dose schedule in Telugu, Kannada or Hindi, gets short two-way voice calls on any basic phone,
+and presses 1 when a refill is due so the pharmacy keeps the medicine ready. The owner sees how many refills Vaido brought back.
+
+> **Vaido does not give medical advice. It repeats what your doctor and pharmacist decided.**
+> Phone calls in this build are simulated on screen; no real telephony is used.
+
+**Finale build in progress** on branch `vaido-finale`. Open http://localhost:8080 and pick a role:
+Pharmacist counter · Owner dashboard · Patient phone (simulated) · Family.
+Everything below describes the Round 2 patient app, which still works (home page → "Patient smartphone app (Round 2)").
+
+## Round 2: Dawa Saathi patient app
 
 > Built for **Scaler × Wispr Flow "Build for Bharat"**, Round 2. Theme: **Healthcare access**.
-> **Try it live: https://dawa-saathi.onrender.com** · Prototype with sample data. **Not medical advice.**
+> **Round 2 live demo: https://dawa-saathi.onrender.com** · Prototype with sample data. **Not medical advice.**
 
 <p>
 <img src="docs/screenshots/1-start.jpg" width="160" alt="Start">
@@ -41,7 +54,7 @@ Open **http://localhost:8080**, preferably in Chrome, and allow the microphone.
 
 - The app **starts with no keys at all**. Without a key it shows *"Sarvam key not set: using browser voice (limited languages)"* and keeps working.
 - Data, the SQLite dose log, survives restarts in a Docker volume. There is no external database and no paid service is needed to start.
-- Tests: `docker compose run --rm app python -m pytest -q backend/tests` (56 tests).
+- Tests: `docker compose run --rm vaido python -m pytest -q backend/tests`.
 
 **Live demo: https://dawa-saathi.onrender.com** (Render free tier, Singapore. If it has been idle, the first load takes about a minute to wake up.)
 

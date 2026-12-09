@@ -5,8 +5,8 @@ App.register('start', {
     root.innerHTML = `
       <section class="start">
         ${avatar}
-        <p class="brand">Dawa Saathi</p>
-        <p class="brand-sub">దవా సాథీ · दवा साथी · ದವಾ ಸಾಥಿ</p>
+        <p class="brand">Vaido</p>
+        <p class="brand-sub">వైదో · वैदो · ವೈದೋ</p>
         <button class="start-btn" id="startBtn" aria-label="Start">👆</button>
         <p class="start-hint">నొక్కండి · दबाइए · Tap · ಒತ್ತಿ</p>
         <p class="start-langs">🔊 Your medicines, in your language</p>

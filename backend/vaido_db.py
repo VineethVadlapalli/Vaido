@@ -1,0 +1,205 @@
+"""Vaido data model (SQLite). Lives in the same database file as the Round 2 dose log.
+
+Tables follow the finale spec. Migration is additive: CREATE TABLE IF NOT EXISTS, plus
+`ensure_columns` for columns added later, so existing data is never dropped.
+The Round 2 `alerts` table (single-patient family alerts) is renamed to `dose_alerts`
+by store.Store before this schema runs, because Vaido needs `alerts` for the pharmacist inbox.
+"""
+import json
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS pharmacies (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    owner_name TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS stores (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    pharmacy_id INTEGER NOT NULL REFERENCES pharmacies(id),
+    name TEXT NOT NULL,
+    town TEXT NOT NULL DEFAULT '',
+    pharmacist_name TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS patients (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    store_id INTEGER NOT NULL REFERENCES stores(id),
+    name TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    language TEXT NOT NULL DEFAULT 'te',
+    age_band TEXT NOT NULL DEFAULT '',
+    has_smartphone INTEGER NOT NULL DEFAULT 0,
+    enrolled_at TEXT,
+    enrol_seconds REAL,
+    is_demo INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS consents (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    patient_id INTEGER NOT NULL REFERENCES patients(id),
+    purposes TEXT NOT NULL DEFAULT '{}',
+    method TEXT NOT NULL CHECK (method IN ('verbal_at_counter', 'keypress')),
+    language TEXT NOT NULL DEFAULT 'te',
+    recorded_by TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    withdrawn_at TEXT
+);
+CREATE TABLE IF NOT EXISTS prescriptions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    patient_id INTEGER NOT NULL REFERENCES patients(id),
+    doctor_name TEXT NOT NULL DEFAULT '',
+    photo_path TEXT,
+    confirmed_by_pharmacist INTEGER NOT NULL DEFAULT 0,
+    confirmed_at TEXT
+);
+CREATE TABLE IF NOT EXISTS medicines (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    prescription_id INTEGER NOT NULL REFERENCES prescriptions(id),
+    name TEXT NOT NULL,
+    strength TEXT NOT NULL DEFAULT '',
+    morning INTEGER NOT NULL DEFAULT 0,
+    afternoon INTEGER NOT NULL DEFAULT 0,
+    night INTEGER NOT NULL DEFAULT 0,
+    food_timing TEXT NOT NULL DEFAULT 'after' CHECK (food_timing IN ('before', 'after', 'any')),
+    duration_days INTEGER,
+    is_antibiotic INTEGER NOT NULL DEFAULT 0,
+    is_chronic INTEGER NOT NULL DEFAULT 0,
+    pack_size INTEGER,
+    unit_price REAL,
+    start_date TEXT
+);
+CREATE TABLE IF NOT EXISTS courses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    medicine_id INTEGER NOT NULL REFERENCES medicines(id),
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'completed', 'incomplete'))
+);
+CREATE TABLE IF NOT EXISTS calls (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    patient_id INTEGER NOT NULL REFERENCES patients(id),
+    medicine_id INTEGER REFERENCES medicines(id),
+    type TEXT NOT NULL CHECK (type IN ('welcome', 'dose_check', 'refill_due', 'antibiotic_last_days',
+                                       'refill_ready', 'course_end', 'family_alert')),
+    scheduled_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'scheduled'
+        CHECK (status IN ('scheduled', 'ringing', 'answered', 'no_answer', 'completed')),
+    keypress TEXT,
+    duration_s REAL,
+    transcript TEXT,
+    category TEXT,
+    family_contact_id INTEGER REFERENCES family_contacts(id)
+);
+CREATE TABLE IF NOT EXISTS alerts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    store_id INTEGER NOT NULL REFERENCES stores(id),
+    patient_id INTEGER NOT NULL REFERENCES patients(id),
+    type TEXT NOT NULL CHECK (type IN ('problem_reported', 'missed_doses', 'no_answer_twice', 'refill_requested',
+                                       'question_for_pharmacist', 'call_pharmacist')),
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'called', 'resolved')),
+    transcript TEXT,
+    call_id INTEGER REFERENCES calls(id),
+    created_at TEXT NOT NULL,
+    called_at TEXT,
+    resolved_at TEXT,
+    resolved_by TEXT
+);
+CREATE TABLE IF NOT EXISTS refill_orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    store_id INTEGER NOT NULL REFERENCES stores(id),
+    patient_id INTEGER NOT NULL REFERENCES patients(id),
+    medicine_id INTEGER NOT NULL REFERENCES medicines(id),
+    status TEXT NOT NULL DEFAULT 'requested' CHECK (status IN ('requested', 'ready', 'collected', 'lost')),
+    delivery_requested INTEGER NOT NULL DEFAULT 0,
+    value_rs REAL NOT NULL DEFAULT 0,
+    run_out_date TEXT,
+    created_at TEXT NOT NULL,
+    ready_at TEXT,
+    collected_at TEXT
+);
+CREATE TABLE IF NOT EXISTS family_contacts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    patient_id INTEGER NOT NULL REFERENCES patients(id),
+    name TEXT NOT NULL,
+    relation TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL,
+    language TEXT NOT NULL DEFAULT 'en'
+);
+CREATE INDEX IF NOT EXISTS ix_patients_store ON patients(store_id);
+CREATE INDEX IF NOT EXISTS ix_calls_patient ON calls(patient_id, scheduled_at);
+CREATE INDEX IF NOT EXISTS ix_calls_due ON calls(status, scheduled_at);
+CREATE INDEX IF NOT EXISTS ix_alerts_store ON alerts(store_id, status);
+CREATE INDEX IF NOT EXISTS ix_refills_store ON refill_orders(store_id, status);
+"""
+
+# Seed: one pharmacy, three stores. Phase 8's seed_demo adds patients and history on top.
+SEED_PHARMACY = {"name": "Sri Venkateswara Medicals", "owner_name": "K. Srinivasa Rao"}
+SEED_STORES = [
+    {"name": "Sri Venkateswara Medicals, Nellore", "town": "Nellore", "pharmacist_name": "Ravi Kumar",
+     "phone": "+91 90000 11001"},
+    {"name": "Sri Venkateswara Medicals, Kavali", "town": "Kavali", "pharmacist_name": "Padmavathi",
+     "phone": "+91 90000 11002"},
+    {"name": "Sri Venkateswara Medicals, Gudur", "town": "Gudur", "pharmacist_name": "Suresh Babu",
+     "phone": "+91 90000 11003"},
+]
+
+
+class VaidoDB:
+    def __init__(self, path: str | Path):
+        self.path = Path(path)
+        with self.conn() as c:
+            c.executescript(SCHEMA)
+        self.seed_base()
+
+    @contextmanager
+    def conn(self):
+        c = sqlite3.connect(self.path)
+        c.row_factory = sqlite3.Row
+        c.execute("PRAGMA foreign_keys = ON")
+        try:
+            yield c
+            c.commit()
+        finally:
+            c.close()
+
+    def ensure_columns(self, table: str, columns: dict[str, str]) -> None:
+        """Add columns that a later version introduced. Never drops anything."""
+        with self.conn() as c:
+            have = {r["name"] for r in c.execute(f"PRAGMA table_info({table})")}
+            for name, ddl in columns.items():
+                if name not in have:
+                    c.execute(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}")
+
+    def seed_base(self) -> None:
+        with self.conn() as c:
+            if c.execute("SELECT COUNT(*) FROM pharmacies").fetchone()[0]:
+                return
+            pid = c.execute("INSERT INTO pharmacies(name, owner_name) VALUES (?, ?)",
+                            (SEED_PHARMACY["name"], SEED_PHARMACY["owner_name"])).lastrowid
+            c.executemany("INSERT INTO stores(pharmacy_id, name, town, pharmacist_name, phone) "
+                          "VALUES (:pid, :name, :town, :pharmacist_name, :phone)",
+                          [{"pid": pid, **s} for s in SEED_STORES])
+
+    # ---- small query helpers
+    def all(self, sql: str, args: tuple | dict = ()) -> list[dict]:
+        with self.conn() as c:
+            return [dict(r) for r in c.execute(sql, args).fetchall()]
+
+    def one(self, sql: str, args: tuple | dict = ()) -> dict | None:
+        with self.conn() as c:
+            r = c.execute(sql, args).fetchone()
+        return dict(r) if r else None
+
+    def pharmacy(self) -> dict:
+        p = self.one("SELECT * FROM pharmacies ORDER BY id LIMIT 1")
+        p["stores"] = self.all("SELECT * FROM stores WHERE pharmacy_id = ? ORDER BY id", (p["id"],))
+        return p
+
+
+def loads(value: str | None, default=None):
+    try:
+        return json.loads(value) if value else default
+    except ValueError:
+        return default

@@ -33,7 +33,7 @@ App.register('family', {
       const sym = { all: '✓', missed: '!', none: '', today: '' };
       root.querySelector('#famBody').innerHTML = `
         <section class="wa">
-          <div class="wa-head"><span class="wa-av">💊</span><div><b>Dawa Saathi</b><small>${esc(t('alerts'))}</small></div></div>
+          <div class="wa-head"><span class="wa-av">💊</span><div><b>Vaido</b><small>${esc(t('alerts'))}</small></div></div>
           <div class="wa-body">${alerts}</div>
         </section>
 
