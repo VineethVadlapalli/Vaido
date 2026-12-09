@@ -432,6 +432,55 @@ VAIDO = {
         "hi": "अब आपको {pharmacy} से कोई कॉल नहीं आएगी. धन्यवाद.",
         "kn": "ಇನ್ನು ಮುಂದೆ {pharmacy} ಇಂದ ನಿಮಗೆ ಕರೆಗಳು ಬರುವುದಿಲ್ಲ. ಧನ್ಯವಾದಗಳು.",
     },
+    # ---- Phase 3: refill-due and medicine-ready calls (medicine name only from the confirmed row)
+    "call_purpose_refill": {
+        "en": "Your {medicine} will finish in about {n} days.",
+        "te": "మీ {medicine} సుమారు {n} రోజుల్లో అయిపోతుంది.",
+        "hi": "आपकी {medicine} लगभग {n} दिनों में ख़त्म हो जाएगी.",
+        "kn": "ನಿಮ್ಮ {medicine} ಸುಮಾರು {n} ದಿನಗಳಲ್ಲಿ ಮುಗಿಯುತ್ತದೆ.",
+    },
+    "call_purpose_refill_soon": {
+        "en": "Your {medicine} will finish very soon.",
+        "te": "మీ {medicine} త్వరలోనే అయిపోతుంది.",
+        "hi": "आपकी {medicine} बहुत जल्द ख़त्म हो जाएगी.",
+        "kn": "ನಿಮ್ಮ {medicine} ಬೇಗನೆ ಮುಗಿಯುತ್ತದೆ.",
+    },
+    "menu_refill": {
+        "en": "Press 1 and we will keep it ready for you. Press 2 if you need delivery. Press 3 to talk to the pharmacist.",
+        "te": "మీ కోసం సిద్ధంగా ఉంచాలంటే 1 నొక్కండి. ఇంటికి పంపాలంటే 2 నొక్కండి. ఫార్మసిస్ట్‌తో మాట్లాడాలంటే 3 నొక్కండి.",
+        "hi": "हम इसे आपके लिए तैयार रखें, तो 1 दबाइए. घर पर डिलीवरी चाहिए तो 2 दबाइए. फ़ार्मासिस्ट से बात करनी हो तो 3 दबाइए.",
+        "kn": "ನಿಮಗಾಗಿ ಸಿದ್ಧವಾಗಿ ಇಡಬೇಕಾದರೆ 1 ಒತ್ತಿ. ಮನೆಗೆ ತಲುಪಿಸಬೇಕಾದರೆ 2 ಒತ್ತಿ. ಫಾರ್ಮಸಿಸ್ಟ್ ಜೊತೆ ಮಾತನಾಡಲು 3 ಒತ್ತಿ.",
+    },
+    "say_refill_kept": {
+        "en": "We will keep your {medicine} ready at {pharmacy}. We will call you when it is ready.",
+        "te": "మీ {medicine} ను {pharmacy} లో సిద్ధంగా ఉంచుతాం. సిద్ధమైనప్పుడు మీకు కాల్ చేస్తాం.",
+        "hi": "हम आपकी {medicine} {pharmacy} पर तैयार रखेंगे. तैयार होने पर आपको कॉल करेंगे.",
+        "kn": "ನಿಮ್ಮ {medicine} ಅನ್ನು {pharmacy} ನಲ್ಲಿ ಸಿದ್ಧವಾಗಿ ಇಡುತ್ತೇವೆ. ಸಿದ್ಧವಾದಾಗ ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತೇವೆ.",
+    },
+    "say_refill_delivery": {
+        "en": "We will deliver your {medicine} from {pharmacy}. The pharmacy will call you before delivery.",
+        "te": "మీ {medicine} ను {pharmacy} నుండి ఇంటికి పంపుతాం. పంపే ముందు ఫార్మసీ మీకు కాల్ చేస్తుంది.",
+        "hi": "हम आपकी {medicine} {pharmacy} से घर पहुँचाएँगे. डिलीवरी से पहले फ़ार्मेसी आपको कॉल करेगी.",
+        "kn": "ನಿಮ್ಮ {medicine} ಅನ್ನು {pharmacy} ಇಂದ ಮನೆಗೆ ತಲುಪಿಸುತ್ತೇವೆ. ತಲುಪಿಸುವ ಮೊದಲು ಫಾರ್ಮಸಿ ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತದೆ.",
+    },
+    "call_purpose_ready": {
+        "en": "Your medicine is ready at {pharmacy}.",
+        "te": "మీ మందు {pharmacy} లో సిద్ధంగా ఉంది.",
+        "hi": "आपकी दवा {pharmacy} पर तैयार है.",
+        "kn": "ನಿಮ್ಮ ಮಾತ್ರೆ {pharmacy} ನಲ್ಲಿ ಸಿದ್ಧವಾಗಿದೆ.",
+    },
+    "call_purpose_ready_delivery": {
+        "en": "Your medicine is ready at {pharmacy}. It will be delivered to you today.",
+        "te": "మీ మందు {pharmacy} లో సిద్ధంగా ఉంది. ఈ రోజే మీకు ఇంటికి పంపుతాం.",
+        "hi": "आपकी दवा {pharmacy} पर तैयार है. आज ही आपको पहुँचा दी जाएगी.",
+        "kn": "ನಿಮ್ಮ ಮಾತ್ರೆ {pharmacy} ನಲ್ಲಿ ಸಿದ್ಧವಾಗಿದೆ. ಇಂದೇ ನಿಮಗೆ ತಲುಪಿಸುತ್ತೇವೆ.",
+    },
+    "menu_ready": {
+        "en": "Press 1 if you got this message. Press 3 to hear it again.",
+        "te": "ఈ సమాచారం అందితే 1 నొక్కండి. మళ్ళీ వినడానికి 3 నొక్కండి.",
+        "hi": "यह संदेश मिल गया तो 1 दबाइए. फिर से सुनने के लिए 3 दबाइए.",
+        "kn": "ಈ ಮಾಹಿತಿ ಸಿಕ್ಕಿದರೆ 1 ಒತ್ತಿ. ಮತ್ತೆ ಕೇಳಲು 3 ಒತ್ತಿ.",
+    },
     "say_goodbye": {"en": "Thank you. Goodbye.", "te": "ధన్యవాదాలు. నమస్కారం.", "hi": "धन्यवाद. नमस्ते.",
                     "kn": "ಧನ್ಯವಾದಗಳು. ನಮಸ್ಕಾರ."},
 }

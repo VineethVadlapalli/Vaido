@@ -30,6 +30,9 @@ CALL_PURPOSES = ("reminders", "refill_calls")
 WELCOME_DELAY_MIN = 2
 CHRONIC_CHECK_WEEKS = 8
 DOSE_CHECK_TIME = {"night": "20:30", "afternoon": "14:30", "morning": "09:30"}  # 30 min after the latest dose
+REFILL_CALL_TIME = "11:00"
+REFILL_LEAD_DAYS = 3      # the refill call rings 3 days before the supply runs out
+LOST_AFTER_DAYS = 5       # not collected by run-out + 5 days: the refill is counted as lost
 MAX_PHOTO_BYTES = 8 * 1024 * 1024
 
 
@@ -39,8 +42,9 @@ def init(path: str | Path) -> VaidoDB:
     return db
 
 
-def err(code: str, status: int = 422, **extra) -> JSONResponse:
-    return JSONResponse({"error": code, **extra}, status_code=status)
+def err(code: str, http_status: int = 422, /, **extra) -> JSONResponse:
+    """An error body {"error": code, ...extra}. The HTTP status is positional so extra may carry a 'status' field."""
+    return JSONResponse({"error": code, **extra}, status_code=http_status)
 
 
 # ------------------------------------------------------------------ demo clock
@@ -403,6 +407,33 @@ def dose_check_time(meds: list[dict]) -> str:
     return DOSE_CHECK_TIME["night"]
 
 
+def days_per_pack(m: dict) -> int | None:
+    """How many days the pack the pharmacist entered lasts at the prescribed doses (arithmetic, not advice)."""
+    per_day = m["morning"] + m["afternoon"] + m["night"]
+    if not (m["is_chronic"] and m["pack_size"] and per_day):
+        return None
+    return max(1, m["pack_size"] // per_day)
+
+
+def refill_call_time(run_out: date, now: datetime) -> datetime | None:
+    """3 days before the supply runs out, at 11 AM. A short supply still gets one call, soon."""
+    t = at(run_out - timedelta(days=REFILL_LEAD_DAYS), REFILL_CALL_TIME)
+    if t > now:
+        return t
+    return now + timedelta(minutes=WELCOME_DELAY_MIN + 3) if run_out >= now.date() else None
+
+
+def plan_refill(c, patient_id: int, med: dict, supply_until: date, now: datetime, call: bool) -> str | None:
+    """Store the run-out date and (with refill-call consent) schedule the refill call. -> call time or None."""
+    c.execute("UPDATE medicines SET supply_until = ? WHERE id = ?", (supply_until.isoformat(), med["id"]))
+    c.execute("DELETE FROM calls WHERE medicine_id = ? AND type = 'refill_due' AND status = 'scheduled'", (med["id"],))
+    t = refill_call_time(supply_until, now) if call else None
+    if t:
+        c.execute("INSERT INTO calls(patient_id, medicine_id, type, scheduled_at) VALUES (?, ?, 'refill_due', ?)",
+                  (patient_id, med["id"], iso(t)))
+    return iso(t) if t else None
+
+
 def plan_dose_checks(meds: list[dict], start: date, now: datetime) -> list[datetime]:
     """Daily during antibiotic courses, weekly for long-term medicines. One call covers all medicines."""
     hhmm = dose_check_time(meds)
@@ -448,13 +479,23 @@ def enrol(body: EnrolIn):
                           (m["id"], today.isoformat(), (today + timedelta(days=m["duration_days"] - 1)).isoformat()))
         c.executemany("INSERT INTO calls(patient_id, type, scheduled_at) VALUES (?, ?, ?)",
                       [(body.patient_id, kind, iso(t)) for kind, t in calls])
+        refills = []
+        for m in meds:
+            days = days_per_pack(m)
+            if days:
+                when = plan_refill(c, body.patient_id, m, today + timedelta(days=days), now,
+                                   call=bool(purposes.get("refill_calls")))
+                refills.append({"medicine": spoken_name(m), "run_out": (today + timedelta(days=days)).isoformat(),
+                                "call_at": when})
         c.execute("UPDATE patients SET enrolled_at = ?, enrol_seconds = ? WHERE id = ?",
                   (iso(now), body.enrol_seconds, body.patient_id))
     dose_checks = [t for k, t in calls if k == "dose_check"]
     return {
         "ok": True, "patient_id": body.patient_id, "enrolled_at": iso(now), "enrol_seconds": body.enrol_seconds,
-        "calls_scheduled": len(calls), "welcome_at": iso(calls[0][1]) if may_call else None,
+        "calls_scheduled": len(calls) + sum(1 for r in refills if r["call_at"]), "welcome_at": iso(calls[0][1]) if may_call else None,
         "dose_checks": len(dose_checks), "first_dose_check": iso(dose_checks[0]) if dose_checks else None,
         "courses": sum(1 for m in meds if m["duration_days"]),
+        "refills": refills,
+        "first_refill_call": min((r["call_at"] for r in refills if r["call_at"]), default=None),
         "no_calls_reason": None if may_call else "no_call_consent",
     }

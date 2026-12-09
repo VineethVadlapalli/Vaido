@@ -22,7 +22,7 @@ def test_index_loads_design_system_and_icons_and_keeps_footer():
 
 def test_assets_are_served():
     for path in ["/vaido.css", "/icons.js", "/screens/home.js", "/screens/counter.js",
-                 "/screens/inbox.js", "/screens/vphone.js", "/screens/staff.js"]:
+                 "/screens/inbox.js", "/screens/vphone.js", "/screens/staff.js", "/screens/pickups.js"]:
         r = client.get(path)
         assert r.status_code == 200, path
         assert len(r.text) > 500, path
@@ -31,7 +31,7 @@ def test_assets_are_served():
 def test_staff_screens_use_no_emoji_icons():
     # Staff UI uses the stroke icon set; emoji render differently on every device.
     emoji = re.compile("[\U0001F300-\U0001FAFF☀-➿]")
-    for path in ["/screens/home.js", "/screens/counter.js", "/screens/inbox.js", "/screens/vphone.js", "/screens/staff.js", "/screens/family.js"]:
+    for path in ["/screens/home.js", "/screens/counter.js", "/screens/inbox.js", "/screens/vphone.js", "/screens/staff.js", "/screens/family.js", "/screens/pickups.js"]:
         found = emoji.findall(client.get(path).text)
         assert not found, (path, found)
 
@@ -69,3 +69,10 @@ def test_patient_app_uses_the_shared_skin():
     skin = client.get("/patient-skin.js").text
     assert "Icon.svg" in skin and "MutationObserver" in skin
     assert "body.patient .tabs" in client.get("/vaido.css").text
+
+
+def test_pickups_in_sidebar_and_refill_date_button_enabled():
+    staff = client.get("/screens/staff.js").text
+    assert "id: 'pickups'" in staff and "call_type: 'refill_due'" in staff
+    assert "Arrives in Phase 3" not in staff
+    assert 'src="screens/pickups.js"' in client.get("/").text

@@ -680,3 +680,23 @@ body.patient .tabs a.on { color: #111827; background: var(--v-accent); box-shado
   body.patient .tabs a.on { background: var(--v-brand-soft); color: var(--v-brand-ink); }
   body.patient .time-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* ---------------------------------------------------------------- Pickups (Phase 3) */
+.pk-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
+.pk-stat { padding: 16px 18px; display: grid; gap: 2px; }
+.pk-stat small { color: var(--v-muted); font-size: 13px; font-weight: 600; }
+.pk-stat b { font-family: var(--v-display); font-weight: 400; font-size: 36px; line-height: 1.1; letter-spacing: -.01em; }
+.pk-stat span { color: var(--v-muted); font-size: 13px; }
+.pk-stat.ok b { color: var(--v-ok-ink); }
+.pk-stat.lost b { color: var(--v-danger-ink); }
+.pk .av { width: 44px; height: 44px; font-size: 17px; }
+.pk-med { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--v-brand-ink);
+  background: var(--v-brand-tint); border: 1px solid var(--v-brand-soft); border-radius: 999px; padding: 2px 10px; }
+.pk-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pk-side { display: grid; justify-items: end; gap: 10px; }
+.pk-val { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.count.info { background: var(--v-brand); }
+@media (max-width: 860px) { .pk-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pk-side { justify-items: start; grid-column: 1 / -1; } }
+.pk-filters .chip-btn b { background: var(--v-brand-soft); color: var(--v-brand-ink); }
+.pk-filters .chip-btn.on b { background: rgba(255,255,255,.18); color: #fff; }
+.pk-filters .chip-btn[data-f="lost"] b { background: var(--v-danger); color: #fff; }

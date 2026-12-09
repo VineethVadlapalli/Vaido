@@ -137,6 +137,8 @@ def tick(now: datetime | None = None) -> list[int]:
     past are 'skipped' (not counted as answered or missed). A call still ringing when a newer one is due
     was not answered."""
     now = now or clock_now()
+    from . import vaido_refills
+    vaido_refills.sweep_lost(now.date())
     due = db().all("SELECT * FROM calls WHERE status = 'scheduled' AND scheduled_at <= ? ORDER BY patient_id, "
                    "scheduled_at, id", (iso(now),))
     by_patient: dict[int, list[dict]] = {}
@@ -170,15 +172,39 @@ def schedule_lines(patient: dict, lang: str) -> list[str]:
     return full[1:-1]  # medicine lines only: keeps the call short
 
 
-def opening(patient: dict, call_type: str) -> list[str]:
+def call_medicine(call: dict) -> dict | None:
+    return db().one("SELECT * FROM medicines WHERE id = ?", (call["medicine_id"],)) if call.get("medicine_id") else None
+
+
+def purpose_line(patient: dict, call: dict) -> str:
+    """Sentence two of every call: why we are calling. Sentence one never names a medicine or disease."""
+    lang, kind = patient["language"], call["type"]
+    if kind == "refill_due":
+        med = call_medicine(call)
+        name = vaido_api.spoken_name(med) if med else ""
+        days = (datetime.fromisoformat(med["supply_until"]).date() - clock_now().date()).days if med and med.get(
+            "supply_until") else vaido_api.REFILL_LEAD_DAYS
+        return (i18n.v("call_purpose_refill", lang, medicine=name, n=days) if days >= 2
+                else i18n.v("call_purpose_refill_soon", lang, medicine=name))
+    if kind == "refill_ready":
+        delivery = db().one("SELECT delivery_requested FROM refill_orders WHERE patient_id = ? AND status = 'ready' "
+                            "ORDER BY ready_at DESC, id DESC LIMIT 1", (patient["id"],))
+        key = "call_purpose_ready_delivery" if delivery and delivery["delivery_requested"] else "call_purpose_ready"
+        return i18n.v(key, lang, pharmacy=patient["pharmacy_name"])
+    return i18n.v("call_purpose_welcome" if kind == "welcome" else "call_purpose_dose", lang)
+
+
+def opening(patient: dict, call: dict) -> list[str]:
     lang = patient["language"]
-    purpose = "call_purpose_welcome" if call_type == "welcome" else "call_purpose_dose"
     return [i18n.v("call_open", lang, pharmacy=patient["pharmacy_name"], pharmacist=patient["pharmacist_name"]),
-            i18n.v(purpose, lang)]
+            purpose_line(patient, call)]
+
+
+MENUS = {"welcome": "menu_welcome", "refill_due": "menu_refill", "refill_ready": "menu_ready"}
 
 
 def menu(call_type: str, lang: str) -> str:
-    return i18n.v("menu_welcome" if call_type == "welcome" else "menu_dose", lang)
+    return i18n.v(MENUS.get(call_type, "menu_dose"), lang)
 
 
 def call_view(call: dict) -> dict:
@@ -195,6 +221,7 @@ class ClockIn(BaseModel):
     days: int = Field(1, ge=1, le=60)
     to: str | None = None
     patient_id: int | None = None
+    call_type: str | None = Field(None, pattern="^(welcome|dose_check|refill_due|refill_ready)$")
 
 
 def set_clock(target: datetime) -> None:
@@ -220,6 +247,9 @@ def move_clock(body: ClockIn):
         if body.patient_id:
             sql += " AND patient_id = ?"
             args.append(body.patient_id)
+        if body.call_type:
+            sql += " AND type = ?"
+            args.append(body.call_type)
         nxt = db().one(sql + " ORDER BY scheduled_at LIMIT 1", tuple(args))
         if not nxt:
             return err("no_scheduled_call", 404)
@@ -266,9 +296,9 @@ def answer(call_id: int):
         return err("call_not_ringing", 409, status=call["status"])
     with db().conn() as c:
         c.execute("UPDATE calls SET status = 'answered' WHERE id = ?", (call_id,))
-    say = opening(patient, call["type"])
+    say = opening(patient, call)
     return {**call_view({**call, "status": "answered"}), "say": say, "menu": menu(call["type"], patient["language"]),
-            "english": {"say": opening({**patient, "language": "en"}, call["type"]),
+            "english": {"say": opening({**patient, "language": "en"}, call),
                         "menu": menu(call["type"], "en")}}
 
 
@@ -287,12 +317,35 @@ def withdraw(patient: dict, call_id: int) -> None:
         c.execute("DELETE FROM calls WHERE patient_id = ? AND status = 'scheduled'", (patient["id"],))
 
 
+def refill_reply(call: dict, patient: dict, key: str) -> tuple[list[str], str]:
+    """1 keep it ready, 2 deliver it (the store's own delivery), 3 talk to the pharmacist."""
+    from . import vaido_refills
+    lang, med = patient["language"], call_medicine(call)
+    name = vaido_api.spoken_name(med) if med else ""
+    if key in ("1", "2") and med:
+        with db().conn() as c:
+            vaido_refills.request_refill(c, patient, med, delivery=key == "2")
+        line = "say_refill_kept" if key == "1" else "say_refill_delivery"
+        return [i18n.v(line, lang, medicine=name, pharmacy=patient["pharmacy_name"]), i18n.v("say_goodbye", lang)], "end"
+    if key == "3":
+        with db().conn() as c:
+            add_alert(c, patient, "refill_requested", call_id=call["id"])
+        return [i18n.v("say_pharmacist_will_call", lang), i18n.v("say_goodbye", lang)], "end"
+    return [], "menu"
+
+
 def reply_for_key(call: dict, patient: dict, key: str) -> tuple[list[str], str]:
     """-> (sentences to say, what next: menu | reply | end). Templates only."""
     lang = patient["language"]
     if key == "9":
         withdraw(patient, call["id"])
         return [i18n.v("say_withdrawn", lang, pharmacy=patient["pharmacy_name"])], "end"
+    if call["type"] == "refill_due":
+        return refill_reply(call, patient, key)
+    if call["type"] == "refill_ready":
+        if key == "3":
+            return [purpose_line(patient, call)], "menu"
+        return ([i18n.v("say_noted", lang), i18n.v("say_goodbye", lang)], "end") if key == "1" else ([], "menu")
     if key == "3":
         return schedule_lines(patient, lang), "menu"
     if call["type"] == "welcome":
@@ -314,7 +367,8 @@ def keypress(call_id: int, body: KeyIn):
     if call["status"] != "answered":
         return err("call_not_answered", 409, status=call["status"])
     say, then = reply_for_key(call, patient, body.key)
-    if body.key in DECISIVE_KEYS and not call["keypress"]:
+    decisive = DECISIVE_KEYS | ({"3"} if call["type"] == "refill_due" else set())
+    if body.key in decisive and not call["keypress"]:
         with db().conn() as c:
             c.execute("UPDATE calls SET keypress = ? WHERE id = ?", (body.key, call_id))
     out = {"key": body.key, "say": say, "then": then, "lang": patient["language"]}

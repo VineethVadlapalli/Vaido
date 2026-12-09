@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import i18n, intents, limits, pharmacy, sarvam_client as sarvam, schedule, vaido_api, vaido_calls
+from . import i18n, intents, limits, pharmacy, sarvam_client as sarvam, schedule, vaido_api, vaido_calls, vaido_refills
 from .store import Store, today
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -25,6 +25,7 @@ store = Store()
 vdb = vaido_api.init(store.path)
 app.include_router(vaido_api.router)
 app.include_router(vaido_calls.router)
+app.include_router(vaido_refills.router)
 print(f"[vaido] started: db={store.path} sarvam_key={'set' if os.environ.get('SARVAM_API_KEY', '').strip() else 'not set'}",
       flush=True)
 

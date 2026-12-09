@@ -8,7 +8,8 @@ const Staff = (() => {
   const SECTIONS = [
     ['Pharmacy', [
       { id: 'counter', icon: 'counter', label: 'Counter' },
-      { id: 'inbox', icon: 'bell', label: 'Alerts', count: true },
+      { id: 'inbox', icon: 'bell', label: 'Alerts', count: 'inbox-count' },
+      { id: 'pickups', icon: 'store', label: 'Pickups', count: 'pk-count' },
       { id: 'owner', icon: 'chart', label: 'Owner' },
     ]],
     ['Patient side', [
@@ -27,7 +28,7 @@ const Staff = (() => {
     ${SECTIONS.map(([title, items]) => `
       <div class="rb-sec">${title}</div>
       <div class="rb-nav">${items.map(r => `<a href="#${r.id}" data-role="${r.id}">${I(r.icon, 18)}<span>${r.label}</span>${
-        r.count ? '<span class="inbox-count"></span>' : r.note ? `<small>${r.note}</small>` : ''}</a>`).join('')}</div>`).join('')}
+        r.count ? `<span class="${r.count}"></span>` : r.note ? `<small>${r.note}</small>` : ''}</a>`).join('')}</div>`).join('')}
     <div class="rb-foot">
       <label class="rb-store" title="Which store's counter is this?">${I('store', 18)}
         <select id="storePick" aria-label="Store"></select><span class="chev">${I('chevronDown', 16)}</span></label>
@@ -75,11 +76,16 @@ const Staff = (() => {
     inboxCount = n;
     document.querySelectorAll('.inbox-count').forEach(el => { el.innerHTML = n ? `<b class="count">${n}</b>` : ''; });
   }
+  function setPickupCount(n) {
+    document.querySelectorAll('.pk-count').forEach(el => { el.innerHTML = n ? `<b class="count info">${n}</b>` : ''; });
+  }
   async function refreshInboxCount() {
     try {
       if (!cached) await pharmacy();
-      const d = await App.api(`/api/inbox?store_id=${storeId()}`);
+      const [d, p] = await Promise.all([App.api(`/api/inbox?store_id=${storeId()}`),
+        App.api(`/api/refills/counts?store_id=${storeId()}`)]);
       setInboxCount(d.counts.open + d.counts.called);
+      setPickupCount(p.requested + p.ready);
     } catch (e) { /* not critical */ }
   }
 
@@ -92,7 +98,7 @@ const Staff = (() => {
     bar.querySelector('.cb-off').textContent = c.offset_minutes ? `+${days} day${days === 1 ? '' : 's'} ahead` : 'Real time';
   }
   async function loadClock() { try { drawClock(await App.api('/api/clock')); } catch (e) { /* offline */ } }
-  async function moveClock(body) {
+  async function moveClock(body, noneMsg = 'No more scheduled calls') {
     try {
       const c = await App.api('/api/clock', { method: 'POST', body });
       drawClock(c);
@@ -101,7 +107,7 @@ const Staff = (() => {
       if (c.rang && c.rang.length) App.toast(`${c.rang.length} call${c.rang.length > 1 ? 's' : ''} ringing now`);
       refreshInboxCount();
     } catch (e) {
-      App.toast(e.message === 'no_scheduled_call' ? 'No more scheduled calls' : 'Could not move the clock: ' + e.message);
+      App.toast(e.message === 'no_scheduled_call' ? noneMsg : 'Could not move the clock: ' + e.message);
     }
   }
   bar.setAttribute('role', 'group');
@@ -112,18 +118,20 @@ const Staff = (() => {
       <button data-c="now" title="Back to real time">${I('refresh', 16)}</button>
       <button data-c="d1">+1 day</button><button data-c="d7">+7 days</button>
       <button data-c="next" class="go">${I('skip', 16)} Next call</button>
-      <button disabled title="Arrives in Phase 3">Refill date</button>
+      <button data-c="refill" title="Jump to the next refill-due call">${I('calendar', 16)} Refill date</button>
     </span>`;
   bar.addEventListener('click', e => {
     const b = e.target.closest('[data-c]');
     if (!b) return;
     const pid = +(localStorage.getItem('vaido.patient') || 0) || null;
     moveClock({ now: { action: 'now' }, d1: { action: 'days', days: 1 }, d7: { action: 'days', days: 7 },
-      next: { action: 'next_call', patient_id: ['vphone', 'demo'].includes(App.state.screen) ? pid : null } }[b.dataset.c]);
+      next: { action: 'next_call', patient_id: ['vphone', 'demo'].includes(App.state.screen) ? pid : null },
+      refill: { action: 'next_call', call_type: 'refill_due', patient_id: ['vphone', 'demo'].includes(App.state.screen) ? pid : null } }[b.dataset.c],
+    b.dataset.c === 'refill' ? 'No refill call scheduled' : 'No more scheduled calls');
   });
   setInterval(() => { if (!bar.hidden) loadClock(); }, 30000);
 
-  return { pharmacy, storeId, store, pharmTabs, setInboxCount, refreshInboxCount, loadClock };
+  return { pharmacy, storeId, store, pharmTabs, setInboxCount, setPickupCount, refreshInboxCount, loadClock };
 })();
 
 App.register('owner', {

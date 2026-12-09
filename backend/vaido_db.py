@@ -156,6 +156,8 @@ class VaidoDB:
         self.migrate_calls_status()
         with self.conn() as c:
             c.executescript(SCHEMA)
+        # Phase 3: the date the patient's current supply of a long-term medicine runs out
+        self.ensure_columns("medicines", {"supply_until": "TEXT"})
         self.seed_base()
 
     @contextmanager
