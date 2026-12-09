@@ -7,20 +7,13 @@
   <title>Vaido</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Baloo+Tammudu+2:wght@600;700;800&family=Baloo+Tamma+2:wght@600;700;800&family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Telugu:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Baloo+2:wght@600;700;800&family=Baloo+Tammudu+2:wght@600;700;800&family=Baloo+Tamma+2:wght@600;700;800&family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Telugu:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="vaido.css">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💊</text></svg>">
 </head>
 <body data-voice="idle">
-  <nav class="rolebar" id="rolebar" hidden aria-label="Switch role">
-    <a class="rb-brand" href="#home">Vaido</a>
-    <a href="#counter" data-role="counter">🧑‍⚕️ Pharmacist counter</a>
-    <a href="#owner" data-role="owner">📊 Owner dashboard</a>
-    <a href="#vphone" data-role="vphone">📞 Patient phone</a>
-    <a href="#family" data-role="family">👪 Family</a>
-    <a href="#demo" data-role="demo">🎬 Demo mode</a>
-    <label class="rb-store">Store <select id="storePick" aria-label="Store"></select></label>
-  </nav>
+  <nav class="rolebar" id="rolebar" hidden aria-label="Vaido"></nav>
   <div class="clockbar" id="clockbar" hidden></div>
   <header class="topbar" id="topbar" hidden>
     <a class="chip home-chip" href="#home" aria-label="Vaido home">⌂</a>
@@ -70,11 +63,13 @@
   </nav>
 
   <footer class="disclaimer" id="footer">
+    <span class="shield" aria-hidden="true"></span>
     <span id="footerLine">Vaido does not give medical advice. It repeats what your doctor and pharmacist decided.</span>
     <span id="footerLocal" lang=""></span>
   </footer>
   <div class="toast" id="toast" role="status" aria-live="assertive"></div>
 
+  <script src="icons.js"></script>
   <script src="voice.js"></script>
   <script src="phone-widget.js"></script>
   <script src="app.js"></script>

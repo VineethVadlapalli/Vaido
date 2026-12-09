@@ -26,16 +26,16 @@ const PhoneWidget = (() => {
     el.innerHTML = `
       <div class="fp" tabindex="0" role="group" aria-label="${App.esc(label)}: digits press keys, Enter answers, Escape hangs up">
         <div class="fp-ear" aria-hidden="true"></div>
-        <div class="fp-brand" aria-hidden="true">● ● ●</div>
+        <div class="fp-brand" aria-hidden="true"></div>
         <div class="fp-lcd" aria-live="polite">
-          <div class="fp-status"><span class="fp-sig" aria-hidden="true">▂▄▆█</span><span class="fp-clock"></span><span aria-hidden="true">▭</span></div>
+          <div class="fp-status"><span class="fp-sig" aria-hidden="true"><svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4"/><rect x="5" y="5" width="3" height="7"/><rect x="10" y="2.5" width="3" height="9.5"/><rect x="15" y="0" width="3" height="12"/></svg></span><span class="fp-clock"></span><span class="fp-bat" aria-hidden="true"><svg width="22" height="11" viewBox="0 0 22 11"><rect x=".75" y=".75" width="18" height="9.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="3" width="12" height="5" rx="1"/><rect x="19.5" y="3.5" width="2" height="4" rx="1"/></svg></span></div>
           <div class="fp-title"></div>
           <div class="fp-body"></div>
           <div class="fp-foot"></div>
         </div>
         <div class="fp-soft">
-          <button class="fp-green" aria-label="Green key: answer">📞</button>
-          <button class="fp-red" aria-label="Red key: hang up"><span>📞</span></button>
+          <button class="fp-green" aria-label="Green key: answer">${Icon.svg('phone', 24)}</button>
+          <button class="fp-red" aria-label="Red key: hang up"><span>${Icon.svg('phone', 24)}</span></button>
         </div>
         <div class="fp-keys">${keys.map(k => `<button class="fp-key" data-k="${k}" aria-label="Key ${k}"><b>${k}</b><small>${LETTERS[k]}</small></button>`).join('')}</div>
       </div>`;

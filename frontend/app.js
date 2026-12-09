@@ -227,7 +227,7 @@ const App = (() => {
       daily_cap: 'Daily voice limit reached: using browser voice (limited languages)',
     };
     banner.hidden = !why || state.screen === 'start';
-    banner.textContent = why ? 'ℹ️ ' + (BANNERS[why] || BANNERS.key_not_set) : '';
+    banner.textContent = why ? (BANNERS[why] || BANNERS.key_not_set) : '';
     renderFooter();
   }
 
@@ -257,9 +257,10 @@ const App = (() => {
     $('#banner').hidden = name === 'start' || def.fullscreen || !$('#banner').textContent;
     document.body.dataset.screen = name;
     document.body.classList.toggle('wide', !!def.wide);
+    document.body.classList.toggle('vaido', !!def.staff);
     document.querySelectorAll('#rolebar [data-role]').forEach(a => a.classList.toggle('on', a.dataset.role === (def.role || name)));
     $('#clockbar').hidden = !def.staff || name === 'home';
-    if (def.staff && name !== 'home' && window.Staff) { Staff.loadClock(); Staff.refreshInboxCount(); }
+    if (def.staff && name !== 'home' && typeof Staff !== 'undefined') { Staff.loadClock(); Staff.refreshInboxCount(); }
     renderFooter();
     document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.screen === name));
     const root = $('#root');

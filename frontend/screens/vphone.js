@@ -9,17 +9,23 @@ const VCall = (() => {
   function mount(el, epoch, { compact = false } = {}) {
     const { esc, api, toast } = App;
     const live = () => App.alive(epoch);
+    const I = Icon.svg;
     el.innerHTML = `
       <div class="vp ${compact ? 'compact' : ''}">
-        <div class="vp-phone"></div>
+        <div class="vp-phone-wrap"><div class="vp-phone"></div>
+          ${compact ? '' : `<span class="vp-kbd">${I('keyboard', 16)} Digits press keys, Enter answers, Esc hangs up</span>`}</div>
         <div class="vp-side">
-          <label class="field">Patient's phone<select class="vp-pick" aria-label="Which patient's phone"></select></label>
-          <p class="vp-next note"></p>
-          <div class="vp-log" aria-live="polite"></div>
-          <form class="vp-type" hidden>
-            <label class="field grow">Or type what the patient says<input class="vp-text" autocomplete="off" placeholder="I feel dizzy after the tablet"></label>
-            <button class="btn small" type="submit">Send</button>
-          </form>
+          <div class="vp-head">
+            <label class="v-field">Whose phone<select class="vp-pick" aria-label="Which patient's phone"></select></label>
+            <span class="vp-next">${I('calendar', 18)}<span class="vp-next-t">Loading…</span></span>
+          </div>
+          <div class="card">
+            <div class="convo vp-log" aria-live="polite"></div>
+            <form class="vp-type" hidden>
+              <input class="v-input vp-text" autocomplete="off" aria-label="Type what the patient says" placeholder="Or type what the patient says: I feel dizzy after the tablet">
+              <button class="btn primary sm" type="submit">Send</button>
+            </form>
+          </div>
         </div>
       </div>`;
     const $ = s => el.querySelector(s);
@@ -32,13 +38,18 @@ const VCall = (() => {
     });
 
     // ---------------------------------------------------------------- transcript
-    function log(who, text, cls = '') {
+    // The call reads as a chat: Vaido on the left, the patient on the right, system events centred.
+    function add(html, cls) {
       const row = document.createElement('div');
-      row.className = 'vp-line ' + cls;
-      row.innerHTML = `<b>${esc(who)}</b> <span>${esc(text)}</span>`;
+      row.className = cls;
+      row.innerHTML = html;
       $('.vp-log').appendChild(row);
       $('.vp-log').scrollTop = 1e6;
     }
+    const sayMsg = text => add(esc(text), 'msg vaido');
+    const meMsg = text => add(esc(text), 'msg me');
+    const keyMsg = k => add(`<kbd>${esc(k)}</kbd> Pressed ${esc(k)}`, 'msg keyp');
+    const evt = (text, tone = '', icon = '') => add(`${icon ? I(icon, 14) : ''}${esc(text)}`, 'evt ' + tone);
     const lang = () => (S.patient ? S.patient.language : 'te');
     const code = () => App.langCode(lang());
     const fmtClock = iso => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
@@ -77,9 +88,9 @@ const VCall = (() => {
       if (!live()) return;
       S.patient = d.patient;
       phone.setClock(fmtClock(d.clock.now));
-      $('.vp-next').textContent = d.consent_active
-        ? (d.next_call ? `Next call: ${TYPE[d.next_call.type] || d.next_call.type}, ${fmtWhen(d.next_call.scheduled_at)}` : 'No more calls scheduled.')
-        : 'Consent withdrawn: no calls.';
+      $('.vp-next-t').textContent = d.consent_active
+        ? (d.next_call ? `Next: ${TYPE[d.next_call.type] || d.next_call.type}, ${fmtWhen(d.next_call.scheduled_at)}` : 'No more calls scheduled')
+        : 'Consent withdrawn: no calls';
       if (S.phase === 'idle') {
         if (d.call && d.call.status === 'ringing') startRinging(d.call);
         else phone.show({ title: d.patient.name, body: '', foot: 'Waiting for a call', mode: 'idle' });
@@ -88,11 +99,11 @@ const VCall = (() => {
 
     function startRinging(call) {
       S.call = call; S.phase = 'ringing'; S.ringStart = Date.now();
-      phone.show({ title: '📞 Incoming call', body: call.caller, foot: 'Green: answer · Red: decline', mode: 'ringing' });
+      phone.show({ title: 'Incoming call', body: call.caller, foot: 'Green answers, red declines', mode: 'ringing' });
       phone.ring(true);
-      log('📞', `${TYPE[call.type] || call.type} from ${call.caller} is ringing`, 'sys');
+      evt(`${TYPE[call.type] || call.type} from ${call.caller} is ringing`, '', 'phone');
       const t = setTimeout(() => {
-        if (live() && S.phase === 'ringing' && S.call === call) { log('📵', 'No answer after 30 s', 'sys'); finish(false); }
+        if (live() && S.phase === 'ringing' && S.call === call) { evt('No answer after 30 s', '', 'phoneOff'); finish(false); }
       }, RING_TIMEOUT_S * 1000);
       S.timers.push(t);
     }
@@ -104,7 +115,7 @@ const VCall = (() => {
       for (const text of lines.filter(Boolean)) {
         if (!live() || S.phase === 'idle' || g !== S.gen) return;
         phone.setBody(text);
-        log('Vaido', text);
+        sayMsg(text);
         await Voice.speak(text, code());
       }
     }
@@ -116,12 +127,12 @@ const VCall = (() => {
       const capTimer = setInterval(() => {
         if (!live() || S.phase === 'idle') return clearInterval(capTimer);
         const s = Math.floor((Date.now() - S.answeredAt) / 1000);
-        phone.setFoot(`${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}  ·  max 0:${S.call.max_seconds}`);
-        if (s >= S.call.max_seconds) { log('⏱', `${S.call.max_seconds} s limit reached: call ended`, 'sys'); finish(true); }
+        phone.setFoot(`${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')} of 0:${S.call.max_seconds}`);
+        if (s >= S.call.max_seconds) { evt(`${S.call.max_seconds} s limit reached, call ended`, '', 'clock'); finish(true); }
       }, 500);
       S.timers.push(capTimer);
       const a = await api(`/api/calls/${S.call.id}/answer`, { method: 'POST' });
-      log('ℹ️', 'English: ' + a.english.say.join(' ') + ' ' + a.english.menu, 'en');
+      if (lang() !== 'en') evt('In English: ' + a.english.say.join(' ') + ' ' + a.english.menu);
       say([...a.say, a.menu]).then(() => { if (S.phase === 'speaking') S.phase = 'menu'; });
       $('.vp-type').hidden = false;
     }
@@ -131,11 +142,11 @@ const VCall = (() => {
       S.gen++;
       Voice.stop();
       S.busy = true;
-      log('Patient', `pressed ${k}`, 'me');
+      keyMsg(k);
       let r;
       try { r = await api(`/api/calls/${S.call.id}/key`, { method: 'POST', body: { key: k } }); } finally { S.busy = false; }
-      if (k === '2') log('🔔', 'Alert sent to the pharmacist: Reported a problem', 'alert');
-      if (k === '9') log('🛑', 'Consent withdrawn: no more calls', 'alert');
+      if (k === '2') evt('Alert sent to the pharmacist: reported a problem', 'alert', 'bell');
+      if (k === '9') evt('Consent withdrawn: no more calls', 'alert', 'x');
       S.phase = 'speaking';
       await say(r.say);
       if (!live() || S.phase === 'idle') return;
@@ -148,24 +159,24 @@ const VCall = (() => {
       await say([prompt]);
       if (!live() || S.phase === 'idle') return;
       S.phase = 'reply';
-      phone.setBody('🎤 Speak now…');
-      log('🎤', 'Listening for a short message (or type it on the right)', 'sys');
+      phone.setBody('Speak now…');
+      evt('Listening for a short message. You can also type it below.', '', 'mic');
       const heard = Voice.canListen() ? await Voice.listen(code()) : null;
       if (!live() || S.phase !== 'reply') return;
       if (heard) await sendReply(heard);
-      else { log('🎤', 'Nothing heard', 'sys'); finish(true); }
+      else { evt('Nothing heard', '', 'mic'); finish(true); }
     }
 
     async function sendReply(text) {
       if (S.phase !== 'reply' && S.phase !== 'menu' && S.phase !== 'speaking') return;
       Voice.stop();
       S.phase = 'speaking';
-      log('Patient', `“${text}”`, 'me');
+      meMsg(text);
       const r = await api(`/api/calls/${S.call.id}/reply`, { method: 'POST', body: { text } });
-      const LABEL = { took_it: 'Took it (no alert)', missed_dose: 'Missed dose', side_effect_or_problem: 'Problem / side effect',
+      const LABEL = { took_it: 'Took it', missed_dose: 'Missed dose', side_effect_or_problem: 'Problem / side effect',
         question_for_pharmacist: 'Question for pharmacist', other: 'Other message' };
-      log('🧭', `Routed as: ${LABEL[r.category]}${r.alert_id ? ' → alert for the pharmacist with the transcript' : ''} (${r.source})`,
-        r.alert_id ? 'alert' : 'sys');
+      evt(r.alert_id ? `${LABEL[r.category]}: sent to the pharmacist with what the patient said` : `${LABEL[r.category]}: no alert needed`,
+        r.alert_id ? 'alert' : 'good', r.alert_id ? 'bell' : 'check');
       await say(r.say);
       finish(true);
     }
@@ -180,7 +191,7 @@ const VCall = (() => {
 
     function hangUp() {
       if (S.phase === 'idle') return;
-      log('📵', S.phase === 'ringing' ? 'Declined' : 'Patient hung up', 'sys');
+      evt(S.phase === 'ringing' ? 'Declined' : 'Patient hung up', '', 'phoneOff');
       finish(S.phase !== 'ringing');
     }
 
@@ -197,7 +208,7 @@ const VCall = (() => {
         foot: answered ? `${Math.round(duration)} s` : '', mode: 'idle' });
       if (call) {
         const r = await api(`/api/calls/${call.id}/end`, { method: 'POST', body: { answered, duration_s: Math.round(duration) } });
-        log('—', `Call ${r.status === 'completed' ? `ended after ${Math.round(duration)} s` : 'not answered'}`, 'sys');
+        evt(r.status === 'completed' ? `Call ended after ${Math.round(duration)} s` : 'Call not answered', r.status === 'completed' ? 'good' : '');
       }
       setTimeout(poll, 1500);
     }
@@ -224,9 +235,10 @@ App.register('vphone', {
   staff: true,
   wide: true,
   async render(root, epoch) {
-    root.innerHTML = `<section class="staff"><h1>📞 Patient phone <small class="sim">simulated</small></h1>
-      <p class="sub">A basic phone: no smartphone, no app. Calls ring here when the demo clock reaches them.
-      Keyboard: digits press keys, Enter answers, Esc hangs up.</p><div id="vcall"></div></section>`;
+    root.innerHTML = `<div class="page-head"><div>
+        <h1>Patient phone <span class="badge neutral">Simulated</span></h1>
+        <p>A basic phone: no smartphone, no app. Calls ring here when demo time reaches them.</p></div></div>
+      <div id="vcall"></div>`;
     VCall.mount(root.querySelector('#vcall'), epoch).focus();
   },
 });

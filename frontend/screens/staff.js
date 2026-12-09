@@ -1,8 +1,32 @@
-/* Shared helpers for Vaido staff screens (counter, owner), plus the owner placeholder until Phase 6.
-   The store picker in the role bar is the "which counter am I at" switch: no login in the demo. */
+/* Shared helpers for Vaido staff screens: the app bar (brand, roles, store picker), pharmacist tabs,
+   the demo-time pill, and the owner placeholder until Phase 6. No login in the demo: the store picker is "which counter am I at". */
 const Staff = (() => {
   let cached = null;
+  const I = Icon.svg;
 
+  // ---------------------------------------------------------------- app bar
+  const ROLES = [
+    { id: 'counter', icon: 'counter', label: 'Counter' },
+    { id: 'owner', icon: 'chart', label: 'Owner' },
+    { id: 'vphone', icon: 'phone', label: 'Patient phone' },
+    { id: 'family', icon: 'family', label: 'Family', lang: 'en' },
+    { id: 'demo', icon: 'clapper', label: 'Demo mode' },
+  ];
+  const rb = document.querySelector('#rolebar');
+  rb.innerHTML = `
+    <a class="rb-brand" href="#home" aria-label="Vaido home">${Icon.logo(34)}<b>Vaido</b></a>
+    <div class="rb-nav" role="navigation">
+      ${ROLES.map(r => `<a href="#${r.id}" data-role="${r.id}">${I(r.icon, 18)}<span>${r.label}</span></a>`).join('')}
+    </div>
+    <label class="rb-store" title="Which store's counter is this?">${I('store', 18)}
+      <select id="storePick" aria-label="Store"></select><span class="chev">${I('chevronDown', 16)}</span></label>`;
+  // Role links to patient-side screens count as the unlocking tap and pick a default language.
+  rb.querySelectorAll('[data-role]').forEach(a => a.addEventListener('click', e => {
+    const r = ROLES.find(x => x.id === a.dataset.role);
+    if (!r || !r.lang) return;
+    e.preventDefault();
+    App.startAs(r.id, r.lang);
+  }));
   async function pharmacy(force = false) {
     if (!cached || force) cached = await App.api('/api/pharmacy');
     fillPicker(cached);
@@ -31,21 +55,13 @@ const Staff = (() => {
     });
   }
 
-  // Role bar links to patient-side screens count as the unlocking tap and pick a default language.
-  document.querySelectorAll('#rolebar [data-role]').forEach(a => a.addEventListener('click', e => {
-    const lang = { family: 'en' }[a.dataset.role];
-    if (!lang) return;
-    e.preventDefault();
-    App.startAs(a.dataset.role, lang);
-  }));
-
   // ---------------------------------------------------------------- pharmacist sub-tabs (Enrol | Alerts inbox)
   let inboxCount = null;
   function pharmTabs(active) {
     const n = inboxCount ? `<b class="count">${inboxCount}</b>` : '';
-    return `<nav class="subtabs" aria-label="Pharmacist">
-      <a href="#counter" class="${active === 'counter' ? 'on' : ''}">🧾 Enrol</a>
-      <a href="#inbox" class="${active === 'inbox' ? 'on' : ''}">🔔 Alerts inbox <span class="inbox-count">${n}</span></a>
+    return `<nav class="tabs-line" aria-label="Pharmacist">
+      <a href="#counter" class="${active === 'counter' ? 'on' : ''}">${I('plus', 18)} New patient</a>
+      <a href="#inbox" class="${active === 'inbox' ? 'on' : ''}">${I('bell', 18)} Alerts <span class="inbox-count">${n}</span></a>
     </nav>`;
   }
   function setInboxCount(n) {
@@ -54,6 +70,7 @@ const Staff = (() => {
   }
   async function refreshInboxCount() {
     try {
+      if (!cached) await pharmacy();
       const d = await App.api(`/api/inbox?store_id=${storeId()}`);
       setInboxCount(d.counts.open + d.counts.called);
     } catch (e) { /* not critical */ }
@@ -65,25 +82,30 @@ const Staff = (() => {
   function drawClock(c) {
     const days = Math.round(c.offset_minutes / 1440 * 10) / 10;
     bar.querySelector('.cb-now').textContent = fmt(c.now);
-    bar.querySelector('.cb-off').textContent = c.offset_minutes ? `(demo: +${days} day${days === 1 ? '' : 's'})` : '(real time)';
+    bar.querySelector('.cb-off').textContent = c.offset_minutes ? `+${days} day${days === 1 ? '' : 's'} ahead` : 'Real time';
   }
   async function loadClock() { try { drawClock(await App.api('/api/clock')); } catch (e) { /* offline */ } }
   async function moveClock(body) {
     try {
       const c = await App.api('/api/clock', { method: 'POST', body });
       drawClock(c);
+      bar.classList.remove('flash'); void bar.offsetWidth; bar.classList.add('flash');
       window.dispatchEvent(new CustomEvent('vaido:clock', { detail: c }));
-      if (c.rang && c.rang.length) App.toast(`📞 ${c.rang.length} call${c.rang.length > 1 ? 's' : ''} ringing`);
+      if (c.rang && c.rang.length) App.toast(`${c.rang.length} call${c.rang.length > 1 ? 's' : ''} ringing now`);
       refreshInboxCount();
     } catch (e) {
-      App.toast(e.message === 'no_scheduled_call' ? 'No more scheduled calls' : '⚠️ ' + e.message);
+      App.toast(e.message === 'no_scheduled_call' ? 'No more scheduled calls' : 'Could not move the clock: ' + e.message);
     }
   }
-  bar.innerHTML = `<span class="cb-label">🕒 Demo clock</span> <b class="cb-now"></b> <span class="cb-off"></span>
+  bar.setAttribute('role', 'group');
+  bar.setAttribute('aria-label', 'Demo time controls');
+  bar.innerHTML = `<span class="cb-label">${I('clock', 18)}<span>Demo time</span></span>
+    <span class="cb-time"><b class="cb-now"></b><span class="cb-off"></span></span>
     <span class="cb-btns">
-      <button data-c="now">Now</button><button data-c="d1">+1 day</button><button data-c="d7">+7 days</button>
-      <button data-c="next">⏭ Next call</button>
-      <button disabled title="Arrives in Phase 3">Refill date <small>(Phase 3)</small></button>
+      <button data-c="now" title="Back to real time">${I('refresh', 16)}</button>
+      <button data-c="d1">+1 day</button><button data-c="d7">+7 days</button>
+      <button data-c="next" class="go">${I('skip', 16)} Next call</button>
+      <button disabled title="Arrives in Phase 3">Refill date</button>
     </span>`;
   bar.addEventListener('click', e => {
     const b = e.target.closest('[data-c]');
@@ -103,17 +125,20 @@ App.register('owner', {
   async render(root) {
     const { esc } = App;
     const ph = await Staff.pharmacy(true);
+    const total = ph.stores.reduce((n, s) => n + s.patients, 0);
     root.innerHTML = `
-      <section class="staff">
-        <h1>📊 Owner dashboard</h1>
-        <p class="sub">${esc(ph.name)} · Owner ${esc(ph.owner_name)}</p>
-        <table class="grid">
+      <div class="page-head"><div>
+        <h1>${esc(ph.name)}</h1>
+        <p>Owner <b>${esc(ph.owner_name)}</b>, ${ph.stores.length} stores, ${total} patients enrolled</p>
+      </div></div>
+      <div class="card table-card">
+        <table class="table">
           <thead><tr><th>Store</th><th>Pharmacist</th><th>Phone</th><th class="num">Patients enrolled</th></tr></thead>
           <tbody>${ph.stores.map(s => `
-            <tr><td>${esc(s.town)}</td><td>${esc(s.pharmacist_name)}</td><td>${esc(s.phone)}</td>
-                <td class="num">${s.patients}</td></tr>`).join('')}</tbody>
+            <tr><td><span class="who"><span class="av">${esc(s.town[0])}</span>${esc(s.town)}</span></td>
+                <td>${esc(s.pharmacist_name)}</td><td>${esc(s.phone)}</td><td class="num"><b>${s.patients}</b></td></tr>`).join('')}</tbody>
         </table>
-        <div class="soon">Refill, call and consent metrics arrive in Phase 6.</div>
-      </section>`;
+      </div>
+      <div class="card owner-soon">${Icon.svg('chart', 22)} Refills kept, refills lost and call answer rate arrive with the owner dashboard (Phase 6).</div>`;
   },
 });
