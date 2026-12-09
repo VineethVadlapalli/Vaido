@@ -139,7 +139,7 @@ def test_no_call_rings_without_consent():
 
 def test_no_answer_twice_creates_one_alert_and_calls_family_hook(monkeypatch):
     seen = []
-    monkeypatch.setattr(vaido_calls, "family_hook", lambda pid, reason: seen.append((pid, reason)))
+    monkeypatch.setattr(vaido_calls, "family_hook", lambda pid, reason, key=None: seen.append((pid, reason)))
     pid = enrol(family=True)
     for _ in range(3):
         call = ring_next(pid)

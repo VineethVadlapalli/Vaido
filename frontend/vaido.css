@@ -724,3 +724,22 @@ body.patient .tabs a.on { color: #111827; background: var(--v-accent); box-shado
 .cd-days li.today small { color: var(--v-brand-ink); }
 .cd-note { margin: 14px 0 0; display: flex; gap: 6px; align-items: center; color: var(--v-muted); font-size: 13px; }
 .owner-course b { font-family: var(--v-display); font-weight: 400; font-size: 34px; }
+
+/* ---------------------------------------------------------------- Family alerts (Phase 5) */
+.fam-bar { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.fam-bar .v-field { min-width: min(100%, 460px); }
+.fam-bar .hint { display: flex; align-items: center; gap: 6px; margin: 0 0 12px; }
+.fn { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; padding: 12px 0; }
+.fn + .fn { border-top: 1px solid var(--v-line); }
+.fn p { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.4; }
+.fn small.en, .fa small.en { display: block; color: var(--v-muted); font-size: 14px; margin-top: 2px; }
+.fn time, .fa time { display: block; color: var(--v-muted); font-size: 13px; margin-top: 6px; }
+.fa + .fa, .fr + .fr { border-top: 1px solid var(--v-line); }
+.fa { padding: 10px 0; }
+.fa p { margin: 6px 0 0; font-weight: 600; }
+.fr { display: grid; gap: 6px; padding: 10px 0; justify-items: start; }
+.fam-week { margin-top: 0; }
+.fam-week li em { font-style: normal; font-size: 12px; color: var(--v-ink-2); text-align: center; line-height: 1.2; }
+.sec-h { display: flex; align-items: center; gap: 10px; margin: 28px 0 2px; font-family: var(--v-display); font-weight: 400; font-size: 30px; }
+.vp-owner b { display: flex; align-items: center; min-height: 52px; font-size: 17px; }
+@media (max-width: 720px) { .sec-h { font-size: 24px; flex-wrap: wrap; } .fam-week li em { font-size: 11px; } }

@@ -6,7 +6,8 @@ const VCall = (() => {
   const RING_TIMEOUT_S = 30;
   const POLL_MS = 2000;
 
-  function mount(el, epoch, { compact = false } = {}) {
+  // family: a patient id. The phone then belongs to that patient's family member and rings only family alerts.
+  function mount(el, epoch, { compact = false, family = null } = {}) {
     const { esc, api, toast } = App;
     const live = () => App.alive(epoch);
     const I = Icon.svg;
@@ -16,7 +17,8 @@ const VCall = (() => {
           ${compact ? '' : `<span class="vp-kbd">${I('keyboard', 16)} Digits press keys, Enter answers, Esc hangs up</span>`}</div>
         <div class="vp-side">
           <div class="vp-head">
-            <label class="v-field">Whose phone<select class="vp-pick" aria-label="Which patient's phone"></select></label>
+            ${family ? `<div class="v-field vp-owner"><span>Whose phone</span><b class="vp-owner-t">Family member</b></div>`
+              : `<label class="v-field">Whose phone<select class="vp-pick" aria-label="Which patient's phone"></select></label>`}
             <span class="vp-next">${I('calendar', 18)}<span class="vp-next-t">Loading…</span></span>
           </div>
           <div class="vp-course" hidden></div>
@@ -60,6 +62,7 @@ const VCall = (() => {
 
     // ---------------------------------------------------------------- patients
     async function loadPatients() {
+      if (family) { S.pid = family; poll(); return; }
       await Staff.pharmacy();
       const { patients } = await api(`/api/patients?store_id=${Staff.storeId()}`);
       const sel = $('.vp-pick');
@@ -85,11 +88,14 @@ const VCall = (() => {
     async function poll() {
       if (!live() || !S.pid || S.busy) return;
       let d;
-      try { d = await api(`/api/phone/${S.pid}`); } catch (e) { return; }
+      try { d = await api(family ? `/api/family/phone/${S.pid}` : `/api/phone/${S.pid}`); } catch (e) { return; }
       if (!live()) return;
       S.patient = d.patient;
       phone.setClock(fmtClock(d.clock.now));
-      $('.vp-next-t').textContent = d.consent_active
+      if (family) {
+        $('.vp-owner-t').textContent = `${d.patient.name} · ${d.patient.phone}`;
+        $('.vp-next-t').textContent = d.consent_active ? 'Rings only when Vaido raises a family alert' : 'Family alerts are off';
+      } else $('.vp-next-t').textContent = d.consent_active
         ? (d.next_call ? `Next: ${TYPE[d.next_call.type] || d.next_call.type}, ${fmtWhen(d.next_call.scheduled_at)}` : 'No more calls scheduled')
         : 'Consent withdrawn: no calls';
       drawCourse();
@@ -103,6 +109,7 @@ const VCall = (() => {
     const STATE = { taken: ['ok', 'check', 'Took it'], missed: ['miss', 'x', 'Missed'], problem: ['prob', 'alert', 'Problem reported'],
       unknown: ['unk', '', 'No call'], pending: ['pend', '', 'Not yet'] };
     async function drawCourse() {
+      if (family) return;
       const box = $('.vp-course');
       let d;
       try { d = await api(`/api/patients/${S.pid}/courses`); } catch (e) { return; }
@@ -168,7 +175,7 @@ const VCall = (() => {
       const a = await api(`/api/calls/${S.call.id}/answer`, { method: 'POST' });
       if (lang() !== 'en') evt('In English: ' + a.english.say.join(' ') + ' ' + a.english.menu);
       say([...a.say, a.menu]).then(() => { if (S.phase === 'speaking') S.phase = 'menu'; });
-      $('.vp-type').hidden = false;
+      $('.vp-type').hidden = !!family;  // family calls have no voice-reply step
     }
 
     async function keypress(k) {
@@ -179,8 +186,13 @@ const VCall = (() => {
       keyMsg(k);
       let r;
       try { r = await api(`/api/calls/${S.call.id}/key`, { method: 'POST', body: { key: k } }); } finally { S.busy = false; }
-      if (k === '2') evt('Alert sent to the pharmacist: reported a problem', 'alert', 'bell');
-      if (k === '9') evt('Consent withdrawn: no more calls', 'alert', 'x');
+      if (family) {
+        if (k === '2') evt('Alert sent to the pharmacist: call the family member back', 'alert', 'bell');
+        if (k === '9') evt('Family alerts stopped. The patient\'s own calls continue.', 'alert', 'x');
+      } else {
+        if (k === '2') evt('Alert sent to the pharmacist: reported a problem', 'alert', 'bell');
+        if (k === '9') evt('Consent withdrawn: no more calls', 'alert', 'x');
+      }
       S.phase = 'speaking';
       await say(r.say);
       if (!live() || S.phase === 'idle') return;

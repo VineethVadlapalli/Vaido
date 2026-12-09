@@ -508,7 +508,111 @@ VAIDO = {
                         "hi": "फिर से सुनने के लिए 3 दबाइए.", "kn": "ಮತ್ತೆ ಕೇಳಲು 3 ಒತ್ತಿ."},
     "say_goodbye": {"en": "Thank you. Goodbye.", "te": "ధన్యవాదాలు. నమస్కారం.", "hi": "धन्यवाद. नमस्ते.",
                     "kn": "ಧನ್ಯವಾದಗಳು. ನಮಸ್ಕಾರ."},
+    # ---- Phase 5: family alerts. Spoken to the family member, in the family member's language.
+    # No medicine name, no disease name, no advice: only what happened and that the pharmacist will call.
+    "family_call_open": {
+        "en": "Namaskaram, this is an automated call from {pharmacy}, for the family of {patient}.",
+        "te": "నమస్కారం, ఇది {pharmacy} నుండి ఆటోమేటిక్ కాల్, {patient} గారి కుటుంబం కోసం.",
+        "hi": "नमस्कार, यह {pharmacy} की तरफ़ से एक ऑटोमैटिक कॉल है, {patient} जी के परिवार के लिए.",
+        "kn": "ನಮಸ್ಕಾರ, ಇದು {pharmacy} ಇಂದ ಸ್ವಯಂಚಾಲಿತ ಕರೆ, {patient} ಅವರ ಕುಟುಂಬಕ್ಕಾಗಿ.",
+    },
+    "family_reason_no_answer_twice": {
+        "en": "{patient} did not answer the last two medicine reminder calls.",
+        "te": "{patient} గారు చివరి రెండు మందుల రిమైండర్ కాల్స్‌కు జవాబు ఇవ్వలేదు.",
+        "hi": "{patient} जी ने दवा की याद दिलाने वाली पिछली दो कॉल नहीं उठाईं.",
+        "kn": "{patient} ಅವರು ಕೊನೆಯ ಎರಡು ಮಾತ್ರೆ ನೆನಪಿನ ಕರೆಗಳಿಗೆ ಉತ್ತರಿಸಲಿಲ್ಲ.",
+    },
+    "family_reason_missed_doses": {
+        "en": "{patient} did not confirm their medicine on two or more days.",
+        "te": "{patient} గారు రెండు లేదా అంతకంటే ఎక్కువ రోజులు మందు వేసుకున్నట్టు చెప్పలేదు.",
+        "hi": "{patient} जी ने दो या उससे ज़्यादा दिन दवा लेने की पुष्टि नहीं की.",
+        "kn": "{patient} ಅವರು ಎರಡು ಅಥವಾ ಹೆಚ್ಚು ದಿನ ಮಾತ್ರೆ ತೆಗೆದುಕೊಂಡಿದ್ದನ್ನು ಖಚಿತಪಡಿಸಲಿಲ್ಲ.",
+    },
+    "family_reason_refill_not_collected": {
+        "en": "{patient}'s medicine refill has not been collected from {pharmacy}.",
+        "te": "{patient} గారి మందుల రీఫిల్ ఇంకా {pharmacy} నుండి తీసుకోలేదు.",
+        "hi": "{patient} जी की दवा की रीफ़िल अभी तक {pharmacy} से नहीं ली गई है.",
+        "kn": "{patient} ಅವರ ಮಾತ್ರೆಗಳ ರೀಫಿಲ್ ಇನ್ನೂ {pharmacy} ಇಂದ ತೆಗೆದುಕೊಂಡಿಲ್ಲ.",
+    },
+    "family_pharmacist_note": {
+        "en": "Pharmacist {pharmacist} will call {patient}.",
+        "te": "ఫార్మసిస్ట్ {pharmacist} గారు {patient} గారికి కాల్ చేస్తారు.",
+        "hi": "फ़ार्मासिस्ट {pharmacist} जी {patient} जी को कॉल करेंगे.",
+        "kn": "ಫಾರ್ಮಸಿಸ್ಟ್ {pharmacist} ಅವರು {patient} ಅವರಿಗೆ ಕರೆ ಮಾಡುತ್ತಾರೆ.",
+    },
+    "menu_family": {
+        "en": "Press 1 to hear this again. Press 2 if you want the pharmacist to call you. Press 9 to stop these family calls.",
+        "te": "మళ్ళీ వినడానికి 1 నొక్కండి. ఫార్మసిస్ట్ మీకు కాల్ చేయాలంటే 2 నొక్కండి. ఈ కుటుంబ కాల్స్ ఆపడానికి 9 నొక్కండి.",
+        "hi": "फिर से सुनने के लिए 1 दबाइए. फ़ार्मासिस्ट आपको कॉल करें, तो 2 दबाइए. परिवार वाली ये कॉल बंद करने के लिए 9 दबाइए.",
+        "kn": "ಮತ್ತೆ ಕೇಳಲು 1 ಒತ್ತಿ. ಫಾರ್ಮಸಿಸ್ಟ್ ನಿಮಗೆ ಕರೆ ಮಾಡಬೇಕಾದರೆ 2 ಒತ್ತಿ. ಈ ಕುಟುಂಬ ಕರೆಗಳನ್ನು ನಿಲ್ಲಿಸಲು 9 ಒತ್ತಿ.",
+    },
+    "family_say_will_call": {
+        "en": "Pharmacist {pharmacist} will call you.",
+        "te": "ఫార్మసిస్ట్ {pharmacist} గారు మీకు కాల్ చేస్తారు.",
+        "hi": "फ़ार्मासिस्ट {pharmacist} जी आपको कॉल करेंगे.",
+        "kn": "ಫಾರ್ಮಸಿಸ್ಟ್ {pharmacist} ಅವರು ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತಾರೆ.",
+    },
+    "family_say_stopped": {
+        "en": "You will not get family calls from {pharmacy} any more. Thank you.",
+        "te": "ఇకపై {pharmacy} నుండి మీకు కుటుంబ కాల్స్ రావు. ధన్యవాదాలు.",
+        "hi": "अब आपको {pharmacy} से परिवार वाली कॉल नहीं आएगी. धन्यवाद.",
+        "kn": "ಇನ್ನು ಮುಂದೆ {pharmacy} ಇಂದ ನಿಮಗೆ ಕುಟುಂಬ ಕರೆಗಳು ಬರುವುದಿಲ್ಲ. ಧನ್ಯವಾದಗಳು.",
+    },
 }
+
+# Family screen labels, in the family member's language.
+FAMILY_UI = {
+    "title": {"en": "{patient}'s family", "te": "{patient} గారి కుటుంబం", "hi": "{patient} जी का परिवार",
+              "kn": "{patient} ಅವರ ಕುಟುಂಬ"},
+    "shared_note": {"en": "You see only what {patient} agreed to share with family.",
+                    "te": "{patient} గారు కుటుంబంతో పంచుకోవడానికి ఒప్పుకున్నది మాత్రమే మీకు కనిపిస్తుంది.",
+                    "hi": "आपको सिर्फ़ वही दिखता है जो {patient} जी ने परिवार के साथ साझा करने की अनुमति दी है.",
+                    "kn": "{patient} ಅವರು ಕುಟುಂಬದೊಂದಿಗೆ ಹಂಚಿಕೊಳ್ಳಲು ಒಪ್ಪಿದ್ದು ಮಾತ್ರ ನಿಮಗೆ ಕಾಣುತ್ತದೆ."},
+    "not_shared": {"en": "{patient} has not agreed to share with family.",
+                   "te": "{patient} గారు కుటుంబంతో పంచుకోవడానికి ఒప్పుకోలేదు.",
+                   "hi": "{patient} जी ने परिवार के साथ साझा करने की अनुमति नहीं दी है.",
+                   "kn": "{patient} ಅವರು ಕುಟುಂಬದೊಂದಿಗೆ ಹಂಚಿಕೊಳ್ಳಲು ಒಪ್ಪಿಲ್ಲ."},
+    "week": {"en": "Medicine this week", "te": "ఈ వారం మందులు", "hi": "इस हफ़्ते की दवा", "kn": "ಈ ವಾರದ ಮಾತ್ರೆಗಳು"},
+    "refills": {"en": "Refills", "te": "రీఫిల్స్", "hi": "रीफ़िल", "kn": "ರೀಫಿಲ್‌ಗಳು"},
+    "alerts": {"en": "Open alerts", "te": "తెరిచి ఉన్న హెచ్చరికలు", "hi": "खुले अलर्ट", "kn": "ತೆರೆದ ಎಚ್ಚರಿಕೆಗಳು"},
+    "notices": {"en": "Messages to you", "te": "మీకు వచ్చిన సందేశాలు", "hi": "आपके लिए संदेश", "kn": "ನಿಮಗೆ ಬಂದ ಸಂದೇಶಗಳು"},
+    "none": {"en": "Nothing to show.", "te": "చూపించడానికి ఏమీ లేదు.", "hi": "दिखाने के लिए कुछ नहीं.",
+             "kn": "ತೋರಿಸಲು ಏನೂ ಇಲ್ಲ."},
+    "taken": {"en": "Took it", "te": "వేసుకున్నారు", "hi": "ले ली", "kn": "ತೆಗೆದುಕೊಂಡರು"},
+    "missed": {"en": "Missed", "te": "మిస్ అయింది", "hi": "छूट गई", "kn": "ತಪ್ಪಿತು"},
+    "problem": {"en": "Problem told to pharmacist", "te": "ఫార్మసిస్ట్‌కు సమస్య చెప్పారు",
+                "hi": "फ़ार्मासिस्ट को परेशानी बताई", "kn": "ಫಾರ್ಮಸಿಸ್ಟ್‌ಗೆ ಸಮಸ್ಯೆ ಹೇಳಿದರು"},
+    "no_call": {"en": "No call", "te": "కాల్ లేదు", "hi": "कॉल नहीं", "kn": "ಕರೆ ಇಲ್ಲ"},
+    "refill_ok": {"en": "Enough medicine till {date}", "te": "{date} వరకు మందు ఉంది",
+                  "hi": "{date} तक दवा है", "kn": "{date} ವರೆಗೆ ಮಾತ್ರೆ ಇದೆ"},
+    "refill_requested": {"en": "Refill asked for, being prepared", "te": "రీఫిల్ అడిగారు, సిద్ధం చేస్తున్నారు",
+                         "hi": "रीफ़िल माँगी गई, तैयार हो रही है", "kn": "ರೀಫಿಲ್ ಕೇಳಿದ್ದಾರೆ, ಸಿದ್ಧಪಡಿಸಲಾಗುತ್ತಿದೆ"},
+    "refill_ready": {"en": "Ready to collect at the pharmacy", "te": "ఫార్మసీలో తీసుకోవడానికి సిద్ధంగా ఉంది",
+                     "hi": "फ़ार्मेसी पर लेने के लिए तैयार", "kn": "ಫಾರ್ಮಸಿಯಲ್ಲಿ ತೆಗೆದುಕೊಳ್ಳಲು ಸಿದ್ಧ"},
+    "refill_due": {"en": "Runs out on {date}", "te": "{date} న అయిపోతుంది", "hi": "{date} को ख़त्म होगी",
+                   "kn": "{date} ರಂದು ಮುಗಿಯುತ್ತದೆ"},
+    "refill_overdue": {"en": "Ran out on {date}, not collected", "te": "{date} న అయిపోయింది, ఇంకా తీసుకోలేదు",
+                       "hi": "{date} को ख़त्म हुई, अभी तक नहीं ली", "kn": "{date} ರಂದು ಮುಗಿದಿದೆ, ಇನ್ನೂ ತೆಗೆದುಕೊಂಡಿಲ್ಲ"},
+    "alert_no_answer_twice": {"en": "Did not answer two calls", "te": "రెండు కాల్స్‌కు జవాబు ఇవ్వలేదు",
+                              "hi": "दो कॉल नहीं उठाईं", "kn": "ಎರಡು ಕರೆಗಳಿಗೆ ಉತ್ತರಿಸಲಿಲ್ಲ"},
+    "alert_missed_doses": {"en": "Missed medicine on 2 or more days", "te": "2 లేదా ఎక్కువ రోజులు మందు మిస్ అయింది",
+                           "hi": "2 या ज़्यादा दिन दवा छूटी", "kn": "2 ಅಥವಾ ಹೆಚ್ಚು ದಿನ ಮಾತ್ರೆ ತಪ್ಪಿದೆ"},
+    "alert_problem_reported": {"en": "Told the pharmacist about a problem", "te": "ఫార్మసిస్ట్‌కు ఒక సమస్య చెప్పారు",
+                               "hi": "फ़ार्मासिस्ट को एक परेशानी बताई", "kn": "ಫಾರ್ಮಸಿಸ್ಟ್‌ಗೆ ಒಂದು ಸಮಸ್ಯೆ ಹೇಳಿದರು"},
+    "alert_question_for_pharmacist": {"en": "Asked the pharmacist a question", "te": "ఫార్మసిస్ట్‌ను ఒక ప్రశ్న అడిగారు",
+                                      "hi": "फ़ार्मासिस्ट से एक सवाल पूछा", "kn": "ಫಾರ್ಮಸಿಸ್ಟ್‌ಗೆ ಒಂದು ಪ್ರಶ್ನೆ ಕೇಳಿದರು"},
+    "alert_refill_requested": {"en": "Asked to talk about a refill", "te": "రీఫిల్ గురించి మాట్లాడాలని అడిగారు",
+                               "hi": "रीफ़िल के बारे में बात करनी है", "kn": "ರೀಫಿಲ್ ಬಗ್ಗೆ ಮಾತನಾಡಲು ಕೇಳಿದರು"},
+    "alert_call_pharmacist": {"en": "Asked the pharmacist to call", "te": "ఫార్మసిస్ట్ కాల్ చేయాలని అడిగారు",
+                              "hi": "फ़ार्मासिस्ट से कॉल करने को कहा", "kn": "ಫಾರ್ಮಸಿಸ್ಟ್ ಕರೆ ಮಾಡಲು ಕೇಳಿದರು"},
+    "pharmacist_will_call": {"en": "The pharmacist will call {patient}.", "te": "ఫార్మసిస్ట్ {patient} గారికి కాల్ చేస్తారు.",
+                             "hi": "फ़ार्मासिस्ट {patient} जी को कॉल करेंगे.", "kn": "ಫಾರ್ಮಸಿಸ್ಟ್ {patient} ಅವರಿಗೆ ಕರೆ ಮಾಡುತ್ತಾರೆ."},
+}
+
+
+def fam(key: str, lang: str, **kw) -> str:
+    text = _pick(FAMILY_UI, key, lang)
+    return text.format(**kw) if kw else text
 
 
 def v(key: str, lang: str, **kw) -> str:

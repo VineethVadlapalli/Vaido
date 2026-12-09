@@ -79,7 +79,7 @@ def raise_missed_alert(course: dict) -> int:
     with db().conn() as c:
         alert_id = vaido_calls.add_alert(c, patient, "missed_doses", transcript=note)
         c.execute("UPDATE courses SET missed_alert_id = ? WHERE id = ?", (alert_id, course["id"]))
-    vaido_calls.family_hook(course["patient_id"], "missed_doses")
+    vaido_calls.family_hook(course["patient_id"], "missed_doses", key=f"course{course['id']}")
     return alert_id
 
 

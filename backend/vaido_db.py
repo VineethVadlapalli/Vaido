@@ -127,6 +127,16 @@ CREATE TABLE IF NOT EXISTS family_contacts (
     phone TEXT NOT NULL,
     language TEXT NOT NULL DEFAULT 'en'
 );
+CREATE TABLE IF NOT EXISTS family_notices (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    patient_id INTEGER NOT NULL REFERENCES patients(id),
+    family_contact_id INTEGER,
+    reason TEXT NOT NULL,
+    dedupe_key TEXT NOT NULL,
+    call_id INTEGER,  -- no FK: a scheduled family call can be cancelled (press 9, consent withdrawn)
+    created_at TEXT NOT NULL,
+    UNIQUE (patient_id, dedupe_key)
+);
 CREATE TABLE IF NOT EXISTS clock (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     offset_minutes INTEGER NOT NULL DEFAULT 0

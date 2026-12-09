@@ -29,7 +29,7 @@ App.register('inbox', {
     const mine = root.querySelector('#alerts');
     const alive = () => App.alive(epoch) && root.contains(mine);   // demo mode can swap this pane out
     const when = iso => new Date(iso).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-    const CALL = { dose_check: 'dose-check', welcome: 'welcome', refill_due: 'refill', antibiotic_last_days: 'last-days', course_end: 'course-end', refill_ready: 'medicine-ready' };
+    const CALL = { dose_check: 'dose-check', welcome: 'welcome', refill_due: 'refill', antibiotic_last_days: 'last-days', course_end: 'course-end', refill_ready: 'medicine-ready', family_alert: 'family-alert' };
 
     async function draw() {
       const d = await api(`/api/inbox?store_id=${store.id}&status=${filter}`);
@@ -46,9 +46,9 @@ App.register('inbox', {
           <div>
             <div class="al-who">${esc(a.patient_name)}
               <span class="badge ${tone}">${esc(a.label)}</span>
-              ${a.family_count ? '<span class="badge neutral">Family contact</span>' : ''}</div>
+              ${a.family_count ? '<span class="badge neutral">Family plan</span>' : ''}${a.family_told ? `<span class="badge brand">${I('users', 14)} Family told</span>` : ''}</div>
             <div class="al-meta">${esc(a.phone)}, ${esc(LANG[a.language] || a.language)}, ${esc(when(a.created_at))}${a.keypress ? `. Pressed ${esc(a.keypress)} on the ${esc(CALL[a.call_type] || a.call_type || '')} call` : ''}</div>
-            ${a.transcript ? `<div class="al-quote"><small>${['missed_doses', 'no_answer_twice'].includes(a.type) ? 'Details' : 'Patient said'}</small>${esc(a.transcript)}</div>` : ''}
+            ${a.transcript ? `<div class="al-quote"><small>${a.from_family || ['missed_doses', 'no_answer_twice'].includes(a.type) ? 'Details' : 'Patient said'}</small>${esc(a.transcript)}</div>` : ''}
           </div>
           ${a.status === 'resolved' ? `<span class="al-done">${I('check', 16)} Resolved by ${esc(a.resolved_by || 'pharmacist')}</span>` : `<div class="al-actions">
             <button class="btn ${a.status === 'called' ? 'quiet' : 'secondary'} sm" data-act="called" ${a.status === 'called' ? 'disabled' : ''}>

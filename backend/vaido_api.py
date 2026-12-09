@@ -248,9 +248,13 @@ def create_patient(body: PatientIn):
                             (body.store_id, body.name, phone, body.language, body.age_band,
                              int(body.has_smartphone))).lastrowid
         if body.family:
-            c.execute("DELETE FROM family_contacts WHERE patient_id = ?", (pid,))
-            c.execute("INSERT INTO family_contacts(patient_id, name, relation, phone, language) VALUES (?, ?, ?, ?, ?)",
-                      (pid, body.family.name.strip(), body.family.relation, fam_phone, body.family.language))
+            f = (body.family.name.strip(), body.family.relation, fam_phone, body.family.language)
+            old = c.execute("SELECT id FROM family_contacts WHERE patient_id = ? ORDER BY id DESC LIMIT 1", (pid,)).fetchone()
+            if old:  # keep the row: past family-alert calls point at it
+                c.execute("UPDATE family_contacts SET name=?, relation=?, phone=?, language=? WHERE id=?", (*f, old["id"]))
+            else:
+                c.execute("INSERT INTO family_contacts(patient_id, name, relation, phone, language) VALUES (?, ?, ?, ?, ?)",
+                          (pid, *f))
     return {"id": pid, "phone": phone, "existing": bool(existing)}
 
 

@@ -96,6 +96,8 @@ def consent_allows(patient_id: int, call_type: str) -> bool:
         return bool(p.get("reminders"))
     if call_type in ("refill_due", "refill_ready"):
         return bool(p.get("refill_calls"))
+    if call_type == "family_alert":
+        return bool(p.get("family_alerts"))
     return bool(p.get("reminders") or p.get("refill_calls"))
 
 
@@ -105,13 +107,18 @@ def add_alert(c, patient: dict, kind: str, transcript: str | None = None, call_i
                      (patient["store_id"], patient["id"], kind, transcript, call_id, iso(clock_now()))).lastrowid
 
 
-def family_hook(patient_id: int, reason: str) -> None:
-    """Phase 5 sends the family alert (simulated call + on-screen notice) if family consent exists."""
-    print(f"[vaido] family hook: patient={patient_id} reason={reason} (family alerts arrive in Phase 5)", flush=True)
+def family_hook(patient_id: int, reason: str, key: str | None = None) -> dict | None:
+    """Family alert (simulated call + on-screen notice), only if the patient agreed to family alerts."""
+    from . import vaido_family
+    return vaido_family.family_hook(patient_id, reason, key)
+
+
+PATIENT_CALLS = "family_contact_id IS NULL"  # calls to the patient's own phone (family alerts ring elsewhere)
 
 
 def check_no_answer_twice(patient_id: int) -> bool:
-    last = db().all("SELECT status FROM calls WHERE patient_id = ? AND status IN ('answered', 'completed', 'no_answer') "
+    last = db().all(f"SELECT status FROM calls WHERE patient_id = ? AND {PATIENT_CALLS} "
+                    "AND status IN ('answered', 'completed', 'no_answer') "
                     "ORDER BY scheduled_at DESC, id DESC LIMIT 2", (patient_id,))
     if len(last) < 2 or any(r["status"] != "no_answer" for r in last):
         return False
@@ -119,8 +126,8 @@ def check_no_answer_twice(patient_id: int) -> bool:
                 (patient_id,)):
         return False
     with db().conn() as c:
-        add_alert(c, patient_ctx(patient_id), "no_answer_twice")
-    family_hook(patient_id, "no_answer_twice")
+        alert_id = add_alert(c, patient_ctx(patient_id), "no_answer_twice")
+    family_hook(patient_id, "no_answer_twice", key=f"alert{alert_id}")
     return True
 
 
@@ -128,7 +135,10 @@ def mark_no_answer(call_id: int) -> None:
     from . import vaido_courses
     with db().conn() as c:
         c.execute("UPDATE calls SET status = 'no_answer', duration_s = 0 WHERE id = ?", (call_id,))
-    pid = db().one("SELECT patient_id FROM calls WHERE id = ?", (call_id,))["patient_id"]
+    call = db().one("SELECT patient_id, family_contact_id FROM calls WHERE id = ?", (call_id,))
+    if call["family_contact_id"]:
+        return
+    pid = call["patient_id"]
     check_no_answer_twice(pid)
     vaido_courses.check_missed(pid)
 
@@ -142,16 +152,20 @@ def tick(now: datetime | None = None) -> list[int]:
     now = now or clock_now()
     from . import vaido_refills
     vaido_refills.sweep_lost(now.date())
+    from . import vaido_family
+    vaido_family.sweep_refills(now.date())
     due = db().all("SELECT * FROM calls WHERE status = 'scheduled' AND scheduled_at <= ? ORDER BY patient_id, "
                    "scheduled_at, id", (iso(now),))
-    by_patient: dict[int, list[dict]] = {}
+    # one line per phone: the patient's own phone, and the family member's phone
+    by_patient: dict[tuple[int, bool], list[dict]] = {}
     for call in due:
-        by_patient.setdefault(call["patient_id"], []).append(call)
+        by_patient.setdefault((call["patient_id"], bool(call["family_contact_id"])), []).append(call)
     rang = []
-    for pid, calls in by_patient.items():
+    for (pid, fam), calls in by_patient.items():
+        which = "family_contact_id IS NOT NULL" if fam else PATIENT_CALLS
         latest, older = calls[-1], calls[:-1]
-        live = db().one("SELECT scheduled_at FROM calls WHERE patient_id = ? AND status IN ('ringing', 'answered') "
-                        "ORDER BY scheduled_at DESC LIMIT 1", (pid,))
+        live = db().one(f"SELECT scheduled_at FROM calls WHERE patient_id = ? AND {which} "
+                        "AND status IN ('ringing', 'answered') ORDER BY scheduled_at DESC LIMIT 1", (pid,))
         if live and live["scheduled_at"] >= latest["scheduled_at"]:
             # a newer call is already on the phone: these older ones were jumped past
             with db().conn() as c:
@@ -159,8 +173,9 @@ def tick(now: datetime | None = None) -> list[int]:
             continue
         with db().conn() as c:
             c.executemany("UPDATE calls SET status = 'skipped' WHERE id = ?", [(x["id"],) for x in older])
-            c.execute("UPDATE calls SET status = 'completed' WHERE patient_id = ? AND status = 'answered'", (pid,))
-        for stale in db().all("SELECT id FROM calls WHERE patient_id = ? AND status = 'ringing'", (pid,)):
+            c.execute(f"UPDATE calls SET status = 'completed' WHERE patient_id = ? AND {which} AND status = 'answered'",
+                      (pid,))
+        for stale in db().all(f"SELECT id FROM calls WHERE patient_id = ? AND {which} AND status = 'ringing'", (pid,)):
             mark_no_answer(stale["id"])
         if not consent_allows(pid, latest["type"]):
             with db().conn() as c:
@@ -239,10 +254,19 @@ def menu(call_type: str, lang: str) -> str:
     return i18n.v(MENUS.get(call_type, "menu_dose"), lang)
 
 
+def listener(call: dict, patient: dict) -> dict | None:
+    """The family member, for a family-alert call; None for a call to the patient."""
+    if not call.get("family_contact_id"):
+        return None
+    return db().one("SELECT * FROM family_contacts WHERE id = ?", (call["family_contact_id"],))
+
+
 def call_view(call: dict) -> dict:
     patient = patient_ctx(call["patient_id"])
+    fam = listener(call, patient)
     return {"id": call["id"], "type": call["type"], "status": call["status"], "scheduled_at": call["scheduled_at"],
-            "caller": patient["pharmacy_name"], "caller_town": patient["town"], "lang": patient["language"],
+            "caller": patient["pharmacy_name"], "caller_town": patient["town"],
+            "lang": fam["language"] if fam else patient["language"],
             "max_seconds": MAX_CALL_SECONDS}
 
 
@@ -277,7 +301,7 @@ def move_clock(body: ClockIn):
     elif body.action == "next_call":
         sql, args = "SELECT scheduled_at FROM calls WHERE status = 'scheduled' AND scheduled_at > ?", [iso(now)]
         if body.patient_id:
-            sql += " AND patient_id = ?"
+            sql += f" AND patient_id = ? AND {PATIENT_CALLS}"
             args.append(body.patient_id)
         if body.call_type:
             sql += " AND type = ?"
@@ -304,10 +328,10 @@ def phone(patient_id: int):
     if not patient:
         return err("patient_not_found", 404)
     tick()
-    call = db().one("SELECT * FROM calls WHERE patient_id = ? AND status IN ('ringing', 'answered') "
+    call = db().one(f"SELECT * FROM calls WHERE patient_id = ? AND {PATIENT_CALLS} AND status IN ('ringing', 'answered') "
                     "ORDER BY scheduled_at DESC LIMIT 1", (patient_id,))
-    nxt = db().one("SELECT type, scheduled_at FROM calls WHERE patient_id = ? AND status = 'scheduled' "
-                   "ORDER BY scheduled_at LIMIT 1", (patient_id,))
+    nxt = db().one(f"SELECT type, scheduled_at FROM calls WHERE patient_id = ? AND {PATIENT_CALLS} "
+                   "AND status = 'scheduled' ORDER BY scheduled_at LIMIT 1", (patient_id,))
     return {"patient": {k: patient[k] for k in ("id", "name", "phone", "language", "store_id", "pharmacy_name",
                                                 "pharmacist_name", "town")},
             "consent_active": vaido_api.active_consent(patient_id) is not None,
@@ -328,6 +352,12 @@ def answer(call_id: int):
         return err("call_not_ringing", 409, status=call["status"])
     with db().conn() as c:
         c.execute("UPDATE calls SET status = 'answered' WHERE id = ?", (call_id,))
+    fam = listener(call, patient)
+    if fam:
+        from . import vaido_family
+        return {**call_view({**call, "status": "answered"}), "say": vaido_family.opening(patient, call, fam["language"]),
+                "menu": i18n.v("menu_family", fam["language"]),
+                "english": {"say": vaido_family.opening(patient, call, "en"), "menu": i18n.v("menu_family", "en")}}
     say = opening(patient, call)
     return {**call_view({**call, "status": "answered"}), "say": say, "menu": menu(call["type"], patient["language"]),
             "english": {"say": opening({**patient, "language": "en"}, call),
@@ -402,6 +432,17 @@ def keypress(call_id: int, body: KeyIn):
         return err("call_not_found", 404)
     if call["status"] != "answered":
         return err("call_not_answered", 409, status=call["status"])
+    fam = listener(call, patient)
+    if fam:
+        from . import vaido_family
+        say, then = vaido_family.reply_for_key(call, patient, fam, body.key)
+        if body.key in ("2", "9") and not call["keypress"]:
+            with db().conn() as c:
+                c.execute("UPDATE calls SET keypress = ? WHERE id = ?", (body.key, call_id))
+        out = {"key": body.key, "say": say, "then": then, "lang": fam["language"]}
+        if then == "menu":
+            out["menu"] = i18n.v("menu_family", fam["language"])
+        return out
     say, then = reply_for_key(call, patient, body.key)
     decisive = DECISIVE_KEYS | ({"3"} if call["type"] == "refill_due" else set())
     if body.key in decisive and not call["keypress"]:
@@ -462,8 +503,9 @@ def end_call(call_id: int, body: EndIn):
         with db().conn() as c:
             c.execute("UPDATE calls SET status = 'completed', duration_s = ? WHERE id = ?",
                       (min(body.duration_s, MAX_CALL_SECONDS), call_id))
-        from . import vaido_courses
-        vaido_courses.check_missed(call["patient_id"])
+        if not call["family_contact_id"]:
+            from . import vaido_courses
+            vaido_courses.check_missed(call["patient_id"])
         return {"ok": True, "status": "completed"}
     mark_no_answer(call_id)
     return {"ok": True, "status": "no_answer"}
@@ -488,7 +530,11 @@ def inbox(store_id: int, status: str = "open"):
                         WHERE {where} ORDER BY a.status = 'resolved', a.created_at DESC, a.id DESC LIMIT 200""",
                     (store_id,))
     for r in rows:
-        r["label"] = ALERT_LABELS.get(r["type"], r["type"])
+        r["from_family"] = r["call_type"] == "family_alert"
+        r["label"] = "Family asked for a call" if r["from_family"] else ALERT_LABELS.get(r["type"], r["type"])
+        r["family_told"] = r["type"] in ("no_answer_twice", "missed_doses") and bool(db().one(
+            "SELECT 1 AS x FROM family_notices WHERE patient_id = ? AND reason = ? AND created_at >= ?",
+            (r["patient_id"], r["type"], r["created_at"])))
     counts = db().one("SELECT SUM(status = 'open') AS open, SUM(status = 'called') AS called, "
                       "SUM(status = 'resolved') AS resolved FROM alerts WHERE store_id = ?", (store_id,))
     return {"alerts": rows, "counts": {k: v or 0 for k, v in counts.items()}}

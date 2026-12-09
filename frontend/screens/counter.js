@@ -549,7 +549,7 @@ App.register('counter', {
         <tbody>${patients.slice(0, 12).map(x => {
           const on = x.consent ? Object.entries(x.consent).filter(([, v]) => v).map(([k]) => k) : null;
           return `<tr>
-          <td><span class="who"><span class="av">${esc((x.name || '?')[0].toUpperCase())}</span>${esc(x.name)}${x.family_count ? ' <span class="badge neutral">Family</span>' : ''}</span></td>
+          <td><span class="who"><span class="av">${esc((x.name || '?')[0].toUpperCase())}</span>${esc(x.name)}${x.family_count ? ' <span class="badge accent">Family plan</span>' : ''}</span></td>
           <td>${esc((LANG_NAMES[x.language] || {}).english || x.language)}</td>
           <td>${esc(x.phone)}</td><td class="num">${x.medicine_count}</td>
           <td><span class="chips tight">${on === null ? '<span class="badge danger">Withdrawn</span>'

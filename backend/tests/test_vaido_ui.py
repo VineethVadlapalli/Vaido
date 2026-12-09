@@ -76,3 +76,14 @@ def test_pickups_in_sidebar_and_refill_date_button_enabled():
     assert "id: 'pickups'" in staff and "call_type: 'refill_due'" in staff
     assert "Arrives in Phase 3" not in staff
     assert 'src="screens/pickups.js"' in client.get("/").text
+
+
+def test_family_screen_vaido_view_keeps_round_2_and_has_no_emoji():
+    fam = client.get("/screens/family.js").text
+    assert "/api/family/patients" in fam and "VCall.mount(" in fam and "{ family: pid }" in fam
+    assert "Round2Family.render(" in fam and "/api/family?lang=" in fam  # Round 2 caregiver view still there
+    assert "Family plan" in fam
+    phone = client.get("/screens/vphone.js").text
+    assert "/api/family/phone/" in phone
+    for js in (fam, phone):
+        assert not re.search("[\U0001F300-\U0001FAFF☀-➿]", js)
