@@ -91,7 +91,7 @@ const VCall = (() => {
       try { d = await api(family ? `/api/family/phone/${S.pid}` : `/api/phone/${S.pid}`); } catch (e) { return; }
       if (!live()) return;
       S.patient = d.patient;
-      phone.setClock(fmtClock(d.clock.now));
+      phone.setClock(fmtClock(d.clock.now), d.clock.now);
       if (family) {
         $('.vp-owner-t').textContent = `${d.patient.name} · ${d.patient.phone}`;
         $('.vp-next-t').textContent = d.consent_active ? 'Rings only when Vaido raises a family alert' : 'Family alerts are off';

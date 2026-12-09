@@ -81,7 +81,8 @@ def test_welcome_rings_first_and_clock_jump_skips_older_calls():
     assert ring_next(pid)["type"] == "welcome"
     client.post("/api/clock", json={"action": "days", "days": 2})
     phone = client.get(f"/api/phone/{pid}").json()
-    assert phone["call"]["type"] == "dose_check"
+    # the day's call: a plain dose check, or the antibiotic last-days call if the jump lands on the course's end
+    assert phone["call"]["type"] in ("dose_check", "antibiotic_last_days")
     statuses = {r["status"] for r in vaido_api.db.all("SELECT status FROM calls WHERE patient_id = ? AND "
                                                        "scheduled_at < ?", (pid, phone["call"]["scheduled_at"]))}
     assert "skipped" in statuses or "no_answer" in statuses

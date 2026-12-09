@@ -63,7 +63,7 @@ App.register('home', {
         <a href="#phone">basic-phone call</a>.</p>`;
 
     const phone = PhoneWidget.mount(root.querySelector('.hero-phone'), { label: 'Example basic phone' });
-    phone.show({ title: 'Incoming call', body: ph.name, foot: 'Answer', mode: 'ringing', clock: '9:30' });
+    phone.show({ title: 'Incoming call', body: ph.name, foot: '', mode: 'ringing', clock: '9:30' });
     root.querySelector('.hero-phone .fp').removeAttribute('tabindex');
     root.querySelectorAll('.hero-phone button').forEach(b => { b.tabIndex = -1; });
 

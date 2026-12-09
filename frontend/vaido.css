@@ -402,46 +402,79 @@ body.vaido .btn[disabled] { opacity: 1; background: #EAECF0; color: #98A2B3; bor
 .owner-soon .ic { color: var(--v-accent-ink); }
 
 /* ================================================================ feature phone (generic candybar), the hero object */
-.fp { width: 300px; margin: 0 auto; padding: 22px 20px 26px; border-radius: 46px 46px 56px 56px;
-  background: linear-gradient(160deg, #4A4E57 0%, #2A2D33 55%, #1D1F24 100%);
-  box-shadow: inset 0 2px 0 rgba(255,255,255,.18), inset 0 -4px 10px rgba(0,0,0,.5), 0 18px 40px rgba(0,0,0,.35);
+.fp { position: relative; width: 268px; margin: 0 auto; padding: 18px 16px 16px; border-radius: 38px 38px 44px 44px;
+  background: linear-gradient(90deg, #15171B 0%, #2B2F36 7%, #23262C 50%, #2B2F36 93%, #15171B 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 -2px 6px rgba(0,0,0,.6), 0 1px 0 #0B0C0E,
+    0 26px 50px -12px rgba(6, 30, 34, .55), 0 8px 16px rgba(0,0,0,.18);
   display: grid; gap: 12px; justify-items: center; outline: none; }
-.fp:focus-visible { box-shadow: 0 0 0 5px var(--peacock), 0 18px 40px rgba(0,0,0,.35); }
-.fp-ear { width: 70px; height: 7px; border-radius: 6px; background: #111; box-shadow: inset 0 1px 2px #000; }
-.fp-brand { color: #9AA0AA; font-size: 10px; letter-spacing: 6px; margin-top: -6px; }
-.fp-lcd { width: 100%; min-height: 178px; border-radius: 10px; padding: 8px 10px; background: #B9C8A4; color: #1E2A14;
-  border: 6px solid #15171B; box-shadow: inset 0 0 18px rgba(30, 50, 10, .35);
-  font-family: "Noto Sans", "Noto Sans Telugu", "Noto Sans Devanagari", "Noto Sans Kannada", monospace;
-  display: grid; grid-template-rows: auto auto 1fr auto; gap: 4px; }
-.fp-status { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; }
-.fp-title { font-weight: 800; font-size: 18px; line-height: 1.25; text-align: center; border-bottom: 1px solid rgba(30,42,20,.3); padding-bottom: 2px; }
-.fp-body { font-size: 16px; line-height: 1.4; font-weight: 600; overflow-y: auto; max-height: 120px; }
-.fp-foot { font-size: 13px; font-weight: 700; text-align: center; opacity: .8; }
-.fp.ringing .fp-lcd { animation: lcdBlink 0.9s steps(2) infinite; }
+.fp::before { content: ""; position: absolute; inset: 3px; border-radius: 35px 35px 41px 41px; pointer-events: none;
+  border: 1px solid rgba(255,255,255,.06); }
+body.vaido .fp:focus, body.vaido .fp:focus-visible, .fp:focus-visible { outline: none; }
+.fp-grille { width: 56px; height: 8px; border-radius: 4px; margin-top: 2px;
+  background: radial-gradient(circle, #050607 1.2px, transparent 1.6px) 0 0 / 5px 4px, #1A1C20;
+  box-shadow: inset 0 1px 1px rgba(0,0,0,.8), 0 1px 0 rgba(255,255,255,.06); }
+.fp-glass { width: 100%; padding: 10px 10px 12px; border-radius: 14px; background: #08090B;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.07), inset 0 10px 18px rgba(255,255,255,.04); }
+.fp-lcd { position: relative; width: 100%; height: 214px; border-radius: 4px; padding: 6px 9px 0; overflow: hidden;
+  background: linear-gradient(170deg, #134A50 0%, #0C2F34 55%, #081E22 100%); color: #F2F7F7;
+  font-family: "Noto Sans", "Noto Sans Telugu", "Noto Sans Devanagari", "Noto Sans Kannada", sans-serif;
+  display: grid; grid-template-rows: auto auto auto 1fr auto auto; gap: 3px; }
+.fp-lcd::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(125deg, rgba(255,255,255,.09) 0%, rgba(255,255,255,0) 38%); }
+.fp-status { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; color: #CFE3E3; }
+.fp-sig svg, .fp-bat svg { display: block; fill: currentColor; }
+.fp-ring-ic { display: none; justify-self: center; width: 44px; height: 44px; border-radius: 50%; place-items: center;
+  background: #1A9E5C; color: #fff; margin: 4px 0 2px; }
+.fp[data-mode="ringing"] .fp-ring-ic { display: grid; animation: ringIc 1s ease-in-out infinite; }
+@keyframes ringIc { 0%, 100% { transform: rotate(0); box-shadow: 0 0 0 0 rgba(26,158,92,.6); }
+  20% { transform: rotate(-14deg); } 40% { transform: rotate(14deg); } 60% { transform: rotate(0); box-shadow: 0 0 0 10px rgba(26,158,92,0); } }
+.fp-title { font-weight: 700; font-size: 16px; line-height: 1.25; text-align: center; }
+.fp[data-mode="idle"] .fp-title { font-size: 15px; color: #DCEBEB; }
+.fp-body { font-size: 15px; line-height: 1.4; font-weight: 500; overflow-y: auto; scrollbar-width: none; text-align: center; }
+.fp[data-mode="incall"] .fp-body { text-align: left; }
+.fp-foot { font-size: 12px; font-weight: 600; text-align: center; color: #A9C7C8; }
+.fp-softlabels { display: flex; justify-content: space-between; margin: 0 -9px; padding: 4px 9px 5px; font-size: 12px; font-weight: 700;
+  background: rgba(0,0,0,.28); color: #fff; }
 .fp.ringing { animation: buzz .25s linear infinite; }
-@keyframes lcdBlink { 50% { background: #D6E5BE; } }
 @keyframes buzz { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-1.5px) rotate(-.4deg); } 75% { transform: translateX(1.5px) rotate(.4deg); } }
-.fp-soft { display: flex; justify-content: space-between; width: 100%; }
-.fp-soft button { width: 96px; height: 50px; border-radius: 26px; border: 0; font-size: 24px; box-shadow: inset 0 -3px 0 rgba(0,0,0,.35); }
-.fp-green { background: #2F9E52; }
-.fp-red { background: #C93B2E; }
-.fp.ringing .fp-green { animation: pulseG 1s ease-in-out infinite; }
-@keyframes pulseG { 50% { box-shadow: 0 0 0 8px rgba(47, 158, 82, .35); } }
-.fp-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; width: 100%; }
-.fp-key { height: 52px; border-radius: 16px 16px 20px 20px; border: 0; background: linear-gradient(#ECEEF2, #C9CDD4);
-  box-shadow: inset 0 -3px 0 #9097A2, 0 2px 3px rgba(0,0,0,.4); display: grid; place-items: center; line-height: 1; padding: 4px 0; }
-.fp-key b { font-size: 22px; color: #1B1D22; }
-.fp-key small { font-size: 10px; color: #5A606B; letter-spacing: 1px; text-transform: uppercase; }
-.fp-key.down, .fp-key:active { transform: translateY(2px); box-shadow: inset 0 -1px 0 #9097A2; }
-.fp button:focus-visible { outline: 4px solid var(--turmeric); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .fp.ringing, .fp.ringing .fp-lcd, .fp.ringing .fp-green { animation: none; } .fp.ringing .fp-lcd { background: #D6E5BE; } }
-
+.fp-big { display: none; text-align: center; margin: 14px 0 6px; }
+.fp-big b { display: block; font-family: var(--v-font, Inter, sans-serif); font-size: 46px; font-weight: 300; letter-spacing: -1px; line-height: 1; }
+.fp-big span { display: block; margin-top: 6px; font-size: 13px; color: #A9C7C8; font-weight: 600; }
+.fp[data-mode="idle"] .fp-big { display: block; }
+.fp[data-mode="idle"] .fp-status .fp-clock { visibility: hidden; }
+/* navigation cluster: soft keys over green / red, round pad in the middle */
+.fp-nav { width: 100%; display: grid; grid-template-columns: 1fr 92px 1fr; grid-template-rows: 34px 38px; gap: 6px 8px; align-items: center; }
+.fp-soft-l { grid-column: 1; grid-row: 1; } .fp-green { grid-column: 1; grid-row: 2; }
+.fp-dpad { grid-column: 2; grid-row: 1 / 3; }
+.fp-soft-r { grid-column: 3; grid-row: 1; } .fp-red { grid-column: 3; grid-row: 2; }
+.fp-nav button { border: 0; cursor: pointer; display: grid; place-items: center; height: 100%;
+  background: linear-gradient(#3A3E46, #2A2D33); box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 2px 2px rgba(0,0,0,.5); }
+.fp-soft-key { border-radius: 10px 10px 10px 18px; }
+.fp-soft-r { border-radius: 10px 10px 18px 10px; }
+.fp-soft-key i { width: 22px; height: 3px; border-radius: 2px; background: #C9CED6; }
+.fp-green { border-radius: 10px 10px 10px 22px; color: #36D07B; }
+.fp-red { border-radius: 10px 10px 22px 10px; color: #FF6B5E; }
 .fp-red span { display: inline-block; transform: rotate(135deg); }
-.fp-soft button { display: grid; place-items: center; color: #fff; cursor: pointer; }
-.fp-brand { width: 26px; height: 4px; border-radius: 2px; background: #3A3F48; letter-spacing: 0; }
+.fp-dpad { width: 92px; height: 78px; justify-self: center; border-radius: 46px / 39px; display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 35%, #454A53, #2A2D33 70%); box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 2px 3px rgba(0,0,0,.55); }
+.fp-ok { width: 34px; height: 28px; border-radius: 50%; background: linear-gradient(#2F333A, #23262B); box-shadow: inset 0 1px 2px rgba(0,0,0,.6); }
+.fp.ringing .fp-green { animation: pulseG 1s ease-in-out infinite; }
+@keyframes pulseG { 50% { box-shadow: 0 0 0 5px rgba(54, 208, 123, .35); } }
+/* keypad: low, wide keys in rows, like a real candybar */
+.fp-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px 6px; width: 100%; padding: 0 2px; }
+.fp-key { height: 40px; border: 0; cursor: pointer; border-radius: 9px; display: flex; align-items: baseline; justify-content: center; gap: 5px;
+  background: linear-gradient(#3A3E46, #2A2D33); box-shadow: inset 0 1px 0 rgba(255,255,255,.13), 0 2px 2px rgba(0,0,0,.55); padding: 0; line-height: 40px; }
+.fp-key:nth-child(3n+1) { border-radius: 9px 9px 9px 16px; }
+.fp-key:nth-child(3n) { border-radius: 9px 9px 16px 9px; }
+.fp-key:nth-child(3n+1), .fp-key:nth-child(3n) { transform: translateY(-2px); }
+.fp-key b { font-size: 20px; font-weight: 600; color: #F4F6F8; }
+.fp-key small { font-size: 9px; color: #9BA3AE; letter-spacing: .5px; text-transform: uppercase; }
+.fp-key.down, .fp-key:active { background: #1E2025; box-shadow: inset 0 1px 2px rgba(0,0,0,.7); }
+.fp-key.down:nth-child(3n+1), .fp-key.down:nth-child(3n) { transform: translateY(-1px); }
+.fp-mic { width: 5px; height: 5px; border-radius: 50%; background: #08090B; box-shadow: 0 1px 0 rgba(255,255,255,.08); }
+.fp button:focus-visible { outline: 3px solid var(--v-accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .fp.ringing, .fp.ringing .fp-green, .fp[data-mode="ringing"] .fp-ring-ic { animation: none; } }
 /* ---------------------------------------------------------------- feature phone inside the Vaido theme */
-body.vaido .fp { width: 296px; }
-body.vaido .fp-lcd { font-family: "Noto Sans", "Noto Sans Telugu", "Noto Sans Devanagari", "Noto Sans Kannada", sans-serif; }
 @media (prefers-reduced-motion: reduce) { .rx.enter, .al, .msg, .evt, .hero > *, .bubble-say { animation: none !important; } }
 body.vaido .disclaimer .shield { display: block; color: var(--v-brand); }
 
@@ -474,8 +507,6 @@ body.vaido .disclaimer .shield { display: block; color: var(--v-brand); }
 /* the voice-status banner (spec: app must say "Sarvam key not set") */
 body.vaido .banner, body.patient > #banner.banner { max-width: 1240px; margin: 16px auto 0; width: calc(100% - 48px); padding: 10px 14px; border-radius: 12px; border: 0;
   background: var(--v-accent-soft); color: var(--v-accent-ink); font-family: var(--v-font); font-size: 14px; font-weight: 600; text-align: left; }
-.fp-sig svg, .fp-bat svg { display: block; fill: currentColor; }
-.fp-status { align-items: center; }
 
 /* demo mode: picker on top, a smaller phone, and the conversation visible beside the left pane */
 .vp.compact { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
@@ -483,7 +514,7 @@ body.vaido .banner, body.patient > #banner.banner { max-width: 1240px; margin: 1
 .vp.compact .vp-head { order: -1; }
 .vp.compact .vp-head .v-field { min-width: 0; }
 .vp.compact .vp-next { width: 100%; }
-.vp.compact .fp { zoom: .68; }
+.vp.compact .fp { zoom: .78; }
 .vp.compact .vp-next { display: none; }
 .compact .convo { min-height: 160px; }
 .demo-left .ct-main, .demo-left .card { min-width: 0; }
