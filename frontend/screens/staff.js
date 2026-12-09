@@ -5,21 +5,34 @@ const Staff = (() => {
   const I = Icon.svg;
 
   // ---------------------------------------------------------------- app bar
-  const ROLES = [
-    { id: 'counter', icon: 'counter', label: 'Counter' },
-    { id: 'owner', icon: 'chart', label: 'Owner' },
-    { id: 'vphone', icon: 'phone', label: 'Patient phone' },
-    { id: 'family', icon: 'family', label: 'Family', lang: 'en' },
-    { id: 'demo', icon: 'clapper', label: 'Demo mode' },
+  const SECTIONS = [
+    ['Pharmacy', [
+      { id: 'counter', icon: 'counter', label: 'Counter' },
+      { id: 'inbox', icon: 'bell', label: 'Alerts', count: true },
+      { id: 'owner', icon: 'chart', label: 'Owner' },
+    ]],
+    ['Patient side', [
+      { id: 'vphone', icon: 'phone', label: 'Patient phone' },
+      { id: 'family', icon: 'family', label: 'Family', lang: 'en' },
+      { id: 'meds', icon: 'pill', label: 'Patient app', note: 'Round 2' },
+    ]],
+    ['Present', [
+      { id: 'demo', icon: 'clapper', label: 'Demo mode' },
+    ]],
   ];
+  const ROLES = SECTIONS.flatMap(([, items]) => items);
   const rb = document.querySelector('#rolebar');
   rb.innerHTML = `
-    <a class="rb-brand" href="#home" aria-label="Vaido home">${Icon.logo(34)}<b>Vaido</b></a>
-    <div class="rb-nav" role="navigation">
-      ${ROLES.map(r => `<a href="#${r.id}" data-role="${r.id}">${I(r.icon, 18)}<span>${r.label}</span></a>`).join('')}
-    </div>
-    <label class="rb-store" title="Which store's counter is this?">${I('store', 18)}
-      <select id="storePick" aria-label="Store"></select><span class="chev">${I('chevronDown', 16)}</span></label>`;
+    <a class="rb-brand" href="#home" aria-label="Vaido home">${Icon.logo(36)}<span><b>Vaido</b><small>Refills that come back</small></span></a>
+    ${SECTIONS.map(([title, items]) => `
+      <div class="rb-sec">${title}</div>
+      <div class="rb-nav">${items.map(r => `<a href="#${r.id}" data-role="${r.id}">${I(r.icon, 18)}<span>${r.label}</span>${
+        r.count ? '<span class="inbox-count"></span>' : r.note ? `<small>${r.note}</small>` : ''}</a>`).join('')}</div>`).join('')}
+    <div class="rb-foot">
+      <label class="rb-store" title="Which store's counter is this?">${I('store', 18)}
+        <select id="storePick" aria-label="Store"></select><span class="chev">${I('chevronDown', 16)}</span></label>
+      <p class="rb-note">${I('shield', 14)}<span>Vaido repeats what the doctor and pharmacist decided. It never gives medical advice.</span></p>
+    </div>`;
   // Role links to patient-side screens count as the unlocking tap and pick a default language.
   rb.querySelectorAll('[data-role]').forEach(a => a.addEventListener('click', e => {
     const r = ROLES.find(x => x.id === a.dataset.role);
@@ -57,13 +70,7 @@ const Staff = (() => {
 
   // ---------------------------------------------------------------- pharmacist sub-tabs (Enrol | Alerts inbox)
   let inboxCount = null;
-  function pharmTabs(active) {
-    const n = inboxCount ? `<b class="count">${inboxCount}</b>` : '';
-    return `<nav class="tabs-line" aria-label="Pharmacist">
-      <a href="#counter" class="${active === 'counter' ? 'on' : ''}">${I('plus', 18)} New patient</a>
-      <a href="#inbox" class="${active === 'inbox' ? 'on' : ''}">${I('bell', 18)} Alerts <span class="inbox-count">${n}</span></a>
-    </nav>`;
-  }
+  function pharmTabs() { return ''; }   // Alerts now live in the sidebar with their count
   function setInboxCount(n) {
     inboxCount = n;
     document.querySelectorAll('.inbox-count').forEach(el => { el.innerHTML = n ? `<b class="count">${n}</b>` : ''; });

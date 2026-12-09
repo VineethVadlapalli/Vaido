@@ -31,14 +31,14 @@ def test_assets_are_served():
 def test_staff_screens_use_no_emoji_icons():
     # Staff UI uses the stroke icon set; emoji render differently on every device.
     emoji = re.compile("[\U0001F300-\U0001FAFF☀-➿]")
-    for path in ["/screens/home.js", "/screens/counter.js", "/screens/inbox.js", "/screens/vphone.js", "/screens/staff.js"]:
+    for path in ["/screens/home.js", "/screens/counter.js", "/screens/inbox.js", "/screens/vphone.js", "/screens/staff.js", "/screens/family.js"]:
         found = emoji.findall(client.get(path).text)
         assert not found, (path, found)
 
 
 def test_design_tokens_present():
     css = client.get("/vaido.css").text
-    for token in ["--v-brand: #0A7C59", "--v-accent: #FFC233", "--v-danger: #D92D20", "prefers-reduced-motion"]:
+    for token in ["--v-brand: #2747D6", "--v-accent: #F5A524", "--v-ok: #0F8A5F", "--v-danger: #D0342C", "prefers-reduced-motion"]:
         assert token in css
 
 
@@ -47,3 +47,10 @@ def test_counter_keeps_safety_copy():
     assert "Vaido does not read the photo" in js            # no pretend OCR
     assert "suggested" in js                                # flags are suggestions, the pharmacist decides
     assert "pressing 9 on any call" in js                   # how to withdraw consent
+
+
+def test_family_is_inside_the_shared_shell():
+    js = client.get("/screens/family.js").text
+    assert "staff: true" in js and "t('family_title')" in js   # same shell, patient text still from i18n
+    app_js = client.get("/app.js").text
+    assert "classList.toggle('shell', shell)" in app_js        # one sidebar on every screen

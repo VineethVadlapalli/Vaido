@@ -24,7 +24,7 @@ const Icon = (() => {
     chevronRight: '<path d="M9 6l6 6-6 6"/>',
     alert: '<path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.5h.01"/>',
     message: '<path d="M4 5h16v11H9l-5 4z"/>',
-    pill: '<rect x="2.5" y="7.5" width="19" height="9" rx="4.5"/><path d="M12 7.5H7a4.5 4.5 0 0 0 0 9h5z" fill="currentColor"/>',
+    pill: '<g transform="rotate(-45 12 12)"><rect x="2.5" y="8" width="19" height="8" rx="4"/><path d="M12 8H6.5a4 4 0 0 0 0 8H12z" fill="currentColor" fill-opacity=".25"/><path d="M12 8v8"/></g>',
     volume: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
     shield: '<path d="M12 3l8 3v6c0 5-3.6 8-8 9-4.4-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
     edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
@@ -34,6 +34,10 @@ const Icon = (() => {
     rupee: '<path d="M7 4h10M7 8.5h10M7 4c4.5 0 6.5 1.6 6.5 4.5S11.5 13 7 13l8 7"/>',
     store: '<path d="M4 9l1.5-5h13L20 9M4 9v11h16V9M4 9h16M9 20v-6h6v6"/>',
     family: '<circle cx="8" cy="7" r="3"/><circle cx="16.5" cy="9" r="2.5"/><path d="M2.5 20a5.5 5.5 0 0 1 11 0M13 20a4 4 0 0 1 8 0"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    sunset: '<path d="M17 18a5 5 0 0 0-10 0M12 9V2M4.2 10.2l1.4 1.4M1 18h2M21 18h2M18.4 11.6l1.4-1.4M23 22H1M8 6l4-4 4 4"/>',
+    moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
     keyboard: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
   };
   function svg(name, size = 20, cls = '') {
@@ -42,11 +46,11 @@ const Icon = (() => {
   }
   // Vaido mark: a capsule inside the chemist-green tile, with a voice arc (it speaks the prescription).
   const logo = (size = 34) => `<svg class="logo" width="${size}" height="${size}" viewBox="0 0 40 40" aria-hidden="true">
-    <rect width="40" height="40" rx="11" fill="#0A7C59"/>
+    <rect width="40" height="40" rx="11" fill="#2747D6"/>
     <rect x="9" y="16.5" width="17" height="8" rx="4" fill="#fff" transform="rotate(-35 17.5 20.5)"/>
-    <path d="M17.5 13.6l4.6 6.6" stroke="#0A7C59" stroke-width="2" transform="rotate(0)"/>
-    <path d="M27.5 14.5a7.5 7.5 0 0 1 0 11" stroke="#FFC233" stroke-width="2.6" fill="none" stroke-linecap="round"/>
-    <path d="M31.5 11.5a12 12 0 0 1 0 17" stroke="#FFC233" stroke-width="2.6" fill="none" stroke-linecap="round" opacity=".55"/>
+    <path d="M17.5 13.6l4.6 6.6" stroke="#2747D6" stroke-width="2"/>
+    <path d="M27.5 14.5a7.5 7.5 0 0 1 0 11" stroke="#F5A524" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+    <path d="M31.5 11.5a12 12 0 0 1 0 17" stroke="#F5A524" stroke-width="2.6" fill="none" stroke-linecap="round" opacity=".55"/>
   </svg>`;
   return { svg, logo };
 })();

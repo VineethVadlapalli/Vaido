@@ -27,7 +27,7 @@ App.register('home', {
       <section class="hero">
         <div>
           <span class="hero-eyebrow"><span class="badge brand">For neighbourhood pharmacies</span>Built for India's basic phones</span>
-          <h1>Every refill remembered. Every patient reached, on any phone.</h1>
+          <h1>Every refill remembered. Every patient reached, <em>on any phone.</em></h1>
           <p class="lede">Vaido helps a pharmacy keep its patients on their medicines. The schedule is spoken in the
             patient's own language, and short automated calls check in, so the pharmacist knows who needs a call back.</p>
           <div class="hero-cta">

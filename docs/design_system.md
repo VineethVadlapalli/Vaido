@@ -19,24 +19,43 @@ owner trusts with revenue. The finale audience is pharmacists and owners first; 
   voice, pictures and local language are needed. So the patient never reads anything: every patient touchpoint
   is a call on a basic phone in their language, and the pharmacist screen is where the text lives.
 
+## Revision 2 (9 Dec 2026, later): one shell, cobalt and saffron, a serif voice
+Feedback: the first pass still felt generic, and the family view looked like a separate app.
+
+What we read for this revision:
+- Hackathon judging write-ups (Reskilll judging breakdown, Hack the North criteria): judges check "consistent fonts,
+  no broken layouts" and open the demo on their phones; polish is often the tie-breaker; polish the main flow, not every screen.
+- Typography guides (fontalternatives Geist vs Inter vs Satoshi; Lollypop enterprise SaaS rules): Inter has the tallest
+  x-height (0.546) and is the safe choice for dense, numeric, multilingual UI; use tabular numerals; body 14-16 px;
+  H1 24-32 px in product screens; line height 1.4+ in tables.
+- Healthcare UI (Eleken; healthcare palette guides): calm palette, blue and teal read as trust, status never by colour
+  alone (always icon + word), views per role, shallow navigation.
+- Indian health apps (Tata 1mg, Medlife redesign write-ups): colour used only where it means something; one warm accent
+  reserved for the main action.
+
+Decisions:
+- **One shell for every screen.** A dark sidebar (Pharmacy / Patient side / Present) on the counter, alerts, owner,
+  patient phone, family, demo mode and the Round 2 patient app. On phones it becomes a bottom tab bar.
+- **Family view rebuilt** in the same design: today's doses with icon + word status, alerts as a thread, the week strip,
+  and a language switch (Telugu, Kannada, Hindi, English from i18n).
+- **Round 2 screens adopt the theme** by remapping their CSS variables to the new tokens (no Round 2 feature removed).
+- **Fonts, self-hosted for the offline demo:** Inter (UI, tabular numbers) and Instrument Serif (page titles, hero,
+  big numbers) under the SIL Open Font License; Noto Sans Telugu / Kannada / Devanagari for Indian scripts.
+
 ## Tokens
 | Role | Value | Use |
 |---|---|---|
-| Ink | `#161A22` | text, dark surfaces (demo-time pill) |
-| Muted | `#667085` | secondary text |
-| Line | `#E4E7EC` | hairlines, inputs |
-| Canvas | `#F4F5F7` | page background |
-| Surface | `#FFFFFF` | cards, panels |
-| Brand: Vaido green | `#0A7C59` | primary actions, confirmed, "kept" money. The green cross of an Indian chemist shop. |
-| Accent: marigold | `#FFC233` | the one big number (timer, ₹ kept), "called / waiting" states |
-| Danger | `#D92D20` | problems reported, missed, lost |
+| Ink | `#0F172A` | text |
+| Sidebar | `#0B1325` | app shell |
+| Canvas / Surface | `#F6F7FB` / `#FFFFFF` | page / cards |
+| Brand: cobalt | `#2747D6` | primary actions, focus, links |
+| Accent: saffron | `#F5A524` | the active nav item, demo time, the one key number |
+| OK: green | `#0F8A5F` | confirmed, enrolled, taken, resolved |
+| Danger | `#D0342C` | problem reported, missed |
 
-Type: Plus Jakarta Sans (Latin, geometric like the quick-commerce apps) with Noto Sans Telugu / Devanagari /
-Kannada for patient text. Scale 13 / 15 / 17 / 20 / 24 / 32 / 44 / 56; tabular numerals for every number.
-Spacing 4 / 8 / 12 / 16 / 24 / 32 / 48 / 64. Radius 10 controls, 16 cards, 24 panels, pills 999.
-Shadow: cards `0 1px 2px rgba(16,24,40,.05)`; floating bars `0 12px 32px rgba(16,24,40,.16)`.
-Motion: 160 ms ease-out on press and hover; 420 ms `cubic-bezier(.16,1,.3,1)` for reveals; honours reduced motion.
-Icons: one stroke icon set (2 px, 24 px grid), no emoji in staff UI.
+Type: Instrument Serif 400 for H1 (44 px screens, up to 68 px hero), Inter 400-700 for everything else, 13 / 15 / 16 / 17 / 20.
+Spacing 4 / 8 / 12 / 16 / 20 / 24 / 32 / 48. Radius 10 controls, 16 cards, 20 panels, 999 pills.
+Motion: 160 ms ease-out on press, 420 ms `cubic-bezier(.16,1,.3,1)` reveals, reduced motion honoured.
 
 ## The memorable element
 The basic phone. It is the product's promise (works on any phone), so it is the hero on the home page,

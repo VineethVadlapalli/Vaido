@@ -3,7 +3,6 @@
 App.register('inbox', {
   staff: true,
   wide: true,
-  role: 'counter',
   async render(root, epoch) {
     const { esc, api } = App;
     await Staff.pharmacy();

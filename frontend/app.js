@@ -250,7 +250,8 @@ const App = (() => {
     setCaption(''); setHeard('');
     const chrome = !NO_NAV.has(name);
     const def = screens[name];
-    $('#rolebar').hidden = !def.staff;
+    const shell = !NO_NAV.has(name) && !def.fullscreen;   // one sidebar on every screen, Round 2 included
+    $('#rolebar').hidden = !shell;
     $('#topbar').hidden = name === 'start' || def.fullscreen || def.staff;
     $('#dock').hidden = name === 'start' || def.fullscreen || def.hideDock || def.staff;
     $('#tabs').hidden = !chrome || def.hideNav || def.fullscreen || def.staff;
@@ -258,7 +259,8 @@ const App = (() => {
     document.body.dataset.screen = name;
     document.body.classList.toggle('wide', !!def.wide);
     document.body.classList.toggle('vaido', !!def.staff);
-    document.querySelectorAll('#rolebar [data-role]').forEach(a => a.classList.toggle('on', a.dataset.role === (def.role || name)));
+    document.body.classList.toggle('shell', shell);
+    document.querySelectorAll('#rolebar [data-role]').forEach(a => a.classList.toggle('on', a.dataset.role === (def.role || ({ checkin: 'meds', ask: 'meds', week: 'meds', phone: 'meds', pharmacist: 'counter' }[name]) || name)));
     $('#clockbar').hidden = !def.staff || name === 'home';
     if (def.staff && name !== 'home' && typeof Staff !== 'undefined') { Staff.loadClock(); Staff.refreshInboxCount(); }
     renderFooter();
