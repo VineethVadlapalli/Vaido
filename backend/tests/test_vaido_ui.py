@@ -38,7 +38,7 @@ def test_staff_screens_use_no_emoji_icons():
 
 def test_design_tokens_present():
     css = client.get("/vaido.css").text
-    for token in ["--v-brand: #2747D6", "--v-accent: #F5A524", "--v-ok: #0F8A5F", "--v-danger: #D0342C", "prefers-reduced-motion"]:
+    for token in ["--v-brand: #0E7C7B", "--v-accent: #F26B4F", "--v-ok: #1A9E5C", "--v-danger: #D0342C", "prefers-reduced-motion"]:
         assert token in css
 
 

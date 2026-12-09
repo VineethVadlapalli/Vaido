@@ -42,15 +42,21 @@ Decisions:
 - **Fonts, self-hosted for the offline demo:** Inter (UI, tabular numbers) and Instrument Serif (page titles, hero,
   big numbers) under the SIL Open Font License; Noto Sans Telugu / Kannada / Devanagari for Indian scripts.
 
+## Revision 3 (9 Dec 2026): Pharmacy Teal
+Chosen by the team: teal reads as "pharmacy" (the chemist's cross) and stays distinct from the green used for
+taken/OK. Coral marks only active things (current tab, Next call); light warm surfaces use sand, never coral,
+so nothing informational looks like an error.
+
 ## Tokens
 | Role | Value | Use |
 |---|---|---|
-| Ink | `#0F172A` | text |
-| Sidebar | `#0B1325` | app shell |
-| Canvas / Surface | `#F6F7FB` / `#FFFFFF` | page / cards |
-| Brand: cobalt | `#2747D6` | primary actions, focus, links |
-| Accent: saffron | `#F5A524` | the active nav item, demo time, the one key number |
-| OK: green | `#0F8A5F` | confirmed, enrolled, taken, resolved |
+| Ink | `#0E1F22` | text |
+| Sidebar | `#0A2A2E` | app shell |
+| Canvas / Surface | `#F4F8F8` / `#FFFFFF` | page / cards |
+| Brand: teal | `#0E7C7B` | primary actions, focus, links |
+| Accent: coral | `#F26B4F` | active tab, Next call (with dark text) |
+| Sand | `#FFF3E4` / ink `#8F4A14` | notices, dose-time highlights, consent script |
+| OK: green | `#1A9E5C` | confirmed, enrolled, taken, resolved |
 | Danger | `#D0342C` | problem reported, missed |
 
 Type: Instrument Serif 400 for H1 (44 px screens, up to 68 px hero), Inter 400-700 for everything else, 13 / 15 / 16 / 17 / 20.

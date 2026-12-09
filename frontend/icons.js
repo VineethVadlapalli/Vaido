@@ -55,11 +55,11 @@ const Icon = (() => {
   }
   // Vaido mark: a capsule inside the chemist-green tile, with a voice arc (it speaks the prescription).
   const logo = (size = 34) => `<svg class="logo" width="${size}" height="${size}" viewBox="0 0 40 40" aria-hidden="true">
-    <rect width="40" height="40" rx="11" fill="#2747D6"/>
+    <rect width="40" height="40" rx="11" fill="#0E7C7B"/>
     <rect x="9" y="16.5" width="17" height="8" rx="4" fill="#fff" transform="rotate(-35 17.5 20.5)"/>
-    <path d="M17.5 13.6l4.6 6.6" stroke="#2747D6" stroke-width="2"/>
-    <path d="M27.5 14.5a7.5 7.5 0 0 1 0 11" stroke="#F5A524" stroke-width="2.6" fill="none" stroke-linecap="round"/>
-    <path d="M31.5 11.5a12 12 0 0 1 0 17" stroke="#F5A524" stroke-width="2.6" fill="none" stroke-linecap="round" opacity=".55"/>
+    <path d="M17.5 13.6l4.6 6.6" stroke="#0E7C7B" stroke-width="2"/>
+    <path d="M27.5 14.5a7.5 7.5 0 0 1 0 11" stroke="#F26B4F" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+    <path d="M31.5 11.5a12 12 0 0 1 0 17" stroke="#F26B4F" stroke-width="2.6" fill="none" stroke-linecap="round" opacity=".55"/>
   </svg>`;
   return { svg, logo };
 })();

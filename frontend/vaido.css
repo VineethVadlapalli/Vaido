@@ -2,16 +2,16 @@
    Tokens: ink / muted / line / canvas / surface + Vaido green (brand) + marigold (the one big number) + danger. */
 /* Tokens live on :root so every screen (Vaido staff screens and the Round 2 patient screens) shares one theme. */
 :root {
-  --v-ink: #0F172A; --v-ink-2: #334155; --v-muted: #64748B; --v-line: #E2E8F0; --v-line-2: #CBD5E1;
-  --v-canvas: #F6F7FB; --v-surface: #FFFFFF;
-  --v-brand: #2747D6; --v-brand-ink: #1B33A3; --v-brand-soft: #E8EDFF; --v-brand-tint: #F4F6FF;
-  --v-accent: #F5A524; --v-accent-soft: #FFF4DE; --v-accent-ink: #8A5200;
-  --v-ok: #0F8A5F; --v-ok-soft: #E3F6EE; --v-ok-ink: #0A6646; --v-ok-line: #A7DFC6;
+  --v-ink: #0E1F22; --v-ink-2: #31484B; --v-muted: #5E7477; --v-line: #DFE8E8; --v-line-2: #C5D4D5;
+  --v-canvas: #F4F8F8; --v-surface: #FFFFFF;
+  --v-brand: #0E7C7B; --v-brand-ink: #095C5B; --v-brand-soft: #DDF1F0; --v-brand-tint: #F0F8F8;
+  --v-accent: #F26B4F; --v-accent-soft: #FFF3E4; --v-accent-ink: #8F4A14; --v-accent-line: #F2CFA6;
+  --v-ok: #1A9E5C; --v-ok-soft: #E4F5EC; --v-ok-ink: #11744A; --v-ok-line: #A9DDC1;
   --v-danger: #D0342C; --v-danger-soft: #FDECEA; --v-danger-ink: #A1241D;
-  --v-side: #0B1325; --v-side-2: #16213A; --v-side-text: #AAB4C8;
+  --v-side: #0A2A2E; --v-side-2: #13393E; --v-side-text: #A6C1C3;
   --v-r-sm: 10px; --v-r: 16px; --v-r-lg: 20px;
-  --v-sh: 0 1px 2px rgba(15, 23, 42, .05);
-  --v-sh-float: 0 16px 40px rgba(15, 23, 42, .18), 0 2px 6px rgba(15, 23, 42, .06);
+  --v-sh: 0 1px 2px rgba(14, 31, 34, .05);
+  --v-sh-float: 0 16px 40px rgba(14, 31, 34, .18), 0 2px 6px rgba(14, 31, 34, .06);
   --v-ease: cubic-bezier(.16, 1, .3, 1);
   --v-font: "Inter", "Noto Sans Telugu", "Noto Sans Devanagari", "Noto Sans Kannada", system-ui, sans-serif;
   --v-display: "Instrument Serif", Georgia, "Noto Serif", serif;
@@ -115,10 +115,10 @@ body.vaido .btn[disabled] { opacity: 1; background: #EAECF0; color: #98A2B3; bor
   width: 100%; min-height: 48px; padding: 10px 14px; border: 1px solid var(--v-line-2); border-radius: var(--v-r-sm); background: var(--v-surface);
   font: inherit; font-size: 16px; font-weight: 500; color: var(--v-ink); transition: border-color .16s ease-out, box-shadow .16s ease-out; }
 .v-field input:focus, .v-field select:focus, .v-field textarea:focus, .v-input:focus {
-  outline: none; border-color: var(--v-brand); box-shadow: 0 0 0 4px rgba(39, 71, 214, .14); }
+  outline: none; border-color: var(--v-brand); box-shadow: 0 0 0 4px rgba(14,124,123, .14); }
 .v-field input::placeholder { color: #98A2B3; font-weight: 400; }
 .v-prefix { display: flex; align-items: stretch; border: 1px solid var(--v-line-2); border-radius: var(--v-r-sm); background: var(--v-surface); overflow: hidden; }
-.v-prefix:focus-within { border-color: var(--v-brand); box-shadow: 0 0 0 4px rgba(39, 71, 214, .14); }
+.v-prefix:focus-within { border-color: var(--v-brand); box-shadow: 0 0 0 4px rgba(14,124,123, .14); }
 .v-prefix span { display: grid; place-items: center; padding: 0 12px; background: var(--v-canvas); color: var(--v-ink-2); font-weight: 700; font-size: 15px; border-right: 1px solid var(--v-line); }
 .v-prefix input { border: 0 !important; box-shadow: none !important; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -182,7 +182,7 @@ body.vaido .btn[disabled] { opacity: 1; background: #EAECF0; color: #98A2B3; bor
 .hero-langs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 28px; }
 .hero-langs span { padding: 6px 12px; border-radius: 999px; background: var(--v-surface); border: 1px solid var(--v-line); font-weight: 600; font-size: 15px; }
 .hero-stage { position: relative; display: grid; place-items: center; min-height: 560px; border-radius: 32px;
-  background: radial-gradient(120% 90% at 50% 10%, #E4EAFF 0%, #F6F7FB 72%); }
+  background: radial-gradient(120% 90% at 50% 10%, #D7EFEE 0%, #F4F8F8 72%); }
 .hero-stage .fp { transform: scale(.92); }
 .bubble-say { position: absolute; max-width: 250px; padding: 12px 14px; border-radius: 16px; background: var(--v-surface); box-shadow: var(--v-sh-float);
   font-size: 14px; line-height: 1.4; }
@@ -225,7 +225,7 @@ body.vaido .btn[disabled] { opacity: 1; background: #EAECF0; color: #98A2B3; bor
 @media (max-width: 1040px) { .ct { grid-template-columns: minmax(0, 1fr); } .ct-side { position: static; } }
 .add-bar { display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 16px; border: 1.5px solid var(--v-line-2); border-radius: 14px;
   background: var(--v-surface); transition: border-color .16s ease-out, box-shadow .16s ease-out; }
-.add-bar:focus-within { border-color: var(--v-brand); box-shadow: 0 0 0 4px rgba(39, 71, 214, .14); }
+.add-bar:focus-within { border-color: var(--v-brand); box-shadow: 0 0 0 4px rgba(14,124,123, .14); }
 .add-bar > .ic { color: var(--v-muted); }
 .add-bar input { flex: 1; min-width: 0; border: 0; outline: none; font: inherit; font-size: 17px; font-weight: 500; padding: 12px 8px; background: transparent; }
 .add-bar input::placeholder { color: #98A2B3; }
@@ -507,12 +507,12 @@ body.vaido .banner, body.patient > #banner.banner { max-width: 1240px; margin: 1
 
 /* ---------------------------------------------------------------- Round 2 patient screens adopt the same theme */
 :root, :lang(te), :lang(kn), :lang(hi) {
-  --bg: var(--v-canvas); --bg-2: #EEF1F8; --card: #fff; --ink: var(--v-ink); --muted: var(--v-muted); --line: var(--v-line);
+  --bg: var(--v-canvas); --bg-2: #E9F1F1; --card: #fff; --ink: var(--v-ink); --muted: var(--v-muted); --line: var(--v-line);
   --terracotta: var(--v-brand); --terracotta-dk: var(--v-brand-ink); --terracotta-soft: var(--v-brand-soft);
   --turmeric: var(--v-accent); --turmeric-soft: var(--v-accent-soft);
   --peacock: var(--v-brand); --peacock-soft: var(--v-brand-soft);
   --leaf: var(--v-ok); --leaf-soft: var(--v-ok-soft); --clay: var(--v-muted); --marigold: #B4630A; --marigold-soft: var(--v-accent-soft);
-  --grey: var(--v-line-2); --radius: 18px; --shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 8px 24px rgba(15, 23, 42, .06);
+  --grey: var(--v-line-2); --radius: 18px; --shadow: 0 1px 2px rgba(14, 31, 34, .05), 0 8px 24px rgba(14, 31, 34, .06);
   --head: "Inter", "Noto Sans Telugu", "Noto Sans Devanagari", "Noto Sans Kannada", system-ui, sans-serif;
   --body: "Inter", "Noto Sans Telugu", "Noto Sans Devanagari", "Noto Sans Kannada", system-ui, sans-serif;
 }
@@ -564,7 +564,7 @@ body.patient h1, body.patient h2, body.patient .btn, body.patient .look, body.pa
 
 /* toolbar: language + voice, right-aligned like a page action row */
 body.patient .topbar { background: transparent; padding: 20px 24px 0; justify-content: flex-end; gap: 10px; }
-body.patient .topbar .chip { min-height: 40px; font-size: 15px; font-weight: 600; border: 1px solid var(--v-line); border-radius: 10px; background: var(--v-surface); color: var(--v-ink); box-shadow: 0 1px 2px rgba(15,23,42,.04); }
+body.patient .topbar .chip { min-height: 40px; font-size: 15px; font-weight: 600; border: 1px solid var(--v-line); border-radius: 10px; background: var(--v-surface); color: var(--v-ink); box-shadow: 0 1px 2px rgba(14,31,34,.04); }
 body.patient .topbar .chip .pi { font-size: 18px; color: var(--v-brand); }
 body.patient .voice-chip { order: -1; margin-right: auto; font-size: 13px; font-weight: 600; color: var(--v-muted); background: var(--v-surface); border: 1px solid var(--v-line); border-radius: 999px; padding: 6px 12px; }
 body.patient .voice-chip.sarvam { color: var(--v-ok-ink); background: var(--v-ok-soft); border-color: var(--v-ok-line); }
@@ -573,7 +573,7 @@ body.patient .voice-chip.sarvam { color: var(--v-ok-ink); background: var(--v-ok
 body.patient > #dock.dock {
   position: static; margin: 16px auto 0; width: calc(100% - 48px); padding: 14px 18px; grid-template-columns: 56px 1fr; gap: 16px;
   background: var(--v-surface); backdrop-filter: none; border: 1px solid var(--v-line); border-radius: 16px;
-  box-shadow: 0 1px 2px rgba(15,23,42,.04);
+  box-shadow: 0 1px 2px rgba(14,31,34,.04);
 }
 body.patient .avatar { width: 56px; height: 56px; }
 body.patient .saathi .ring { stroke: var(--v-line); }
@@ -599,10 +599,10 @@ body.patient .trust { display: inline-flex; background: var(--v-ok-soft); color:
 /* buttons: the same shapes as the counter */
 body.patient .btn {
   min-height: 56px; font-size: 18px; font-weight: 600; border-radius: 12px; border: 1px solid var(--v-line);
-  background: var(--v-surface); color: var(--v-ink); box-shadow: 0 1px 2px rgba(15,23,42,.05); gap: 10px;
+  background: var(--v-surface); color: var(--v-ink); box-shadow: 0 1px 2px rgba(14,31,34,.05); gap: 10px;
 }
 body.patient .btn .ico { font-size: 22px; display: inline-flex; }
-body.patient .btn.primary { background: var(--v-brand); border-color: var(--v-brand); color: #fff; box-shadow: 0 6px 16px rgba(39,71,214,.22); }
+body.patient .btn.primary { background: var(--v-brand); border-color: var(--v-brand); color: #fff; box-shadow: 0 6px 16px rgba(14,124,123,.22); }
 body.patient .btn.primary:active { background: var(--v-brand-ink); }
 body.patient .btn.teal { background: var(--v-brand-soft); border-color: transparent; color: var(--v-brand-ink); }
 body.patient .btn.ghost { background: var(--v-surface); }
@@ -613,20 +613,20 @@ body.patient #root > .btn.primary { width: auto; padding: 0 28px; display: inlin
 
 /* medicine cards: a grid of white cards, like the counter's rows */
 body.patient #cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); gap: 16px; margin-top: 16px; }
-body.patient .med-card { margin: 0; border: 1px solid var(--v-line); border-radius: 16px; box-shadow: 0 1px 2px rgba(15,23,42,.04); padding: 18px; grid-template-columns: 96px 1fr; transition: border-color .16s, box-shadow .16s, transform .16s; }
-body.patient .med-card:hover { border-color: var(--v-line-2); box-shadow: 0 8px 24px rgba(15,23,42,.07); }
-body.patient .med-card.active { border-color: var(--v-accent); background: #FFFDF7; box-shadow: 0 0 0 3px var(--v-accent-soft); }
+body.patient .med-card { margin: 0; border: 1px solid var(--v-line); border-radius: 16px; box-shadow: 0 1px 2px rgba(14,31,34,.04); padding: 18px; grid-template-columns: 96px 1fr; transition: border-color .16s, box-shadow .16s, transform .16s; }
+body.patient .med-card:hover { border-color: var(--v-line-2); box-shadow: 0 8px 24px rgba(14,31,34,.07); }
+body.patient .med-card.active { border-color: var(--v-accent); background: #FFF9F7; box-shadow: 0 0 0 3px var(--v-accent-soft); }
 body.patient .med-card .speaker { opacity: 1; color: var(--v-muted); font-size: 20px; }
 body.patient .med-card .look { font-size: 21px; font-weight: 650; letter-spacing: -.01em; }
 body.patient .med-card .name { font-size: 15px; color: var(--v-muted); }
 body.patient .pill-box { height: 96px; border-radius: 14px; background: var(--v-canvas); box-shadow: inset 0 0 0 1px var(--v-line); }
 body.patient .slot { border: 1px solid var(--v-line); border-radius: 10px; color: var(--v-muted); background: var(--v-surface); font-size: 14px; font-weight: 600; padding: 6px 2px; gap: 2px; }
 body.patient .slot .s-ico { font-size: 18px; filter: none; opacity: .35; }
-body.patient .slot.on { border-color: var(--v-accent); background: var(--v-accent-soft); color: var(--v-accent-ink); }
+body.patient .slot.on { border-color: var(--v-accent-line); background: var(--v-accent-soft); color: var(--v-accent-ink); }
 body.patient .slot.on .s-ico { opacity: 1; color: var(--v-accent-ink); }
 body.patient .tag { font-size: 14px; font-weight: 600; border-radius: 999px; background: var(--v-canvas); border: 1px solid var(--v-line); color: var(--v-ink-2); padding: 4px 10px; gap: 6px; }
 body.patient .tag .pi { font-size: 15px; color: var(--v-muted); }
-body.patient .tag.course { background: var(--v-accent-soft); border-color: #F5D69B; color: var(--v-accent-ink); }
+body.patient .tag.course { background: var(--v-accent-soft); border-color: var(--v-accent-line); color: var(--v-accent-ink); }
 
 /* check-in, ask, week */
 body.patient .time-grid { grid-template-columns: repeat(3, minmax(0, 220px)); gap: 12px; }
@@ -638,10 +638,10 @@ body.patient .dose .st { font-size: 24px; color: var(--v-ok); }
 body.patient .result { border-radius: 14px; font-size: 19px; font-weight: 600; border: 1px solid; }
 body.patient .result .big { font-size: 36px; }
 body.patient .result.ok { background: var(--v-ok-soft); color: var(--v-ok-ink); border-color: var(--v-ok-line); }
-body.patient .result.bad { background: var(--v-accent-soft); color: var(--v-accent-ink); border-color: #F5D69B; }
-body.patient .mic-btn { width: 160px; height: 160px; background: var(--v-brand); font-size: 64px; box-shadow: 0 14px 34px rgba(39,71,214,.32); }
+body.patient .result.bad { background: var(--v-accent-soft); color: var(--v-accent-ink); border-color: var(--v-accent-line); }
+body.patient .mic-btn { width: 160px; height: 160px; background: var(--v-brand); font-size: 64px; box-shadow: 0 14px 34px rgba(14,124,123,.32); }
 body.patient .mic-btn.on { animation-name: micpulse-v; }
-@keyframes micpulse-v { 0% { box-shadow: 0 0 0 0 rgba(39,71,214,.45); } 100% { box-shadow: 0 0 0 30px rgba(39,71,214,0); } }
+@keyframes micpulse-v { 0% { box-shadow: 0 0 0 0 rgba(14,124,123,.45); } 100% { box-shadow: 0 0 0 30px rgba(14,124,123,0); } }
 body.patient .mic-label { font-size: 20px; font-weight: 600; }
 body.patient .example { font-size: 17px; min-height: 56px; }
 body.patient .example .ico { color: var(--v-brand); }
@@ -661,7 +661,7 @@ body.patient > #footer { padding-bottom: 96px; }
 body.patient .tabs {
   position: fixed; bottom: 20px; left: calc(50% + var(--v-sidebar) / 2); transform: translateX(-50%);
   width: auto; max-width: none; margin: 0; display: flex; gap: 4px; padding: 6px; z-index: 30;
-  background: var(--v-side); border: 0; border-radius: 18px; box-shadow: 0 16px 40px rgba(11,19,37,.28);
+  background: var(--v-side); border: 0; border-radius: 18px; box-shadow: 0 16px 40px rgba(10,42,46,.28);
 }
 body.patient .tabs a { flex-direction: row; gap: 8px; min-height: 48px; padding: 0 18px; border-radius: 12px; color: var(--v-side-text); font-size: 15px; font-weight: 600; white-space: nowrap; }
 body.patient .tabs a .ico { font-size: 18px; display: inline-flex; }
@@ -674,7 +674,7 @@ body.patient .tabs a.on { color: #111827; background: var(--v-accent); box-shado
   body.patient h1 { font-size: 34px; }
   body.patient .tabs { left: 50%; bottom: 84px; width: calc(100% - 24px); justify-content: space-between; }
   body.patient .tabs a { flex: 1; flex-direction: column; gap: 2px; padding: 6px 2px; font-size: 12px; min-height: 54px; justify-content: center; }
-  body.patient .tabs { background: var(--v-surface); border: 1px solid var(--v-line); box-shadow: 0 10px 28px rgba(15,23,42,.14); bottom: 88px; padding: 4px; }
+  body.patient .tabs { background: var(--v-surface); border: 1px solid var(--v-line); box-shadow: 0 10px 28px rgba(14,31,34,.14); bottom: 88px; padding: 4px; }
   body.patient .tabs a { color: var(--v-muted); min-height: 50px; }
   body.patient .tabs a:hover { background: var(--v-canvas); color: var(--v-ink); }
   body.patient .tabs a.on { background: var(--v-brand-soft); color: var(--v-brand-ink); }
