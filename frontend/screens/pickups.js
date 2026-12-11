@@ -19,7 +19,10 @@ App.register('pickups', {
       <div class="page-head"><div>
         <h1>Pickups</h1>
         <p>Refills patients asked for on their refill call. Pack them and mark ready: the patient gets a short call. Mark collected when they pick it up.</p>
-      </div></div>
+      </div>
+        <label class="switch pk-deliver"><span><b>We deliver</b><small>Calls offer home delivery only when this is on</small></span>
+          <input type="checkbox" role="switch" id="delivers" ${store.delivers ? 'checked' : ''}></label>
+      </div>
       <div class="pk-stats" id="stats"></div>
       <div class="filters pk-filters" role="group" aria-label="Filter">
         <button class="chip-btn on" data-f="requested">To prepare <b class="n-requested"></b></button>
@@ -29,6 +32,12 @@ App.register('pickups', {
         <button class="chip-btn" data-f="lost">Lost <b class="n-lost"></b></button>
       </div>
       <div id="list" class="alerts"></div>`;
+    root.querySelector('#delivers').addEventListener('change', async e => {
+      const on = e.target.checked;
+      await api(`/api/stores/${store.id}/delivery`, { method: 'POST', body: { delivers: on } });
+      await Staff.pharmacy(true);
+      App.toast(on ? 'Calls now offer home delivery' : 'Calls no longer offer home delivery');
+    });
     const mine = root.querySelector('#list');
     const alive = () => App.alive(epoch) && root.contains(mine);
     const av = name => `<span class="av">${esc((name || '?').trim()[0])}</span>`;

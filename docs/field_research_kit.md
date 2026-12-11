@@ -43,7 +43,9 @@ Go when the counter is quiet. If there's a queue, buy something small and ask wh
 - [ ] Laptop charged, phone hotspot on, volume up (shops are noisy). Earphones as a backup.
 - [ ] The two sample prescription cards below: printed, or on your phone.
 - [ ] A notes file **outside git** for names and numbers: `docs/field/private/` (git ignores it) or your notes app.
-- [ ] Phase 10 is **not** needed for the visits. Show the Phase 9 counter and the refill call, which are stable.
+- [ ] Show the counter (Phase 9) and the refill call first; they are the most rehearsed. Phase 10 (missed call,
+      "We deliver" switch, reply in the patient's language) is built and tested: show it if the shop asks about
+      delivery or about patients who phone with questions.
 
 ## Rules in the shop
 
@@ -71,7 +73,8 @@ Go when the counter is quiet. If there's a queue, buy something small and ask wh
 **B. Delivery** (for Phase 10)
 5. Do you deliver home? Who delivers? How do orders come in: a call, WhatsApp, in person? About how many last week?
    Any charge?
-6. Who asks for delivery most: older patients, families calling from another city, someone else?
+6. Who asks for delivery most: older patients, families calling from another city, someone else? Do patients
+   phone the shop (or give a missed call) with questions? What did the last caller want, and who answered?
 
 **C. Talking at the counter** (for the voice input)
 7. When a prescription comes in, how do you read it out to your helper or note it down? *(Listen for: "one zero
@@ -90,7 +93,7 @@ Go when the counter is quiet. If there's a queue, buy something small and ask wh
 **Look around, don't ask:** how many staff; a billing computer; WhatsApp on the counter phone; delivery bikes;
 shelves of chronic medicines; a clinic or hospital nearby; a chain or quick-commerce rider nearby.
 
-## Three live tests (only after the questions)
+## Live tests (only after the questions)
 
 **Test 1: dictation (5 min).** Hand over a sample card and say: "Please say this the way you'd tell your helper."
 Don't tell them how to phrase it; their way is the data.
@@ -107,6 +110,10 @@ also the native-speaker review of the wording that's still pending.
 **Test 3: the call (2 min).** On the Demo screen, play the refill call on the basic phone. Ask: "Would someone like
 this answer and press 1? Does it sound like a fraud call? What would make them trust it?" Then: "If she pressed 2
 for delivery, could you deliver?"
+
+**Test 4, optional: the reply (1 min).** On the Demo screen, run step 6 (the pharmacist's English reply, heard in
+Telugu). Ask: "When did you last need to explain something to a patient who doesn't speak your language? Would you
+type a reply like this?" Note which language they would type in.
 
 ## Close: ask for one commitment
 

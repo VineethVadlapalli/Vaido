@@ -4,9 +4,10 @@ Agreed on 11 Dec: the hero of the story is **"the pharmacist speaks, the patient
 The finale is the Scaler × Wispr Flow hackathon "India Runs on Voice", so Wispr Flow is central (section 5), even
 though its developer API is closed to new partners.
 
-**Status (11 Dec, night): Phase 9 is built.** The counter runs hands-free (`backend/vaido_voice.py`,
-`/api/counter/voice`, `/api/counter/readback`, the voice bar in `frontend/screens/counter.js`); Demo script steps 1–2
-drive it; 259 tests pass.
+**Status (11 Dec, late night): Phases 9 and 10 are built.** The counter runs hands-free (`backend/vaido_voice.py`,
+`/api/counter/voice`, `/api/counter/readback`, the voice bar in `frontend/screens/counter.js`). Phase 10
+(`backend/vaido_helpline.py`) adds the missed-call helpline, the store's "We deliver" switch and the pharmacist's reply
+translated into the patient's language. The Demo script has 12 steps; 304 tests pass.
 
 ## 1. Pain points voice can solve
 
@@ -64,12 +65,21 @@ drive it; 259 tests pass.
 - **Stage safety:** a "recorded clip" mode plays your own recorded voice into the same pipeline, with the
   transcript cached, so the demo works with a noisy hall or no internet.
 
-### Phase 10: the patient calls in (~5 h)
-- **Missed call to hear my medicines:** the patient rings the pharmacy's Vaido number; Vaido calls back and plays
-  today's schedule. (The same pattern Kilkari and mMitra use.)
-- **Vaido Helpline** on the same line: "is my refill ready?", "send it home", "repeat my medicines", "call me
-  later", "talk to the pharmacist", press 9 to stop. Clinical questions → *"Your pharmacist will call you"* + an
-  alert at the counter.
+### Phase 10: the patient calls in (built)
+- **Missed call → call-back** (`POST /api/phone/{id}/missed-call`): Vaido rings back in a few seconds, naming the
+  pharmacy and her missed call. It works even after she stopped reminder calls, because she asked for it. It waits
+  if a reminder call is ringing her already. (The same pattern Kilkari and mMitra use.)
+- **Vaido Helpline** menu: 1 hear my medicines, 2 keep them ready, 3 send them home (only if the store delivers),
+  4 talk to the pharmacist, 9 stop calls. Or she just says it, in Telugu, Kannada, Hindi or English
+  (`POST /api/calls/{id}/ask`). Vaido only picks one of these actions; it never answers. Any symptom, or any
+  question about stopping, changing or mixing medicines → *"Your pharmacist will call you"* + an alert with her words.
+  Saying "stop the calls" asks her to press 9; it does not withdraw consent by voice.
+- **Home delivery, scoped:** the store's own delivery, switched on or off on the Pickups screen ("We deliver").
+  Vaido only passes on the request; the pharmacy calls her before it sends anything. No addresses or payments in Vaido.
+- **Reply in their language** (Alerts screen): the pharmacist types or says a reply in any language; Vaido translates
+  it with Sarvam (`sarvam-translate:v1`), shows the English back-translation and flags numbers that changed, and calls
+  the patient only after **Send**. She presses 1 when she has understood; the alert shows it. Without the key only
+  English replies and the Demo message (shipped in `backend/translate_prebuilt/`) work.
 - Simulated phone only; the provider interface already allows Exotel later.
 
 ### Phase 11: owner, demo and pitch (~3 h)
@@ -77,7 +87,8 @@ drive it; 259 tests pass.
   kept this week (templates + numbers).
 - Pricing and payback card (₹699 plan vs ₹ kept); "Coming next" updated (doctor scribes, ABDM, Exotel, WhatsApp,
   the Wispr Voice Interface API when it opens to partners).
-- New 10-step demo script, audio cache, tests, rehearsal on a phone-sized screen and offline.
+- Demo script is now 12 steps (Phase 10 added the missed call and the translated reply); rehearse on a
+  phone-sized screen and offline.
 
 ### If time is left
 - Family voice note: a short greeting recorded by the son that plays before the reminder; the pharmacist approves

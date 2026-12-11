@@ -21,10 +21,11 @@ const VCall = (() => {
             ${family ? `<div class="v-field vp-owner"><span>Whose phone</span><b class="vp-owner-t">Family member</b></div>`
               : `<label class="v-field">Whose phone<select class="vp-pick" aria-label="Which patient's phone"></select></label>`}
             <span class="vp-next">${I('calendar', 18)}<span class="vp-next-t">Loading…</span></span>
+            ${family ? '' : `<button type="button" class="btn secondary sm vp-missed">${I('phone', 16)} Give a missed call to the pharmacy</button>`}
           </div>
           <div class="vp-course" hidden></div>
           <div class="card">
-            <div class="convo vp-log" aria-live="polite"></div>
+            <div class="convo vp-log" role="log" aria-live="polite" aria-label="Call transcript" tabindex="0"></div>
             <form class="vp-type" hidden>
               <input class="v-input vp-text" autocomplete="off" aria-label="Type what the patient says" placeholder="Or type what the patient says: I feel dizzy after the tablet">
               <button class="btn primary sm" type="submit">Send</button>
@@ -60,7 +61,19 @@ const VCall = (() => {
     const fmtClock = iso => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
     const fmtWhen = iso => new Date(iso).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
     const TYPE = { welcome: 'Welcome call', dose_check: 'Dose-check call', refill_due: 'Refill call', antibiotic_last_days: 'Antibiotic last-days call',
-      refill_ready: 'Medicine-ready call', course_end: 'Course-end call', family_alert: 'Family alert call' };
+      refill_ready: 'Medicine-ready call', course_end: 'Course-end call', family_alert: 'Family alert call',
+      callback: 'Call-back after a missed call', pharmacist_message: 'Message from the pharmacist' };
+    // What each key did, for the transcript panel (judges read this; the patient only hears the call)
+    const KEY_EVT = {
+      callback: { 2: ['Medicines kept ready: added to the pickup queue', 'good', 'store'],
+        3: ['Home delivery asked for: added to the pickup queue', 'good', 'pin'],
+        4: ['Alert sent to the pharmacist: wants a call back', 'alert', 'bell'] },
+      pharmacist_message: { 1: ['Understood the pharmacist\'s message', 'good', 'check'],
+        4: ['Alert sent to the pharmacist: wants a call back', 'alert', 'bell'] },
+      refill_due: { 1: ['Refill kept ready: added to the pickup queue', 'good', 'store'],
+        2: ['Home delivery asked for: added to the pickup queue', 'good', 'pin'],
+        3: ['Alert sent to the pharmacist: wants to talk about the refill', 'alert', 'bell'] },
+    };
 
     // ---------------------------------------------------------------- patients
     async function loadPatients() {
@@ -194,7 +207,7 @@ const VCall = (() => {
       S.timers.push(capTimer);
       const a = await api(`/api/calls/${S.call.id}/answer`, { method: 'POST' });
       if (lang() !== 'en') evt('In English: ' + a.english.say.join(' ') + ' ' + a.english.menu);
-      say([...a.say, a.menu]).then(() => { if (S.phase === 'speaking') { S.phase = 'menu'; autoKey(); } });
+      say([...a.say, a.menu]).then(() => { if (S.phase === 'speaking') afterMenu(); });
       $('.vp-type').hidden = !!family;  // family calls have no voice-reply step
     }
 
@@ -210,15 +223,73 @@ const VCall = (() => {
         if (k === '2') evt('Alert sent to the pharmacist: call the family member back', 'alert', 'bell');
         if (k === '9') evt('Family alerts stopped. The patient\'s own calls continue.', 'alert', 'x');
       } else {
-        if (k === '2') evt('Alert sent to the pharmacist: reported a problem', 'alert', 'bell');
+        const special = (KEY_EVT[S.call.type] || {})[k];
+        if (special && (r.say || []).length) evt(...special);
+        else if (k === '2' && !KEY_EVT[S.call.type] && S.call.type !== 'refill_ready') evt('Alert sent to the pharmacist: reported a problem', 'alert', 'bell');
         if (k === '9') evt('Consent withdrawn: no more calls', 'alert', 'x');
       }
       S.phase = 'speaking';
       await say(r.say);
       if (!live() || S.phase === 'idle') return;
-      if (r.then === 'menu') { await say([r.menu]); if (S.phase === 'speaking') { S.phase = 'menu'; autoKey(); } }
+      if (r.then === 'menu') { await say([r.menu]); if (S.phase === 'speaking') afterMenu(); }
       else if (r.then === 'reply') await askReply(r.prompt);
       else finish(true);
+    }
+
+    // ---------------------------------------------------------------- Ask Vaido (Phase 10): she can just say it
+    function afterMenu() {
+      S.phase = 'menu';
+      if (S.call && S.call.type === 'callback') helplineListen();
+      autoKey();
+    }
+    async function helplineListen() {
+      const call = S.call;
+      if (S.auto) {
+        if (!S.auto.ask && S.auto.hangup && !S.auto.keys.length) {   // demo: she heard what she needed
+          setTimeout(() => { if (live() && S.phase === 'menu' && S.call === call) { evt('Hung up', '', 'phoneOff'); finish(true); } }, 1500);
+          return;
+        }
+        if (!S.auto.ask) return;
+        const text = S.auto.ask; S.auto.ask = null;
+        await new Promise(r => setTimeout(r, 1200));
+        if (live() && S.phase === 'menu' && S.call === call) sendAsk(text);
+        return;
+      }
+      if ((S.asks || 0) >= 2 || !Voice.canListen()) return;
+      evt('Listening: press a key or just say what you need', '', 'mic');
+      const heard = await Voice.listen(code());
+      if (heard && live() && S.phase === 'menu' && S.call === call) sendAsk(heard);
+    }
+    async function sendAsk(text) {
+      if (!S.call || S.call.type !== 'callback' || !['menu', 'speaking'].includes(S.phase)) return;
+      S.gen++;
+      Voice.stop();
+      S.phase = 'speaking'; S.asks = (S.asks || 0) + 1;
+      meMsg(text);
+      const r = await api(`/api/calls/${S.call.id}/ask`, { method: 'POST', body: { text } });
+      if (!live() || S.phase === 'idle') return;
+      if (r.intent) evt(`Vaido understood: ${r.label}`, r.alert_id ? 'alert' : 'good', r.alert_id ? 'bell' : 'check');
+      await say(r.say);
+      if (!live() || S.phase === 'idle') return;
+      if (r.then === 'menu') { await say([r.menu]); if (S.phase === 'speaking') afterMenu(); }
+      else finish(true);
+    }
+    if (!family) $('.vp-missed').addEventListener('click', () => missedCall());
+    async function missedCall() {
+      if (!S.pid || S.phase !== 'idle') { toast('Finish the current call first'); return null; }
+      const who = S.patient ? S.patient.pharmacy_name : 'the pharmacy';
+      phone.show({ title: 'Calling…', body: who, foot: 'Rings once, then cut', mode: 'idle' });
+      evt(`Missed call to ${who}: it rang once and was cut. No charge to the patient.`, '', 'phone');
+      let r;
+      try { r = await api(`/api/phone/${S.pid}/missed-call`, { method: 'POST' }); }
+      catch (e) {
+        if (e.status !== 409) throw e;
+        evt('A call from the pharmacy is ringing now: answer that one first', '', 'phone');
+        poll();
+        return null;
+      }
+      setTimeout(() => { if (live() && S.phase === 'idle') poll(); }, (r.rings_in_s || 0) * 1000 + 400);
+      return r;
     }
 
     async function askReply(prompt) {
@@ -259,6 +330,7 @@ const VCall = (() => {
       const text = $('.vp-text').value.trim();
       if (!text || !S.call || S.phase === 'idle' || S.phase === 'ringing') return;
       $('.vp-text').value = '';
+      if (S.call.type === 'callback' && S.phase !== 'reply') { sendAsk(text); return; }
       if (S.phase !== 'reply') { toast('Press 1 or 2 first, then the patient can leave a message'); return; }
       sendReply(text);
     });
@@ -273,7 +345,7 @@ const VCall = (() => {
       if (S.phase === 'idle') return;
       const call = S.call;
       const duration = answered ? (Date.now() - S.answeredAt) / 1000 : 0;
-      S.phase = 'idle'; S.call = null;
+      S.phase = 'idle'; S.call = null; S.asks = 0;
       S.timers.forEach(t => { clearTimeout(t); clearInterval(t); }); S.timers = [];
       phone.ring(false);
       Voice.stop();
@@ -297,7 +369,7 @@ const VCall = (() => {
     // Plan the next call: {keys: ['1'], reply: 'text', miss: false}. Resolves when that call ends.
     function autopilot(plan) {
       return new Promise((resolve, reject) => {
-        S.auto = { keys: [], reply: null, miss: false, ...plan, resolve };
+        S.auto = { keys: [], reply: null, miss: false, ask: null, ...plan, resolve };
         const guard = setTimeout(() => { if (S.auto && S.auto.resolve === resolve) { S.auto = null; reject(new Error('no_call')); } }, 90000);
         S.timers.push(guard);
         if (S.phase === 'idle') poll();
@@ -325,7 +397,7 @@ const VCall = (() => {
       if (S.phase !== 'idle') finish(S.phase !== 'ringing');
     }, 1000);
     loadPatients();
-    return { focus: () => phone.focus(), autopilot, select, pid: () => S.pid, destroy: () => { dead = true; } };
+    return { focus: () => phone.focus(), autopilot, select, missedCall, pid: () => S.pid, destroy: () => { dead = true; } };
   }
 
   return { mount };

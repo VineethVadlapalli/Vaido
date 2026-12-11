@@ -82,7 +82,8 @@ CREATE TABLE IF NOT EXISTS calls (
     patient_id INTEGER NOT NULL REFERENCES patients(id),
     medicine_id INTEGER REFERENCES medicines(id),
     type TEXT NOT NULL CHECK (type IN ('welcome', 'dose_check', 'refill_due', 'antibiotic_last_days',
-                                       'refill_ready', 'course_end', 'family_alert')),
+                                       'refill_ready', 'course_end', 'family_alert', 'callback',
+                                       'pharmacist_message')),
     scheduled_at TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'scheduled'
         CHECK (status IN ('scheduled', 'ringing', 'answered', 'no_answer', 'completed', 'skipped')),
@@ -118,6 +119,21 @@ CREATE TABLE IF NOT EXISTS refill_orders (
     created_at TEXT NOT NULL,
     ready_at TEXT,
     collected_at TEXT
+);
+-- Phase 10: the pharmacist's own words, translated into the patient's language and delivered by a call.
+-- The pharmacist saw the back-translation before sending; Vaido adds nothing of its own.
+CREATE TABLE IF NOT EXISTS pharmacist_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    alert_id INTEGER REFERENCES alerts(id),
+    patient_id INTEGER NOT NULL REFERENCES patients(id),
+    call_id INTEGER REFERENCES calls(id),
+    text TEXT NOT NULL,
+    language TEXT NOT NULL,
+    translated TEXT NOT NULL,
+    back_translation TEXT NOT NULL DEFAULT '',
+    sent_by TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    heard_at TEXT
 );
 CREATE TABLE IF NOT EXISTS family_contacts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -185,6 +201,8 @@ class VaidoDB:
         self.ensure_columns("patients", {"sim_until": "TEXT"})
         # Phase 9: how consent was given ('voice' or 'tap') and the patient's own words when Vaido heard them
         self.ensure_columns("consents", {"evidence": "TEXT"})
+        # Phase 10: does this store deliver? The calls offer delivery only when it does.
+        self.ensure_columns("stores", {"delivers": "INTEGER NOT NULL DEFAULT 1"})
         self.seed_base()
 
     @contextmanager
@@ -199,12 +217,13 @@ class VaidoDB:
             c.close()
 
     def migrate_calls_status(self) -> None:
-        """Phase 2 added the 'skipped' call status (calls the demo clock jumped past). SQLite cannot change a
-        CHECK constraint in place, so an older calls table is rebuilt with every row copied across."""
+        """Phase 2 added the 'skipped' call status (calls the demo clock jumped past); Phase 10 added the 'callback'
+        and 'pharmacist_message' call types. SQLite cannot change a CHECK constraint in place, so an older calls
+        table is rebuilt with every row copied across."""
         c = sqlite3.connect(self.path)
         try:
             row = c.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='calls'").fetchone()
-            if not row or "'skipped'" in row[0]:
+            if not row or ("'skipped'" in row[0] and "'pharmacist_message'" in row[0]):
                 return
             c.execute("PRAGMA foreign_keys = OFF")
             c.execute("PRAGMA legacy_alter_table = ON")  # keep alerts.call_id pointing at 'calls'

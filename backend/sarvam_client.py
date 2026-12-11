@@ -92,6 +92,71 @@ def _request(method: str, path: str, **kw) -> dict:
     raise last
 
 
+# ------------------------------------------------------------------ translation (Phase 10)
+# The pharmacist's own message, into the patient's language, plus a back-translation the pharmacist checks before
+# sending. sarvam-translate:v1 keeps the respectful forms older patients expect ("తీసుకురండి", not "తీసుకొచ్చు").
+TRANSLATE_MODEL = os.environ.get("SARVAM_TRANSLATE_MODEL", "sarvam-translate:v1")
+
+
+def _tr_key(text: str, source: str, target: str) -> str:
+    return hashlib.sha256(f"{TRANSLATE_MODEL}|{source}|{target}|{text}".encode()).hexdigest()[:32]
+
+
+# Real Sarvam output for the Demo script's message, shipped so the demo translates with no key and no internet
+TRANSLATE_PREBUILT_DIR = Path(__file__).resolve().parent / "translate_prebuilt"
+
+
+def _tr_file(key: str) -> Path:
+    shipped = TRANSLATE_PREBUILT_DIR / f"{key}.json"
+    return shipped if shipped.exists() else CACHE_DIR / "translate" / f"{key}.json"
+
+
+SCRIPTS = (("te", "\u0c00", "\u0c7f"), ("kn", "\u0c80", "\u0cff"), ("hi", "\u0900", "\u097f"))
+
+
+def script_lang(text: str) -> str:
+    """The language a message is written in, from its script (sarvam-translate:v1 needs a named source).
+    Romanised Telugu/Hindi reads as English; the back-translation shows the pharmacist if that went wrong."""
+    counts = {lang: sum(lo <= ch <= hi for ch in text) for lang, lo, hi in SCRIPTS}
+    best = max(counts, key=counts.get)
+    return best if counts[best] else "en"
+
+
+def translation_cached(text: str, target: str, source: str = "auto") -> bool:
+    text = text.strip()
+    source = script_lang(text) if source == "auto" else source
+    return source == target or _tr_file(_tr_key(text, source, target)).exists()
+
+
+def translate(text: str, target: str, source: str = "auto") -> dict:
+    """-> {"text", "source"}. target/source are app language ids (te, hi, kn, en) or 'auto' for the source.
+    Cached on disk, so a rehearsed demo message translates with no internet."""
+    text = text.strip()
+    if source == "auto":
+        source = script_lang(text)
+    if source == target:
+        return {"text": text, "source": source}
+    key = _tr_key(text, source, target)
+    f = _tr_file(key)
+    if f.exists():
+        return json.loads(f.read_text())
+    body = {"input": text, "source_language_code": LANG_CODES.get(source, "en-IN"),
+            "target_language_code": LANG_CODES.get(target, "en-IN"), "model": TRANSLATE_MODEL}
+    stats["translate_calls"] = stats.get("translate_calls", 0) + 1
+    data = _request("POST", "/translate", json=body)
+    out = {"text": data.get("translated_text", "").strip(),
+           "source": (data.get("source_language_code") or "").split("-")[0] or source}
+    if not out["text"]:
+        raise SarvamError("empty_translation", "Sarvam returned no translation", 502)
+    try:
+        f = CACHE_DIR / "translate" / f"{key}.json"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(out, ensure_ascii=False))
+    except OSError:
+        pass
+    return out
+
+
 # ------------------------------------------------------------------ text to speech
 
 class _LRU(OrderedDict):

@@ -187,7 +187,7 @@ def test_delivery_order_gets_the_delivery_wording_on_the_ready_call():
     client.post(f"/api/refills/{o['id']}/ready")
     ring = client.get(f"/api/phone/{pid}").json()["call"]
     a = client.post(f"/api/calls/{ring['id']}/answer").json()
-    assert "delivered to you today" in a["english"]["say"][1]
+    assert "call you before delivery" in a["english"]["say"][1]
 
 
 def test_due_soon_lists_refills_nobody_has_asked_for_yet():

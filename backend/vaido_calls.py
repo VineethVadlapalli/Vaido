@@ -89,6 +89,8 @@ def current_medicines(patient_id: int) -> list[dict]:
 
 
 def consent_allows(patient_id: int, call_type: str) -> bool:
+    if call_type == "callback":
+        return True   # she rang us: calling her back once is what she asked for (press 9 still works on it)
     c = vaido_api.active_consent(patient_id)
     if not c:
         return False
@@ -253,6 +255,9 @@ def purpose_line(patient: dict, call: dict) -> str:
 
 
 def opening(patient: dict, call: dict) -> list[str]:
+    from . import vaido_helpline
+    if call["type"] in vaido_helpline.TYPES:
+        return vaido_helpline.opening(patient, call)
     lang = patient["language"]
     return [i18n.v("call_open", lang, pharmacy=patient["pharmacy_name"], pharmacist=patient["pharmacist_name"]),
             purpose_line(patient, call)]
@@ -262,8 +267,18 @@ MENUS = {"welcome": "menu_welcome", "refill_due": "menu_refill", "refill_ready":
          "course_end": "menu_course_end"}
 
 
-def menu(call_type: str, lang: str) -> str:
+def menu(call_type: str, lang: str, patient: dict | None = None) -> str:
+    from . import vaido_helpline
+    if call_type in vaido_helpline.TYPES:
+        return vaido_helpline.menu(call_type, lang, patient)
+    if call_type == "refill_due" and patient and not vaido_helpline.store_delivers(patient["store_id"]):
+        return i18n.v("menu_refill_pickup", lang)
     return i18n.v(MENUS.get(call_type, "menu_dose"), lang)
+
+
+def max_seconds(call_type: str) -> int:
+    from . import vaido_helpline
+    return vaido_helpline.MAX_SECONDS.get(call_type, MAX_CALL_SECONDS)
 
 
 def listener(call: dict, patient: dict) -> dict | None:
@@ -279,7 +294,7 @@ def call_view(call: dict) -> dict:
     return {"id": call["id"], "type": call["type"], "status": call["status"], "scheduled_at": call["scheduled_at"],
             "caller": patient["pharmacy_name"], "caller_town": patient["town"],
             "lang": fam["language"] if fam else patient["language"],
-            "max_seconds": MAX_CALL_SECONDS}
+            "max_seconds": max_seconds(call["type"])}
 
 
 # ------------------------------------------------------------------ routes: demo clock
@@ -371,9 +386,10 @@ def answer(call_id: int):
                 "menu": i18n.v("menu_family", fam["language"]),
                 "english": {"say": vaido_family.opening(patient, call, "en"), "menu": i18n.v("menu_family", "en")}}
     say = opening(patient, call)
-    return {**call_view({**call, "status": "answered"}), "say": say, "menu": menu(call["type"], patient["language"]),
+    return {**call_view({**call, "status": "answered"}), "say": say,
+            "menu": menu(call["type"], patient["language"], patient),
             "english": {"say": opening({**patient, "language": "en"}, call),
-                        "menu": menu(call["type"], "en")}}
+                        "menu": menu(call["type"], "en", patient)}}
 
 
 class KeyIn(BaseModel):
@@ -396,6 +412,10 @@ def refill_reply(call: dict, patient: dict, key: str) -> tuple[list[str], str]:
     from . import vaido_refills
     lang, med = patient["language"], call_medicine(call)
     name = vaido_api.spoken_name(med) if med else ""
+    if key == "2":
+        from . import vaido_helpline
+        if not vaido_helpline.store_delivers(patient["store_id"]):
+            return [], "menu"   # this store does not deliver: 2 is not on its menu
     if key in ("1", "2") and med:
         with db().conn() as c:
             vaido_refills.request_refill(c, patient, med, delivery=key == "2")
@@ -416,6 +436,9 @@ def reply_for_key(call: dict, patient: dict, key: str) -> tuple[list[str], str]:
         return [i18n.v("say_withdrawn", lang, pharmacy=patient["pharmacy_name"])], "end"
     if call["type"] == "refill_due":
         return refill_reply(call, patient, key)
+    from . import vaido_helpline
+    if call["type"] in vaido_helpline.TYPES:
+        return vaido_helpline.reply_for_key(call, patient, key)
     if call["type"] == "course_end":
         if key == "3":
             return [purpose_line(patient, call)], "menu"
@@ -456,13 +479,15 @@ def keypress(call_id: int, body: KeyIn):
             out["menu"] = i18n.v("menu_family", fam["language"])
         return out
     say, then = reply_for_key(call, patient, body.key)
-    decisive = DECISIVE_KEYS | ({"3"} if call["type"] == "refill_due" else set())
+    from . import vaido_helpline
+    decisive = vaido_helpline.DECISIVE.get(call["type"]) or (DECISIVE_KEYS | ({"3"} if call["type"] == "refill_due"
+                                                                             else set()))
     if body.key in decisive and not call["keypress"]:
         with db().conn() as c:
             c.execute("UPDATE calls SET keypress = ? WHERE id = ?", (body.key, call_id))
     out = {"key": body.key, "say": say, "then": then, "lang": patient["language"]}
     if then == "menu":
-        out["menu"] = menu(call["type"], patient["language"])
+        out["menu"] = menu(call["type"], patient["language"], patient)
     if then == "reply":
         out["prompt"] = i18n.v("say_reply_prompt", patient["language"])
     return out
@@ -514,7 +539,7 @@ def end_call(call_id: int, body: EndIn):
     if body.answered and call["status"] == "answered":
         with db().conn() as c:
             c.execute("UPDATE calls SET status = 'completed', duration_s = ? WHERE id = ?",
-                      (min(body.duration_s, MAX_CALL_SECONDS), call_id))
+                      (min(body.duration_s, max_seconds(call["type"])), call_id))
         if not call["family_contact_id"]:
             from . import vaido_courses
             vaido_courses.check_missed(call["patient_id"])
@@ -544,6 +569,8 @@ def inbox(store_id: int, status: str = "open"):
     for r in rows:
         r["from_family"] = r["call_type"] == "family_alert"
         r["label"] = "Family asked for a call" if r["from_family"] else ALERT_LABELS.get(r["type"], r["type"])
+        from . import vaido_helpline
+        r["message"] = vaido_helpline.latest_message(r["id"])
         r["family_told"] = r["type"] in ("no_answer_twice", "missed_doses") and bool(db().one(
             "SELECT 1 AS x FROM family_notices WHERE patient_id = ? AND reason = ? AND created_at >= ?",
             (r["patient_id"], r["type"], r["created_at"])))

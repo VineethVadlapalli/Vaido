@@ -470,10 +470,11 @@ VAIDO = {
         "kn": "ನಿಮ್ಮ ಮಾತ್ರೆ {pharmacy} ನಲ್ಲಿ ಸಿದ್ಧವಾಗಿದೆ.",
     },
     "call_purpose_ready_delivery": {
-        "en": "Your medicine is ready at {pharmacy}. It will be delivered to you today.",
-        "te": "మీ మందు {pharmacy} లో సిద్ధంగా ఉంది. ఈ రోజే మీకు ఇంటికి పంపుతాం.",
-        "hi": "आपकी दवा {pharmacy} पर तैयार है. आज ही आपको पहुँचा दी जाएगी.",
-        "kn": "ನಿಮ್ಮ ಮಾತ್ರೆ {pharmacy} ನಲ್ಲಿ ಸಿದ್ಧವಾಗಿದೆ. ಇಂದೇ ನಿಮಗೆ ತಲುಪಿಸುತ್ತೇವೆ.",
+        # Phase 10: no promised time; the pharmacy confirms delivery itself
+        "en": "Your medicine is ready at {pharmacy}. The pharmacy will call you before delivery.",
+        "te": "మీ మందు {pharmacy} లో సిద్ధంగా ఉంది. పంపే ముందు ఫార్మసీ మీకు కాల్ చేస్తుంది.",
+        "hi": "आपकी दवा {pharmacy} पर तैयार है. डिलीवरी से पहले फ़ार्मेसी आपको कॉल करेगी.",
+        "kn": "ನಿಮ್ಮ ಮಾತ್ರೆ {pharmacy} ನಲ್ಲಿ ಸಿದ್ಧವಾಗಿದೆ. ತಲುಪಿಸುವ ಮೊದಲು ಫಾರ್ಮಸಿ ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತದೆ.",
     },
     "menu_ready": {
         "en": "Press 1 if you got this message. Press 3 to hear it again.",
@@ -508,6 +509,57 @@ VAIDO = {
                         "hi": "फिर से सुनने के लिए 3 दबाइए.", "kn": "ಮತ್ತೆ ಕೇಳಲು 3 ಒತ್ತಿ."},
     "say_goodbye": {"en": "Thank you. Goodbye.", "te": "ధన్యవాదాలు. నమస్కారం.", "hi": "धन्यवाद. नमस्ते.",
                     "kn": "ಧನ್ಯವಾದಗಳು. ನಮಸ್ಕಾರ."},
+    # ---- Phase 10: refill menu for a store that does not deliver (numbers stay the same: 1 ready, 3 pharmacist)
+    "menu_refill_pickup": {
+        "en": "Press 1 and we will keep it ready for you. Press 3 to talk to the pharmacist.",
+        "te": "మీ కోసం సిద్ధంగా ఉంచాలంటే 1 నొక్కండి. ఫార్మసిస్ట్‌తో మాట్లాడాలంటే 3 నొక్కండి.",
+        "hi": "हम इसे आपके लिए तैयार रखें, तो 1 दबाइए. फ़ार्मासिस्ट से बात करनी हो तो 3 दबाइए.",
+        "kn": "ನಿಮಗಾಗಿ ಸಿದ್ಧವಾಗಿ ಇಡಬೇಕಾದರೆ 1 ಒತ್ತಿ. ಫಾರ್ಮಸಿಸ್ಟ್ ಜೊತೆ ಮಾತನಾಡಲು 3 ಒತ್ತಿ.",
+    },
+    # ---- Phase 10: Ask Vaido. The patient gives a missed call; Vaido calls back. First sentence names the pharmacy.
+    "callback_open": {
+        "en": "Namaskaram, this is {pharmacy}, calling back after your missed call. This is an automated call on behalf of pharmacist {pharmacist}.",
+        "te": "నమస్కారం, ఇది {pharmacy}, మీ మిస్డ్ కాల్‌కు తిరిగి కాల్ చేస్తున్నాం. ఫార్మసిస్ట్ {pharmacist} తరపున ఇది ఆటోమేటిక్ కాల్.",
+        "hi": "नमस्कार, यह {pharmacy} है, आपकी मिस्ड कॉल पर वापस कॉल कर रहे हैं. यह फ़ार्मासिस्ट {pharmacist} की ओर से एक ऑटोमैटिक कॉल है.",
+        "kn": "ನಮಸ್ಕಾರ, ಇದು {pharmacy}, ನಿಮ್ಮ ಮಿಸ್ಡ್ ಕಾಲ್‌ಗೆ ಮರಳಿ ಕರೆ ಮಾಡುತ್ತಿದ್ದೇವೆ. ಇದು ಫಾರ್ಮಸಿಸ್ಟ್ {pharmacist} ಅವರ ಪರವಾಗಿ ಸ್ವಯಂಚಾಲಿತ ಕರೆ.",
+    },
+    "menu_helpline": {
+        "en": "Press 1 to hear your medicines. Press 2 and we will keep your medicines ready. Press 3 to get them home. Press 4 to talk to the pharmacist. Or just say what you need.",
+        "te": "మీ మందుల వివరాలు వినడానికి 1 నొక్కండి. మీ మందులు సిద్ధంగా ఉంచాలంటే 2 నొక్కండి. ఇంటికి పంపాలంటే 3 నొక్కండి. ఫార్మసిస్ట్‌తో మాట్లాడాలంటే 4 నొక్కండి. లేదా మీకు ఏం కావాలో చెప్పండి.",
+        "hi": "अपनी दवाइयाँ सुनने के लिए 1 दबाइए. दवाइयाँ तैयार रखवानी हों तो 2 दबाइए. घर पर मँगवानी हों तो 3 दबाइए. फ़ार्मासिस्ट से बात करनी हो तो 4 दबाइए. या बस बोलिए कि आपको क्या चाहिए.",
+        "kn": "ನಿಮ್ಮ ಮಾತ್ರೆಗಳ ವಿವರ ಕೇಳಲು 1 ಒತ್ತಿ. ನಿಮ್ಮ ಮಾತ್ರೆಗಳನ್ನು ಸಿದ್ಧವಾಗಿ ಇಡಬೇಕಾದರೆ 2 ಒತ್ತಿ. ಮನೆಗೆ ತಲುಪಿಸಬೇಕಾದರೆ 3 ಒತ್ತಿ. ಫಾರ್ಮಸಿಸ್ಟ್ ಜೊತೆ ಮಾತನಾಡಲು 4 ಒತ್ತಿ. ಅಥವಾ ನಿಮಗೆ ಏನು ಬೇಕು ಎಂದು ಹೇಳಿ.",
+    },
+    "menu_helpline_pickup": {
+        "en": "Press 1 to hear your medicines. Press 2 and we will keep your medicines ready. Press 4 to talk to the pharmacist. Or just say what you need.",
+        "te": "మీ మందుల వివరాలు వినడానికి 1 నొక్కండి. మీ మందులు సిద్ధంగా ఉంచాలంటే 2 నొక్కండి. ఫార్మసిస్ట్‌తో మాట్లాడాలంటే 4 నొక్కండి. లేదా మీకు ఏం కావాలో చెప్పండి.",
+        "hi": "अपनी दवाइयाँ सुनने के लिए 1 दबाइए. दवाइयाँ तैयार रखवानी हों तो 2 दबाइए. फ़ार्मासिस्ट से बात करनी हो तो 4 दबाइए. या बस बोलिए कि आपको क्या चाहिए.",
+        "kn": "ನಿಮ್ಮ ಮಾತ್ರೆಗಳ ವಿವರ ಕೇಳಲು 1 ಒತ್ತಿ. ನಿಮ್ಮ ಮಾತ್ರೆಗಳನ್ನು ಸಿದ್ಧವಾಗಿ ಇಡಬೇಕಾದರೆ 2 ಒತ್ತಿ. ಫಾರ್ಮಸಿಸ್ಟ್ ಜೊತೆ ಮಾತನಾಡಲು 4 ಒತ್ತಿ. ಅಥವಾ ನಿಮಗೆ ಏನು ಬೇಕು ಎಂದು ಹೇಳಿ.",
+    },
+    "say_no_delivery": {
+        "en": "Home delivery is not available from {pharmacy}.",
+        "te": "{pharmacy} నుండి ఇంటికి పంపే సదుపాయం లేదు.",
+        "hi": "{pharmacy} से घर पर डिलीवरी की सुविधा नहीं है.",
+        "kn": "{pharmacy} ಇಂದ ಮನೆಗೆ ತಲುಪಿಸುವ ಸೌಲಭ್ಯ ಇಲ್ಲ.",
+    },
+    "say_stop_by_key": {
+        "en": "To stop these calls, press 9.",
+        "te": "ఈ కాల్స్ ఆపాలంటే 9 నొక్కండి.",
+        "hi": "ये कॉल बंद करने के लिए 9 दबाइए.",
+        "kn": "ಈ ಕರೆಗಳನ್ನು ನಿಲ್ಲಿಸಲು 9 ಒತ್ತಿ.",
+    },
+    # ---- Phase 10: a message the pharmacist wrote or said, translated. Vaido only carries it.
+    "pmsg_open": {
+        "en": "Namaskaram, this is {pharmacy}. Pharmacist {pharmacist} has sent you a message.",
+        "te": "నమస్కారం, ఇది {pharmacy}. ఫార్మసిస్ట్ {pharmacist} మీకు ఒక సందేశం పంపారు.",
+        "hi": "नमस्कार, यह {pharmacy} है. फ़ार्मासिस्ट {pharmacist} ने आपके लिए एक संदेश भेजा है.",
+        "kn": "ನಮಸ್ಕಾರ, ಇದು {pharmacy}. ಫಾರ್ಮಸಿಸ್ಟ್ {pharmacist} ಅವರು ನಿಮಗೆ ಒಂದು ಸಂದೇಶ ಕಳುಹಿಸಿದ್ದಾರೆ.",
+    },
+    "menu_message": {
+        "en": "Press 1 if you understood. Press 3 to hear it again. Press 4 to talk to the pharmacist.",
+        "te": "అర్థమైతే 1 నొక్కండి. మళ్ళీ వినడానికి 3 నొక్కండి. ఫార్మసిస్ట్‌తో మాట్లాడాలంటే 4 నొక్కండి.",
+        "hi": "समझ गए हों तो 1 दबाइए. फिर से सुनने के लिए 3 दबाइए. फ़ार्मासिस्ट से बात करनी हो तो 4 दबाइए.",
+        "kn": "ಅರ್ಥವಾದರೆ 1 ಒತ್ತಿ. ಮತ್ತೆ ಕೇಳಲು 3 ಒತ್ತಿ. ಫಾರ್ಮಸಿಸ್ಟ್ ಜೊತೆ ಮಾತನಾಡಲು 4 ಒತ್ತಿ.",
+    },
     # ---- Phase 5: family alerts. Spoken to the family member, in the family member's language.
     # No medicine name, no disease name, no advice: only what happened and that the pharmacist will call.
     "family_call_open": {

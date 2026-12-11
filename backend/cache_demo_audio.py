@@ -22,6 +22,9 @@ COUNTER_SAYS = [
     "Patient Lakshmamma, phone 98480 22338, Telugu, basic phone, 60 plus. Son Suresh, 98450 12345.",
 ]
 PATIENT_SAYS = "అవును"
+# Phase 10 (frontend/screens/demo.js ASK_TE and PHARMACIST_REPLY)
+ASK_TE = "నా మందులు ఎప్పుడు వేసుకోవాలి?"  # "When should I take my medicines?" on her call-back
+PHARMACIST_REPLY = "Please come to the shop tomorrow morning. I will check your BP. Bring your tablets with you."
 # Vaido's fixed English replies on that path (frontend/screens/counter.js; tests check they still match)
 COUNTER_FIXED = [
     "Confirmed 2 lines. Now the patient: name, mobile and language.",
@@ -48,7 +51,7 @@ def counter_replies(client, ok) -> tuple[list[str], dict]:
 
 
 def run_story(client) -> dict:
-    """Drive the 10 Demo-script steps through the API. -> {"spoken": [(text, lang)], "checks": {...}}."""
+    """Drive the 12 Demo-script steps through the API. -> {"spoken": [(text, lang)], "checks": {...}}."""
     spoken: list[tuple[str, str]] = []
     checks: dict = {}
 
@@ -119,13 +122,24 @@ def run_story(client) -> dict:
     checks["enrolled"] = enrol["ok"] and p["id"] == lak["id"]
     pid = p["id"]
 
-    # 3. +1 day: the day-after dose check, she presses 1
+    # 3. she forgets: a missed call, Vaido calls back, she asks in Telugu and hears only her confirmed schedule
+    ok(client.post(f"/api/phone/{pid}/missed-call", json={"delay_s": 0}))
+    cb = ring(f"/api/phone/{pid}")
+    checks["ask_type"] = cb["type"]
+    a = ok(client.post(f"/api/calls/{cb['id']}/answer"))
+    say([*a["say"], a["menu"]], "te")
+    asked = ok(client.post(f"/api/calls/{cb['id']}/ask", json={"text": ASK_TE}))
+    say([*asked["say"], asked.get("menu")], "te")
+    checks["ask_intent"] = asked["intent"]
+    ok(client.post(f"/api/calls/{cb['id']}/end", json={"answered": True, "duration_s": 30}))
+
+    # 4. +1 day: the day-after dose check, she presses 1
     ok(client.post("/api/clock", json={"action": "days", "days": 1}))
     c3 = ring(f"/api/phone/{pid}")
     checks["step3_type"] = c3["type"]
     call_flow(c3, "te", ["1"])
 
-    # 4. +6 days: weekly dose check, she presses 2 and says she feels dizzy -> pharmacist alert
+    # 5. +6 days: weekly dose check, she presses 2 and says she feels dizzy -> pharmacist alert
     ok(client.post("/api/clock", json={"action": "days", "days": 6}))
     c4 = ring(f"/api/phone/{pid}")
     outs = call_flow(c4, "te", ["2"], reply=DIZZY_TE)
@@ -133,7 +147,18 @@ def run_story(client) -> dict:
     checks["step4_alert"] = any(a["patient_id"] == pid for a in inbox)
     checks["step4_category"] = outs[0].get("category")
 
-    # 5. jump to the refill date: refill call, she presses 1 -> pickup queue
+    # 6. the pharmacist replies in English; she hears it in Telugu (translation shipped for the demo message)
+    alert = next(x for x in inbox if x["patient_id"] == pid)
+    pv = ok(client.post(f"/api/inbox/{alert['id']}/reply/preview", json={"text": PHARMACIST_REPLY}))
+    ok(client.post(f"/api/inbox/{alert['id']}/reply/send", json={"text": PHARMACIST_REPLY, "translated": pv["translated"],
+                                                                  "back": pv["back"], "sent_by": store["pharmacist_name"]}))
+    cm = ring(f"/api/phone/{pid}")
+    checks["reply_type"] = cm["type"]
+    checks["reply_translated"] = pv["translated"]
+    checks["reply_back"] = pv["back"]
+    call_flow(cm, "te", ["1"])
+
+    # 7. jump to the refill date: refill call, she presses 1 -> pickup queue
     ok(client.post("/api/clock", json={"action": "next_call", "patient_id": pid, "call_type": "refill_due"}))
     c5 = ring(f"/api/phone/{pid}")
     call_flow(c5, "te", ["1"])
@@ -141,22 +166,22 @@ def run_story(client) -> dict:
     checks["step5_order"] = bool(orders)
     order = orders[0]
 
-    # 6. pharmacist packs it: "your medicine is ready" call, she presses 1
+    # 8. pharmacist packs it: "your medicine is ready" call, she presses 1
     ok(client.post(f"/api/refills/{order['id']}/ready"))
     c6 = ring(f"/api/phone/{pid}")
     checks["step6_type"] = c6["type"]
     call_flow(c6, "te", ["1"])
 
-    # 7. she collects it
+    # 9. she collects it
     checks["step7"] = ok(client.post(f"/api/refills/{order['id']}/collected"))["status"]
 
-    # 8. Ramesh, day 4 of 5: antibiotic last-days call in Kannada
+    # 10. Ramesh, day 4 of 5: antibiotic last-days call in Kannada
     ok(client.post("/api/demo/ramesh"))
     c8 = ring(f"/api/phone/{rid}")
     checks["step8_type"] = c8["type"]
     call_flow(c8, "kn", ["1"])
 
-    # 9. Lakshmamma does not answer twice -> family alert to her son
+    # 11. Lakshmamma does not answer twice -> family alert to her son
     for _ in range(2):
         ok(client.post("/api/clock", json={"action": "next_call", "patient_id": pid}))
         miss(ring(f"/api/phone/{pid}"))
@@ -165,7 +190,7 @@ def run_story(client) -> dict:
     if fam_call:
         call_flow(fam_call, lak["family"]["language"], ["2"])
 
-    # 10. owner dashboard
+    # 12. owner dashboard
     owner = ok(client.get("/api/owner/summary"))
     checks["step10_headline"] = owner["headline_rs"]
     checks["patients"] = seeded["patients"]

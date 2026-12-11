@@ -11,6 +11,9 @@ const COUNTER_SAYS = [
   'Patient Lakshmamma, phone 98480 22338, Telugu, basic phone, 60 plus. Son Suresh, 98450 12345.',
 ];
 const PATIENT_SAYS = 'అవును';  // "yes", when Vaido asks her consent in Telugu
+// Phase 10 (keep in step with backend/cache_demo_audio.py)
+const ASK_TE = 'నా మందులు ఎప్పుడు వేసుకోవాలి?';  // "When should I take my medicines?" on her call-back
+const PHARMACIST_REPLY = 'Please come to the shop tomorrow morning. I will check your BP. Bring your tablets with you.';
 
 App.register('demo', {
   staff: true,
@@ -28,8 +31,10 @@ App.register('demo', {
     const STEPS = [
       { title: 'The pharmacist speaks, Vaido fills the form', sub: 'English + Telugu, read back, "confirm". No typing.', left: 'counter', run: speakStep },
       { title: '"Tell the patient": consent and schedule in Telugu', sub: 'She says అవును, hears her schedule, "enrol"', left: 'counter', run: enrolStep },
+      { title: 'She forgets: a missed call, and she asks in Telugu', sub: 'Vaido calls back and reads only her confirmed schedule', left: 'inbox', run: askStep },
       { title: '+1 day: dose-check call, she presses 1', sub: 'Named pharmacy and pharmacist, under 45 s', left: 'inbox', run: () => call({ action: 'days', days: 1 }, { keys: ['1'] }) },
       { title: '+6 days: she presses 2, says she feels dizzy', sub: 'An alert lands in the pharmacist\'s inbox', left: 'inbox', run: () => call({ action: 'days', days: 6 }, { keys: ['2'], reply: DIZZY_TE }) },
+      { title: 'The pharmacist replies in English; she hears Telugu', sub: 'Back-translation checked before it is sent', left: 'inbox', run: replyStep },
       { title: 'Refill date: refill call, she presses 1', sub: 'The order appears in the pickup queue', left: 'pickups', run: () => call({ action: 'next_call', patient_id: story.lakshmamma.id, call_type: 'refill_due' }, { keys: ['1'] }) },
       { title: 'Pharmacist packs it: "ready" call', sub: 'She presses 1', left: 'pickups', run: readyStep },
       { title: 'She collects it', sub: 'A refill kept, counted in rupees', left: 'pickups', run: collectStep },
@@ -169,6 +174,17 @@ App.register('demo', {
       await window.CounterDemo.voice('enrol');
       if (!window.CounterDemo.state().done) throw new Error('enrolment');
       await phone.select(story.lakshmamma.id);
+    }
+    async function askStep() {
+      const done = phone.autopilot({ ask: ASK_TE, hangup: true });
+      await phone.missedCall();
+      await done;
+    }
+    async function replyStep() {
+      if (!window.InboxDemo || window.InboxDemo.epoch !== epoch) await left('inbox');
+      const done = phone.autopilot({ keys: ['1'] });
+      await window.InboxDemo.reply(story.lakshmamma.id, PHARMACIST_REPLY);
+      await done;
     }
     async function orderFor(pid) {
       const { orders } = await api(`/api/refills?store_id=${story.lakshmamma.store_id}`);

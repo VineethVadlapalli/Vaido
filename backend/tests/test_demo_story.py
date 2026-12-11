@@ -76,6 +76,10 @@ def test_the_whole_finale_story_runs_end_to_end():
     out = run_story(client)
     c = out["checks"]
     assert c["enrolled"]
+    # Phase 10: Ask Vaido on her call-back, and the pharmacist's reply in Telugu
+    assert c["ask_type"] == "callback" and c["ask_intent"] == "schedule"
+    assert c["reply_type"] == "pharmacist_message"
+    assert "రేపు ఉదయం" in c["reply_translated"] and "tomorrow morning" in c["reply_back"]
     assert c["step3_type"] == "dose_check"            # +1 day: the day-after check
     assert c["step4_alert"] and c["step4_category"] == "side_effect_or_problem"
     assert c["step5_order"]
@@ -125,6 +129,7 @@ def test_demo_lines_match_the_screens():
     for line in cda.COUNTER_SAYS:
         assert f"'{line}'" in demo, line
     assert f"PATIENT_SAYS = '{cda.PATIENT_SAYS}'" in demo
+    assert f"ASK_TE = '{cda.ASK_TE}'" in demo and f"PHARMACIST_REPLY = '{cda.PHARMACIST_REPLY}'" in demo
     for frag in ("Now the patient: name, mobile and language.", "'Consent recorded.'", "Say enrol.",
                  "The welcome call is booked", "Say next patient.", "Say tell the patient.",
                  "Confirmed ${ready.length} line${ready.length > 1 ? 's' : ''}. "):

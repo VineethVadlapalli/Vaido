@@ -397,6 +397,25 @@ body.vaido .btn[disabled] { opacity: 1; background: #EAECF0; color: #98A2B3; bor
 .al-actions { display: flex; gap: 8px; align-items: center; }
 .al-done { color: var(--v-ok-ink); font-weight: 700; font-size: 14px; display: inline-flex; gap: 6px; align-items: center; }
 @media (max-width: 720px) { .al { grid-template-columns: auto 1fr; } .al-actions { grid-column: 1 / -1; } }
+/* Phase 10: reply in her language */
+.al-actions { flex-wrap: wrap; justify-content: flex-end; }
+.rp { margin-top: 12px; padding: 14px; border: 1px solid var(--v-brand-soft); border-radius: var(--v-r-sm); background: var(--v-brand-tint); display: grid; gap: 10px; }
+.rp-l { font-size: 14px; font-weight: 650; color: var(--v-ink-2); }
+.rp-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.rp-row .v-input { flex: 1 1 280px; min-width: 0; }
+.rp-prev { display: grid; gap: 4px; padding: 12px; border-radius: var(--v-r-sm); background: var(--v-surface); border: 1px solid var(--v-line); }
+.rp-prev small { font-size: 12px; font-weight: 700; color: var(--v-muted); }
+.rp-prev p { margin: 0 0 6px; font-size: 16px; }
+.rp-prev p[lang]:not([lang="en"]) { font-size: 18px; font-weight: 600; }
+.rp-hint { margin: 0; font-size: 13px; color: var(--v-muted); }
+.rp-err, .rp-warn { margin: 0; display: flex; gap: 6px; align-items: center; color: var(--v-danger-ink); font-size: 14px; font-weight: 600; }
+.btn.rec { background: var(--v-danger-soft); color: var(--v-danger); }
+.al-msg { margin: 10px 0 0; padding: 10px 14px; border-radius: 14px 4px 14px 14px; background: var(--v-brand-tint); border: 1px solid var(--v-brand-soft); display: grid; gap: 4px; }
+.al-msg small { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; font-weight: 700; color: var(--v-muted); }
+.al-msg span[lang] { font-size: 16px; font-weight: 600; }
+.al-msg em { font-style: normal; font-size: 13px; color: var(--v-muted); }
+.pk-deliver { border: 1px solid var(--v-line); border-radius: var(--v-r-sm); padding: 10px 14px; background: var(--v-surface); min-width: 300px; }
+.vp-missed { margin-left: auto; }
 
 /* ---------------------------------------------------------------- patient phone + call transcript */
 .vp { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 32px; align-items: start; }
@@ -934,3 +953,7 @@ body.vaido .disclaimer { flex-wrap: wrap; }
   body.vaido #root { padding-bottom: 150px; }
 }
 @media (max-width: 860px) { .rb-nav a[data-role="intended"] { display: none; } }
+/* Phase 10: in the Demo screen's narrow left pane, alert buttons go under the text */
+.demo-left .al { grid-template-columns: auto minmax(0, 1fr); }
+.demo-left .al-actions { grid-column: 2; justify-content: flex-start; }
+.demo-left .al-quote, .demo-left .al-msg { max-width: 640px; }
