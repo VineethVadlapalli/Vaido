@@ -19,3 +19,6 @@ data_store/
 .DS_Store
 .vscode/
 .idea/
+
+# field research: names and numbers of real pharmacists stay out of git
+docs/field/private/

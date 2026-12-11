@@ -50,11 +50,12 @@ UNITS = {
                "ತಿಂಗಳು", "tingalu"],
 }
 DAYPART = {
-    "morning": ["morning", "subah", "subha", "सुबह", "ఉదయం", "udayam", "పొద్దున్న", "పొద్దున", "podduna",
+    # meals count as times of day: 'after lunch' = afternoon, after food (field research, 12 Dec)
+    "morning": ["morning", "breakfast", "tiffin", "nashta", "नाश्ता", "నాష్టా", "టిఫిన్", "ತಿಂಡಿ", "subah", "subha", "सुबह", "ఉదయం", "udayam", "పొద్దున్న", "పొద్దున", "podduna",
                 "ಬೆಳಿಗ್ಗೆ", "beligge"],
-    "afternoon": ["afternoon", "noon", "lunch time", "dopahar", "दोपहर", "మధ్యాహ్నం", "madhyahnam",
+    "afternoon": ["afternoon", "noon", "lunch time", "lunch", "dopahar", "दोपहर", "మధ్యాహ్నం", "madhyahnam",
                   "ಮಧ್ಯಾಹ್ನ", "madhyahna"],
-    "night": ["night", "bedtime", "bed time", "evening", "raat", "रात", "shaam", "शाम", "రాత్రి", "ratri",
+    "night": ["night", "bedtime", "bed time", "evening", "dinner", "supper", "raat", "रात", "shaam", "शाम", "రాత్రి", "ratri",
               "raatri", "సాయంత్రం", "sayantram", "ರಾತ್ರಿ", "ಸಂಜೆ", "sanje"],
 }
 UNIT_MAX = {"days": 180, "weeks": 26, "months": 12}
@@ -146,6 +147,7 @@ def clean(text: str) -> str:
     text = unicodedata.normalize("NFC", text or "").replace("‌", "").replace("‍", "")
     text = "".join(str(unicodedata.digit(ch)) if ch.isdigit() and not ch.isascii() else ch for ch in text)
     text = text.lower().replace("–", "-").replace("—", "-")
+    text = re.sub(r"(?<=[a-z])-(?=[a-z])", " ", text)                  # one-zero-one, long-term
     text = re.sub(r"(\d)\s*/\s*(\d)\s*/\s*(\d)", r"\1-\2-\3", text)   # 1/0/1
     text = re.sub(r"[?!,।:\"“”‘’()]+", " ", text)
     text = re.sub(r"(?<!\d)\.(?!\d)", " ", text)                       # full stops, not 0.5
@@ -263,8 +265,11 @@ def normalize_spoken(text: str) -> str:
     t = re.sub(_alts([w for w in UNITS["days"] if w not in ("days", "day")]), "daily", t)
     t = re.sub(r"@(days|weeks|months)@", r"\1", t)
     t = re.sub(r"\b(?:a|one)\s+(week|month)\b", r"1 \1", t)
+    meal_part = {"breakfast": "morning", "lunch": "afternoon", "dinner": "night"}
     for rel, words in FOOD.items():
-        t = re.sub(_alts(words), f" {rel} food ", t)
+        # 'after lunch' is both a food rule and a time of day: keep the time ('after food afternoon')
+        t = re.sub(_alts(words), lambda m, r=rel: f" {r} food " + next(
+            (part for meal, part in meal_part.items() if meal in m.group(0)), "") + " ", t)
     t = re.sub(r"(?<![\d.-])([0-3])\s+([0-3])\s+([0-3])(?![\d.]|\s*-?\s*(?:mg|mcg|ml|g|iu)\b)", r"\1-\2-\3", t)
     return " ".join(t.split())
 

@@ -44,6 +44,11 @@ def one(text):
     # speech engines run the strength and the dose together
     ("Metformin 500101 after food", ("Metformin", "500 mg", "1-0-1", "after", None)),
     ("Metformin 1000 1-0-1 after food", ("Metformin", "1000 mg", "1-0-1", "after", None)),
+    # field research: hyphenated number words, meals as times of day
+    ("Glycomet 500 one-zero-one after food", ("Glycomet", "500 mg", "1-0-1", "after", None)),
+    ("Ecosprin 75 after lunch", ("Ecosprin", "75 mg", "0-1-0", "after", None)),
+    ("Thyronorm 50 mcg before breakfast", ("Thyronorm", "50 mcg", "1-0-0", "before", None)),
+    ("Atorva 10 after dinner", ("Atorva", "10 mg", "0-0-1", "after", None)),
     # a medicine Vaido doesn't know is still a line when it has prescription notation
     ("Rabeprazole 20 1-0-0 before food 30 days", ("Rabeprazole", "20", "1-0-0", "before", 30)),
 ])
@@ -177,3 +182,12 @@ def test_consent_by_voice_keeps_the_patients_words():
     from backend import vaido_api
     row = vaido_api.db.one("SELECT method, evidence FROM consents WHERE id = ?", (r["id"],))
     assert row["method"] == "verbal_at_counter" and '"heard": "అవును"' in row["evidence"]
+
+
+def test_field_check_counts_fields_said():
+    from backend import field_check
+    c = field_check.check("Glycomet 500 one-zero-one after food, regular => Glycomet 500 mg 1-0-1 after")
+    assert c["kind"] == "medicines" and (c["got"], c["of"]) == (5, 5) and c["want"].startswith("Glycomet")
+    c = field_check.check("Amox 500 three times a day 5 days")
+    assert (c["got"], c["of"]) == (4, 5)   # food was not said
+    assert field_check.check("what is the price")["kind"] == "unknown"

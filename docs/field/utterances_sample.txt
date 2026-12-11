@@ -1,0 +1,9 @@
+# sample: replace with what pharmacists actually said
+Glycomet 500 one-zero-one after food, regular => Glycomet 500 mg 1-0-1 after long-term
+Telma 40 night one, after food
+Pan 40 morning empty stomach 30 days
+Amox 500 three times a day 5 days
+Ecosprin 75 after lunch daily
+Thyronorm 50 mcg morning before food regular
+confirm
+Patient Venkatamma 94400 11223 Telugu
