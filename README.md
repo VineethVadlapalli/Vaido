@@ -10,9 +10,85 @@ and presses 1 when a refill is due so the pharmacy keeps the medicine ready. The
 > **Vaido does not give medical advice. It repeats what your doctor and pharmacist decided.**
 > Phone calls in this build are simulated on screen; no real telephony is used.
 
-**Finale build in progress** on branch `vaido-finale`. Open http://localhost:8080 and pick a role:
-Pharmacist counter · Owner dashboard · Patient phone (simulated) · Family.
-Everything below describes the Round 2 patient app, which still works (home page → "Patient smartphone app (Round 2)").
+## Run it
+
+```bash
+cp .env.example .env              # optional: SARVAM_API_KEY=... for natural Indian voices (never commit it)
+docker compose up --build -d      # http://localhost:8080
+docker compose exec vaido python -m backend.seed_demo          # demo pharmacy: 3 stores, ~120 patients
+docker compose exec vaido python -m backend.cache_demo_audio   # pre-record every demo sentence (needs the key)
+```
+
+Without Docker: `python -m venv .venv && .venv/bin/pip install -r backend/requirements.txt`,
+then `.venv/bin/uvicorn backend.main:app --port 8080`. Tests: `.venv/bin/python -m pytest -q backend/tests`
+(or `docker compose run --rm vaido python -m pytest -q backend/tests`).
+
+- **No keys needed to start.** Without `SARVAM_API_KEY` the app says *"Sarvam key not set: using browser voice"*
+  and keeps working with the browser's own voice.
+- **Calls are simulated.** They ring an on-screen basic phone. `CallProvider` has a `SimulatedCallProvider` and an
+  `ExotelCallProvider` stub; no real telephony API is called.
+- **All demo data is made up** and labelled *Demo data* on screen. `seed_demo` replaces every Vaido patient
+  (Round 2 data is not touched); so does *Start / reset demo* in Demo mode.
+
+## The finale demo (Demo mode → Demo script)
+
+Open **Demo mode** in the sidebar and press **Start / reset demo**, then the big button once per step.
+Left: the staff screen. Right: the patient's basic phone. Every step uses the real screens and API; the phone's
+autopilot only answers and presses the keys a patient would.
+
+| # | Step | What the judges see |
+|---|---|---|
+| 1 | Lakshmamma (68, Telugu, basic phone, diabetes + BP) enrols at the counter | Form filled at a pharmacist's pace, consent recorded, son in Bengaluru as family contact, enrolled in about 20 s |
+| 2 | Her schedule is read aloud in Telugu | Exactly the confirmed prescription, nothing else |
+| 3 | +1 day: dose-check call, she presses 1 | Call names the pharmacy and pharmacist, no disease in the first sentence, under 45 s |
+| 4 | +6 days: she presses 2 and says she feels dizzy | Vaido only says "Your pharmacist will call you"; the alert with her words appears in Alerts |
+| 5 | Refill date: refill call, she presses 1 | The order appears in Pickups |
+| 6 | Pharmacist marks it ready | "Your medicine is ready" call, she presses 1 |
+| 7 | She collects it | A refill kept, counted in rupees |
+| 8 | Ramesh (34, Kannada, smartphone): antibiotic last-day call | "Take exactly as your doctor prescribed for 5 days" |
+| 9 | Lakshmamma misses two calls | Pharmacist alerted; her son's phone rings with a family alert, he presses 2 |
+| 10 | Owner dashboard | "Vaido brought back ₹X of refills this month", per store, weekly chart, stock forecast |
+
+The ~120 other patients are **simulated**: their calls, refills (kept and lost) and alerts are written when the
+demo clock moves, so the dashboard keeps changing as days pass. They never ring the demo phone.
+Extras worth showing: Owner → **Import the sample** (billing CSV), Counter → **QR** → *Try a sample strip*,
+Owner → **Coming next**, **Intended use**, footer **A / A+ / A++**.
+
+### With no internet
+
+1. Before the venue: with the key set and internet on, run `python -m backend.cache_demo_audio`
+   (`--dry-run` lists the sentences). It replays the story on a throwaway database and caches every sentence
+   (Telugu, Kannada) in `TTS_CACHE_DIR` (`/data/tts_cache` in Docker, kept in the volume).
+2. At the venue: cached audio plays with no network. Anything not cached falls back to the browser voice.
+3. The Latin fonts are bundled; Telugu, Kannada and Hindi text uses the laptop's own fonts. The only internet-only feature is the jsQR fallback for a live camera scan in browsers
+   without `BarcodeDetector`; *Try a sample strip* and paste still work offline.
+
+## Rules Vaido follows
+
+- **No medical advice.** Vaido repeats what the doctor and pharmacist decided: no dose calculation, no
+  interaction checks, no symptom triage, no "stop / continue / take more". Any problem gets "Your pharmacist will
+  call you." The line *"Vaido does not give medical advice. It repeats what your doctor and pharmacist decided."*
+  is on every screen. See **Intended use** in the app.
+- **No substitution.** No automatic brand or generic swaps.
+- **Consent first**, recorded per purpose (reminders, refill calls, family alerts). Pressing 9 on any call stops calls.
+- **Calls must not sound like fraud.** Each call names the pharmacy and pharmacist, says it is automated, never
+  names a disease in the first sentence, and ends within 45 s.
+- **Antibiotics:** "Take exactly as your doctor prescribed for N days." Never "stop when you feel better".
+- **The strip QR reader reads the label.** It never claims a medicine is genuine.
+- **Keys** live only in `.env` (git-ignored), never in code or in the browser.
+
+## Repo map (Vaido)
+
+| Path | What |
+|---|---|
+| `backend/vaido_api.py` | Counter: patients, prescriptions, consent, enrolment, call plan, demo clock |
+| `backend/vaido_calls.py` | Call engine: ringing, keypresses, voice replies, pharmacist inbox |
+| `backend/vaido_refills.py`, `vaido_courses.py`, `vaido_family.py` | Refills and pickups, antibiotic courses, family alerts |
+| `backend/vaido_owner.py` | Owner dashboard, stock forecast, billing import, strip QR parsing |
+| `backend/seed_demo.py` | Demo pharmacy + the simulated patients |
+| `backend/cache_demo_audio.py` | Offline audio for the demo story (also its end-to-end test) |
+| `backend/i18n.py` | Every patient-facing sentence in te / kn / hi / en |
+| `frontend/screens/` | Counter, Alerts, Pickups, Owner, Patient phone, Family, Demo, Intended use |
 
 ## Round 2: Dawa Saathi patient app
 

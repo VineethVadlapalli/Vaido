@@ -9,7 +9,8 @@ const VCall = (() => {
   // family: a patient id. The phone then belongs to that patient's family member and rings only family alerts.
   function mount(el, epoch, { compact = false, family = null } = {}) {
     const { esc, api, toast } = App;
-    const live = () => App.alive(epoch);
+    let dead = false;  // a newer phone was mounted in the same place
+    const live = () => !dead && App.alive(epoch);
     const I = Icon.svg;
     el.innerHTML = `
       <div class="vp ${compact ? 'compact' : ''}">
@@ -32,7 +33,8 @@ const VCall = (() => {
         </div>
       </div>`;
     const $ = s => el.querySelector(s);
-    const S = { pid: null, patient: null, call: null, phase: 'idle', answeredAt: 0, ringStart: 0, timers: [], busy: false, gen: 0 };
+    const S = { pid: null, patient: null, call: null, phase: 'idle', answeredAt: 0, ringStart: 0, timers: [], busy: false, gen: 0,
+      auto: null };  // auto: the Demo script's plan for the next call {keys, reply, miss, resolve}
     const phone = PhoneWidget.mount($('.vp-phone'), {
       label: 'Patient basic phone',
       onGreen: () => { if (S.phase === 'ringing') answer(); },
@@ -71,7 +73,8 @@ const VCall = (() => {
         phone.show({ title: 'No patients', body: 'Enrol a patient at the counter first.', mode: 'idle' });
         return;
       }
-      const saved = +(localStorage.getItem('vaido.patient') || 0);
+      const saved = S.want || +(localStorage.getItem('vaido.patient') || 0);
+      S.want = null;
       S.pid = patients.some(p => p.id === saved) ? saved : patients[0].id;
       sel.innerHTML = patients.map(p => `<option value="${p.id}" ${p.id === S.pid ? 'selected' : ''}>${esc(p.name)} · ${esc(p.phone)}</option>`).join('');
       sel.onchange = () => {
@@ -147,6 +150,14 @@ const VCall = (() => {
         if (live() && S.phase === 'ringing' && S.call === call) { evt('No answer after 30 s', '', 'phoneOff'); finish(false); }
       }, RING_TIMEOUT_S * 1000);
       S.timers.push(t);
+      if (S.auto) {
+        const a = setTimeout(() => {
+          if (!live() || S.phase !== 'ringing' || S.call !== call) return;
+          if (S.auto.miss) { evt('Not answered (demo: the patient is away from the phone)', '', 'phoneOff'); finish(false); }
+          else answer();
+        }, S.auto.miss ? 3500 : 1800);
+        S.timers.push(a);
+      }
     }
 
     // ---------------------------------------------------------------- in call
@@ -174,7 +185,7 @@ const VCall = (() => {
       S.timers.push(capTimer);
       const a = await api(`/api/calls/${S.call.id}/answer`, { method: 'POST' });
       if (lang() !== 'en') evt('In English: ' + a.english.say.join(' ') + ' ' + a.english.menu);
-      say([...a.say, a.menu]).then(() => { if (S.phase === 'speaking') S.phase = 'menu'; });
+      say([...a.say, a.menu]).then(() => { if (S.phase === 'speaking') { S.phase = 'menu'; autoKey(); } });
       $('.vp-type').hidden = !!family;  // family calls have no voice-reply step
     }
 
@@ -196,7 +207,7 @@ const VCall = (() => {
       S.phase = 'speaking';
       await say(r.say);
       if (!live() || S.phase === 'idle') return;
-      if (r.then === 'menu') { await say([r.menu]); if (S.phase === 'speaking') S.phase = 'menu'; }
+      if (r.then === 'menu') { await say([r.menu]); if (S.phase === 'speaking') { S.phase = 'menu'; autoKey(); } }
       else if (r.then === 'reply') await askReply(r.prompt);
       else finish(true);
     }
@@ -205,6 +216,14 @@ const VCall = (() => {
       await say([prompt]);
       if (!live() || S.phase === 'idle') return;
       S.phase = 'reply';
+      if (S.auto) {
+        const text = S.auto.reply;
+        await new Promise(r => setTimeout(r, 900));
+        if (!live() || S.phase !== 'reply') return;
+        if (text) return sendReply(text);
+        evt('No message left', '', 'mic');
+        return finish(true);
+      }
       phone.setBody('Speak now…');
       evt('Listening for a short message. You can also type it below.', '', 'mic');
       const heard = Voice.canListen() ? await Voice.listen(code()) : null;
@@ -256,7 +275,33 @@ const VCall = (() => {
         const r = await api(`/api/calls/${call.id}/end`, { method: 'POST', body: { answered, duration_s: Math.round(duration) } });
         evt(r.status === 'completed' ? `Call ended after ${Math.round(duration)} s` : 'Call not answered', r.status === 'completed' ? 'good' : '');
       }
+      if (S.auto) { const done = S.auto.resolve; S.auto = null; setTimeout(() => done(call), 600); }
       setTimeout(poll, 1500);
+    }
+
+    // ---------------------------------------------------------------- Demo script autopilot
+    function autoKey() {
+      if (!S.auto || !S.auto.keys.length || S.phase !== 'menu') return;
+      const k = S.auto.keys.shift();
+      setTimeout(() => { if (live() && S.phase === 'menu') keypress(k); }, 1100);
+    }
+    // Plan the next call: {keys: ['1'], reply: 'text', miss: false}. Resolves when that call ends.
+    function autopilot(plan) {
+      return new Promise((resolve, reject) => {
+        S.auto = { keys: [], reply: null, miss: false, ...plan, resolve };
+        const guard = setTimeout(() => { if (S.auto && S.auto.resolve === resolve) { S.auto = null; reject(new Error('no_call')); } }, 90000);
+        S.timers.push(guard);
+        if (S.phase === 'idle') poll();
+        else if (S.phase === 'ringing') setTimeout(() => { if (live() && S.phase === 'ringing') (plan.miss ? finish(false) : answer()); }, 1500);
+      });
+    }
+    async function select(pid) {
+      if (S.phase !== 'idle') hangUp();
+      try { localStorage.setItem('vaido.patient', String(pid)); } catch (e) { /* ok */ }
+      if (family) { S.pid = pid; return poll(); }
+      $('.vp-log').innerHTML = '';
+      S.want = pid;
+      await loadPatients();
     }
 
     // ---------------------------------------------------------------- lifecycle
@@ -271,7 +316,7 @@ const VCall = (() => {
       if (S.phase !== 'idle') finish(S.phase !== 'ringing');
     }, 1000);
     loadPatients();
-    return { focus: () => phone.focus() };
+    return { focus: () => phone.focus(), autopilot, select, pid: () => S.pid, destroy: () => { dead = true; } };
   }
 
   return { mount };

@@ -557,6 +557,38 @@ App.register('counter', {
       }
     }
 
+    // ---------------------------------------------------------------- Demo script hooks
+    // The Demo script fills the form exactly as a pharmacist would type it, then presses the same buttons.
+    window.CounterDemo = {
+      epoch,
+      // Filled step by step at a pharmacist's pace, so the enrolment timer shows a real counter time.
+      async fill(p, rx) {
+        const wait = ms => new Promise(r => setTimeout(r, ms));
+        const alive = () => App.alive(epoch);
+        if (!S.t0) startTimer();
+        for (const m of rx) {
+          if (!alive()) return;
+          const r = blankRow({ ...m, confirmed: false });
+          applySuggestion(r);
+          S.rows.push(r); drawRows();
+          await wait(1600);
+          r.confirmed = true; r.fresh = false; drawRows();
+          await wait(900);
+        }
+        S.name = p.name; drawPatient(); drawPatientStep(); await wait(1400);
+        S.phone = p.phone; drawPatient(); drawPatientStep(); await wait(1400);
+        S.lang = p.language; S.smartphone = false; S.age = p.age_band; drawPatient(); loadConsent(); drawSchedule();
+        await wait(1500);
+        if (p.family) { S.familyOpen = true; S.family = { ...p.family }; drawPatient(); await wait(1800); }
+        if (!alive()) return;
+        S.purposes = { reminders: true, refill_calls: true, family_alerts: !!p.family };
+        drawConsent(); drawSchedule(); drawEnrol();
+        await wait(1500);
+      },
+      play: () => { const b = $('#playSched'); if (b && !b.disabled) b.click(); },
+      enrol: async () => { await enrol(); return S.done ? { ...S.done, patient_id: S.pid } : null; },
+    };
+
     // ---------------------------------------------------------------- recent enrolments
     const PURPOSE = { reminders: 'Reminders', refill_calls: 'Refills', family_alerts: 'Family' };
     async function loadRecent() {

@@ -35,7 +35,8 @@ const Voice = (() => {
     const norm = v => v.lang.replace('_', '-').toLowerCase();
     const pool = voices.filter(v => norm(v) === want || norm(v).startsWith(base + '-') || norm(v) === base);
     const score = v => (/premium/i.test(v.name) ? 40 : 0) + (/enhanced|neural|natural/i.test(v.name) ? 30 : 0)
-      + (/google/i.test(v.name) ? 20 : 0) + (norm(v) === want ? 10 : 0) + (v.localService ? 0 : 2);
+      + (/google/i.test(v.name) ? 20 : 0) + (norm(v) === want ? 10 : 0) + (v.localService ? 0 : 2)
+      + (!navigator.onLine && !v.localService ? -100 : 0);  // offline (venue Wi-Fi down): network voices stay silent
     return pool.sort((a, b) => score(b) - score(a))[0];
   }
 

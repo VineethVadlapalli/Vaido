@@ -150,6 +150,8 @@ def tick(now: datetime | None = None) -> list[int]:
     past are 'skipped' (not counted as answered or missed). A call still ringing when a newer one is due
     was not answered."""
     now = now or clock_now()
+    from . import seed_demo
+    seed_demo.simulate(now)  # demo data only: simulated patients live on while the demo clock moves
     from . import vaido_refills
     vaido_refills.sweep_lost(now.date())
     from . import vaido_family

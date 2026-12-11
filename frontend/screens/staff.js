@@ -45,6 +45,7 @@ const Staff = (() => {
   async function pharmacy(force = false) {
     if (!cached || force) cached = await App.api('/api/pharmacy');
     fillPicker(cached);
+    drawDemoFlag(cached.demo_data);
     return cached;
   }
 
@@ -56,6 +57,19 @@ const Staff = (() => {
 
   function store() {
     return (cached ? cached.stores : []).find(s => s.id === storeId()) || null;
+  }
+
+  // Demo data is always labelled as such (Phase 8)
+  function drawDemoFlag(on) {
+    let el = document.querySelector('#demoFlag');
+    if (!el) {
+      el = document.createElement('p');
+      el.id = 'demoFlag';
+      el.className = 'demo-flag';
+      el.innerHTML = `${I('alert', 14)}<span><b>Demo data</b> Made-up patients for the demo. No real person's records.</span>`;
+      document.querySelector('.rb-foot').prepend(el);
+    }
+    el.hidden = !on;
   }
 
   function fillPicker(ph) {
@@ -107,8 +121,10 @@ const Staff = (() => {
       window.dispatchEvent(new CustomEvent('vaido:clock', { detail: c }));
       if (c.rang && c.rang.length) App.toast(`${c.rang.length} call${c.rang.length > 1 ? 's' : ''} ringing now`);
       refreshInboxCount();
+      return c;
     } catch (e) {
       App.toast(e.message === 'no_scheduled_call' ? noneMsg : 'Could not move the clock: ' + e.message);
+      return null;
     }
   }
   bar.setAttribute('role', 'group');
@@ -132,5 +148,5 @@ const Staff = (() => {
   });
   setInterval(() => { if (!bar.hidden) loadClock(); }, 30000);
 
-  return { pharmacy, storeId, store, pharmTabs, setInboxCount, setPickupCount, refreshInboxCount, loadClock };
+  return { pharmacy, storeId, store, pharmTabs, setInboxCount, setPickupCount, refreshInboxCount, loadClock, moveClock, drawDemoFlag };
 })();

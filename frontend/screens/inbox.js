@@ -80,33 +80,3 @@ App.register('inbox', {
     draw();
   },
 });
-
-/* Demo mode: a staff screen on the left, the patient's basic phone on the right, so judges see both sides. */
-App.register('demo', {
-  staff: true,
-  wide: true,
-  async render(root, epoch) {
-    const saved = localStorage.getItem('vaido.demoLeft') || 'inbox';
-    const I = Icon.svg;
-    root.innerHTML = `
-      <section class="demo-split">
-        <div class="demo-left">
-          <div class="filters demo-pick" role="group" aria-label="Left side">
-            <button class="chip-btn" data-left="counter">${I('counter', 18)} Counter</button>
-            <button class="chip-btn" data-left="inbox">${I('bell', 18)} Alerts</button>
-            <button class="chip-btn" data-left="owner">${I('chart', 18)} Owner</button>
-          </div>
-          <div id="demoLeft"></div>
-        </div>
-        <div class="demo-right"><p class="phone-title">${I('phone', 18)} Patient's basic phone</p><div id="demoPhone"></div></div>
-      </section>`;
-    async function left(name) {
-      try { localStorage.setItem('vaido.demoLeft', name); } catch (e) { /* ok */ }
-      root.querySelectorAll('[data-left]').forEach(b => b.classList.toggle('on', b.dataset.left === name));
-      await App.screens[name].render(root.querySelector('#demoLeft'), epoch);
-    }
-    root.querySelectorAll('[data-left]').forEach(b => b.addEventListener('click', () => left(b.dataset.left)));
-    VCall.mount(root.querySelector('#demoPhone'), epoch, { compact: true });
-    await left(App.screens[saved] ? saved : 'inbox');
-  },
-});

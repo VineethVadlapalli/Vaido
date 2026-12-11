@@ -124,3 +124,21 @@ def test_text_size_control_on_every_screen_and_phone_keyboard():
     assert 'html[data-text="xl"] #root' in css
     phone = client.get("/phone-widget.js").text
     assert "aria-keyshortcuts" in phone and "e.key === 'Enter'" in phone and "e.key === 'Escape'" in phone
+
+
+def test_demo_script_is_wired():
+    page = client.get("/").text
+    assert 'src="screens/demo.js"' in page
+    demo = client.get("/screens/demo.js").text
+    assert demo.count("{ title: ") == 10  # the 10 finale steps, in order
+    for api in ("/api/demo/seed", "/api/demo/story", "/api/demo/ramesh", "/api/refills/"):
+        assert api in demo, api
+    assert "Start / reset demo" in demo and "confirm(" in demo  # reseeding asks first
+    phone = client.get("/screens/vphone.js").text
+    assert "function autopilot(plan)" in phone and "destroy:" in phone
+    counter = client.get("/screens/counter.js").text
+    assert "window.CounterDemo" in counter and "startTimer()" in counter
+    staff = client.get("/screens/staff.js").text
+    assert "Demo data" in staff and "moveClock" in staff
+    css = client.get("/vaido.css").text
+    assert ".ds-steps" in css and '.cb-btns button:not([data-c="now"]) .ic' in css  # mobile demo bar fits

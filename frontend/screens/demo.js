@@ -1,0 +1,207 @@
+/* Demo mode: a staff screen on the left, the patient's basic phone on the right, so judges see both sides.
+   The Demo script on top walks the finale story in order, one click per step. Every step uses the real screens
+   and the real API (counter form, demo clock, phone calls, pickups); the phone's autopilot only answers and
+   presses the keys the presenter would press. */
+const DIZZY_TE = 'బీపీ మాత్ర వేసుకున్న తర్వాత తల తిరుగుతోంది';  // "I feel dizzy after the BP tablet"
+
+App.register('demo', {
+  staff: true,
+  wide: true,
+  async render(root, epoch) {
+    const { esc, api, toast } = App;
+    const I = Icon.svg;
+    const saved = localStorage.getItem('vaido.demoLeft') || 'inbox';
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const live = () => App.alive(epoch);
+    let step = +(localStorage.getItem('vaido.demoStep') || 0);
+    let busy = false;
+    let story = null;
+
+    const STEPS = [
+      { title: 'Lakshmamma enrols at the counter', sub: 'Telugu, basic phone, diabetes + BP, son in Bengaluru', left: 'counter', run: enrolStep },
+      { title: 'Her schedule, read aloud in Telugu', sub: 'She hears it before she leaves', left: 'counter', run: () => window.CounterDemo && window.CounterDemo.play() },
+      { title: '+1 day: dose-check call, she presses 1', sub: 'Named pharmacy and pharmacist, under 45 s', left: 'inbox', run: () => call({ action: 'days', days: 1 }, { keys: ['1'] }) },
+      { title: '+6 days: she presses 2, says she feels dizzy', sub: 'An alert lands in the pharmacist\'s inbox', left: 'inbox', run: () => call({ action: 'days', days: 6 }, { keys: ['2'], reply: DIZZY_TE }) },
+      { title: 'Refill date: refill call, she presses 1', sub: 'The order appears in the pickup queue', left: 'pickups', run: () => call({ action: 'next_call', patient_id: story.lakshmamma.id, call_type: 'refill_due' }, { keys: ['1'] }) },
+      { title: 'Pharmacist packs it: "ready" call', sub: 'She presses 1', left: 'pickups', run: readyStep },
+      { title: 'She collects it', sub: 'A refill kept, counted in rupees', left: 'pickups', run: collectStep },
+      { title: 'Ramesh: antibiotic last-day call in Kannada', sub: 'Take exactly as prescribed, for 5 days', left: 'inbox', run: rameshStep },
+      { title: 'She misses two calls: her son gets a family alert', sub: 'He presses 2: the pharmacist will call him', left: 'inbox', run: familyStep },
+      { title: 'Owner dashboard', sub: 'Refills Vaido brought back, in rupees', left: 'owner', run: () => {} },
+    ];
+
+    root.innerHTML = `
+      <section class="card ds" aria-label="Demo script">
+        <div class="ds-head">
+          <div><h1 class="ds-title">${I('clapper', 22)} Demo script</h1>
+            <p>The finale story in order, one click per step. Uses demo data only.</p></div>
+          <div class="ds-actions">
+            <button class="btn secondary sm" id="dsStart">${I('refresh', 16)} Start / reset demo</button>
+            <button class="btn primary" id="dsNext"></button>
+          </div>
+        </div>
+        <ol class="ds-steps">${STEPS.map((s, i) => `
+          <li><button type="button" data-step="${i}"><span class="ds-n">${i + 1}</span><span class="ds-t"><b>${esc(s.title)}</b><small>${esc(s.sub)}</small></span></button></li>`).join('')}
+        </ol>
+      </section>
+      <section class="demo-split">
+        <div class="demo-left">
+          <div class="filters demo-pick" role="group" aria-label="Left side">
+            <button class="chip-btn" data-left="counter">${I('counter', 18)} Counter</button>
+            <button class="chip-btn" data-left="inbox">${I('bell', 18)} Alerts</button>
+            <button class="chip-btn" data-left="pickups">${I('store', 18)} Pickups</button>
+            <button class="chip-btn" data-left="owner">${I('chart', 18)} Owner</button>
+          </div>
+          <div id="demoLeft"></div>
+        </div>
+        <div class="demo-right"><p class="phone-title">${I('phone', 18)} <span id="phoneWho">Patient's basic phone</span></p><div id="demoPhone"></div></div>
+      </section>`;
+    const $ = s => root.querySelector(s);
+
+    // ---------------------------------------------------------------- panes
+    let current = null;
+    async function left(name) {
+      current = name;
+      try { localStorage.setItem('vaido.demoLeft', name); } catch (e) { /* ok */ }
+      root.querySelectorAll('[data-left]').forEach(b => b.classList.toggle('on', b.dataset.left === name));
+      await App.screens[name].render($('#demoLeft'), epoch);
+    }
+    root.querySelectorAll('[data-left]').forEach(b => b.addEventListener('click', () => left(b.dataset.left)));
+    let phone = null;
+    function mountPhone(family = null) {
+      $('#phoneWho').textContent = family ? 'Her son\'s phone (family alerts)' : 'Patient\'s basic phone';
+      if (phone) phone.destroy();
+      phone = VCall.mount($('#demoPhone'), epoch, family ? { compact: true, family } : { compact: true });
+      return phone;
+    }
+
+    // ---------------------------------------------------------------- the script
+    function drawSteps() {
+      root.querySelectorAll('[data-step]').forEach(b => {
+        const i = +b.dataset.step;
+        b.classList.toggle('done', i < step);
+        b.classList.toggle('now', i === step);
+        b.disabled = busy || !story || !story.seeded || i !== step;
+        b.setAttribute('aria-current', i === step ? 'step' : 'false');
+      });
+      const next = $('#dsNext');
+      next.disabled = busy || !story || !story.seeded || step >= STEPS.length;
+      next.innerHTML = busy ? 'Running…' : !story || !story.seeded ? 'Press Start first'
+        : step >= STEPS.length ? `${I('check', 18)} Story done` : `${I('play', 18)} Step ${step + 1}: ${esc(STEPS[step].title)}`;
+    }
+    function setStep(n) {
+      step = n;
+      try { localStorage.setItem('vaido.demoStep', String(n)); } catch (e) { /* ok */ }
+      drawSteps();
+    }
+    async function runStep() {
+      if (busy || step >= STEPS.length || !story || !story.seeded) return;
+      const s = STEPS[step];
+      busy = true; drawSteps();
+      try {
+        if (current !== s.left) await left(s.left);
+        await s.run();
+        if (!live()) return;
+        if (s.left !== 'counter') await left(s.left);  // fresh numbers after the call
+        Staff.refreshInboxCount();
+        setStep(step + 1);
+      } catch (e) {
+        toast(e.message === 'no_call' ? 'The call did not ring. Press the step again.' : 'Step failed: ' + e.message, 5000);
+      } finally {
+        busy = false;
+        if (live()) drawSteps();
+      }
+    }
+    $('#dsNext').addEventListener('click', runStep);
+    root.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', runStep));
+    $('#dsStart').addEventListener('click', async () => {
+      if (busy) return;
+      if (!confirm('Start the demo: this replaces all Vaido patients with the demo pharmacy (about 120 made-up patients) and resets demo time.')) return;
+      busy = true; drawSteps();
+      try {
+        const r = await api('/api/demo/seed', { method: 'POST' });
+        story = await api('/api/demo/story');
+        await Staff.pharmacy(true);
+        await Staff.loadClock();
+        Staff.refreshInboxCount();
+        try { localStorage.setItem('vaido.store', String(story.lakshmamma.store_id)); } catch (e) { /* ok */ }
+        const pick = document.querySelector('#storePick');
+        if (pick) pick.value = String(story.lakshmamma.store_id);
+        toast(`Demo pharmacy ready: ${r.patients} patients. Lakshmamma is at the Nellore counter.`);
+        setStep(0);
+        mountPhone();
+        await left('counter');
+      } finally {
+        busy = false;
+        if (live()) drawSteps();
+      }
+    });
+
+    // ---------------------------------------------------------------- steps
+    async function call(clock, plan) {
+      const done = phone.autopilot(plan);
+      const c = await Staff.moveClock(clock);
+      if (!c) throw new Error('clock');
+      return done;
+    }
+    async function enrolStep() {
+      if (!window.CounterDemo || window.CounterDemo.epoch !== epoch) await left('counter');
+      const p = story.lakshmamma;
+      await window.CounterDemo.fill({ name: p.name, phone: p.phone, language: p.language, age_band: p.age_band, family: p.family },
+        story.lakshmamma_rx);
+      const d = await window.CounterDemo.enrol();
+      if (!d) throw new Error('enrolment');
+      await phone.select(story.lakshmamma.id);
+    }
+    async function orderFor(pid) {
+      const { orders } = await api(`/api/refills?store_id=${story.lakshmamma.store_id}`);
+      return orders.find(o => o.patient_id === pid && ['requested', 'ready'].includes(o.status));
+    }
+    async function readyStep() {
+      const o = await orderFor(story.lakshmamma.id);
+      if (!o) throw new Error('no open refill order');
+      const done = phone.autopilot({ keys: ['1'] });
+      await api(`/api/refills/${o.id}/ready`, { method: 'POST' });
+      await left('pickups');
+      window.dispatchEvent(new CustomEvent('vaido:clock'));
+      await done;
+    }
+    async function collectStep() {
+      const o = await orderFor(story.lakshmamma.id);
+      if (!o) throw new Error('no open refill order');
+      await api(`/api/refills/${o.id}/collected`, { method: 'POST' });
+      App.chime();
+      toast(`Collected: Rs ${Math.round(o.value_rs)} of refills kept`);
+    }
+    async function rameshStep() {
+      await phone.select(story.ramesh_id);
+      const done = phone.autopilot({ keys: ['1'] });
+      await api('/api/demo/ramesh', { method: 'POST' });
+      await Staff.loadClock();
+      window.dispatchEvent(new CustomEvent('vaido:clock'));
+      await done;
+    }
+    async function familyStep() {
+      const pid = story.lakshmamma.id;
+      await phone.select(pid);
+      for (let i = 0; i < 2; i++) {
+        await call({ action: 'next_call', patient_id: pid }, { miss: true });
+        await wait(800);
+      }
+      toast('Two calls not answered: the pharmacist is alerted and her son gets a family call');
+      await wait(1200);
+      const fam = mountPhone(pid);
+      await fam.autopilot({ keys: ['2'] });
+      await wait(800);
+      mountPhone();
+      await phone.select(pid);
+    }
+
+    // ---------------------------------------------------------------- start
+    mountPhone();
+    try { story = await api('/api/demo/story'); } catch (e) { story = null; }
+    if (story && story.seeded && !story.lakshmamma.enrolled && step > 0) setStep(0);
+    drawSteps();
+    await left(App.screens[saved] ? saved : 'inbox');
+  },
+});

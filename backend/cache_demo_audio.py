@@ -1,0 +1,175 @@
+"""Pre-generate the Sarvam audio for every sentence the finale demo speaks, so the demo runs with no internet.
+
+    python -m backend.cache_demo_audio             # needs SARVAM_API_KEY; writes to TTS_CACHE_DIR
+    python -m backend.cache_demo_audio --dry-run   # list the sentences, call nothing
+
+It replays the Demo script story through the real API on a throwaway database (the live database is never
+touched) and records what the counter and the phones would say: consent line, Telugu schedule, Lakshmamma's
+calls, Ramesh's Kannada last-days call, the family alert to her son. Audio already cached costs nothing.
+The same runner is the end-to-end test of the story (tests/test_demo_story.py).
+"""
+import argparse
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+DIZZY_TE = "బీపీ మాత్ర వేసుకున్న తర్వాత తల తిరుగుతోంది"  # "I feel dizzy after the BP tablet"
+
+
+def run_story(client) -> dict:
+    """Drive the 10 Demo-script steps through the API. -> {"spoken": [(text, lang)], "checks": {...}}."""
+    spoken: list[tuple[str, str]] = []
+    checks: dict = {}
+
+    def ok(r):
+        assert r.status_code < 400, (r.request.url, r.status_code, r.text)
+        return r.json()
+
+    def say(lines, lang):
+        spoken.extend((t, lang) for t in lines if t)
+
+    def ring(path: str) -> dict:
+        d = ok(client.get(path))
+        assert d["call"] and d["call"]["status"] == "ringing", (path, d)
+        return d["call"]
+
+    def call_flow(call: dict, lang: str, keys: list[str], reply: str | None = None) -> list[dict]:
+        a = ok(client.post(f"/api/calls/{call['id']}/answer"))
+        say([*a["say"], a["menu"]], lang)
+        outs = []
+        for k in keys:
+            r = ok(client.post(f"/api/calls/{call['id']}/key", json={"key": k}))
+            say(r["say"], lang)
+            if r["then"] == "menu":
+                say([r["menu"]], lang)
+            if r["then"] == "reply":
+                say([r["prompt"]], lang)
+                if reply:
+                    rr = ok(client.post(f"/api/calls/{call['id']}/reply", json={"text": reply}))
+                    say(rr["say"], lang)
+                    outs.append(rr)
+            outs.append(r)
+        ok(client.post(f"/api/calls/{call['id']}/end", json={"answered": True, "duration_s": 25}))
+        return outs
+
+    def miss(call: dict):
+        ok(client.post(f"/api/calls/{call['id']}/end", json={"answered": False, "duration_s": 0}))
+
+    seeded = ok(client.post("/api/demo/seed"))
+    story = ok(client.get("/api/demo/story"))
+    lak, rid = story["lakshmamma"], story["ramesh_id"]
+    store_id = lak["store_id"]
+    store = next(s for s in ok(client.get("/api/pharmacy"))["stores"] if s["id"] == store_id)
+
+    # 1. counter enrolment (what the counter screen posts) + 2. consent line and schedule, read aloud in Telugu
+    say([ok(client.get(f"/api/consent-line?store_id={store_id}&lang=te"))["text"]], "te")
+    p = ok(client.post("/api/patients", json={"store_id": store_id, "name": lak["name"], "phone": lak["phone"],
+                                              "language": "te", "age_band": lak["age_band"], "has_smartphone": False,
+                                              "family": lak["family"]}))
+    rx = ok(client.post("/api/prescriptions", data={"patient_id": p["id"], "doctor_name": ""}))
+    meds = [{**m, "confirmed": True} for m in story["lakshmamma_rx"]]
+    ok(client.post(f"/api/prescriptions/{rx['id']}/confirm", json={"confirmed_by": store["pharmacist_name"],
+                                                                   "medicines": meds}))
+    purposes = {"reminders": True, "refill_calls": True, "family_alerts": True}
+    sched = ok(client.post("/api/counter/schedule-text", json={"store_id": store_id, "language": "te",
+                                                                "medicines": meds, "calls": True}))
+    say([sched["text"]], "te")
+    ok(client.post("/api/consents", json={"patient_id": p["id"], "purposes": purposes, "recorded_by": store["pharmacist_name"],
+                                          "language": "te"}))
+    enrol = ok(client.post("/api/enrol", json={"patient_id": p["id"], "prescription_id": rx["id"], "enrol_seconds": 19}))
+    checks["enrolled"] = enrol["ok"] and p["id"] == lak["id"]
+    pid = p["id"]
+
+    # 3. +1 day: the day-after dose check, she presses 1
+    ok(client.post("/api/clock", json={"action": "days", "days": 1}))
+    c3 = ring(f"/api/phone/{pid}")
+    checks["step3_type"] = c3["type"]
+    call_flow(c3, "te", ["1"])
+
+    # 4. +6 days: weekly dose check, she presses 2 and says she feels dizzy -> pharmacist alert
+    ok(client.post("/api/clock", json={"action": "days", "days": 6}))
+    c4 = ring(f"/api/phone/{pid}")
+    outs = call_flow(c4, "te", ["2"], reply=DIZZY_TE)
+    inbox = ok(client.get(f"/api/inbox?store_id={store_id}"))["alerts"]
+    checks["step4_alert"] = any(a["patient_id"] == pid for a in inbox)
+    checks["step4_category"] = outs[0].get("category")
+
+    # 5. jump to the refill date: refill call, she presses 1 -> pickup queue
+    ok(client.post("/api/clock", json={"action": "next_call", "patient_id": pid, "call_type": "refill_due"}))
+    c5 = ring(f"/api/phone/{pid}")
+    call_flow(c5, "te", ["1"])
+    orders = [o for o in ok(client.get(f"/api/refills?store_id={store_id}"))["orders"] if o["patient_id"] == pid]
+    checks["step5_order"] = bool(orders)
+    order = orders[0]
+
+    # 6. pharmacist packs it: "your medicine is ready" call, she presses 1
+    ok(client.post(f"/api/refills/{order['id']}/ready"))
+    c6 = ring(f"/api/phone/{pid}")
+    checks["step6_type"] = c6["type"]
+    call_flow(c6, "te", ["1"])
+
+    # 7. she collects it
+    checks["step7"] = ok(client.post(f"/api/refills/{order['id']}/collected"))["status"]
+
+    # 8. Ramesh, day 4 of 5: antibiotic last-days call in Kannada
+    ok(client.post("/api/demo/ramesh"))
+    c8 = ring(f"/api/phone/{rid}")
+    checks["step8_type"] = c8["type"]
+    call_flow(c8, "kn", ["1"])
+
+    # 9. Lakshmamma does not answer twice -> family alert to her son
+    for _ in range(2):
+        ok(client.post("/api/clock", json={"action": "next_call", "patient_id": pid}))
+        miss(ring(f"/api/phone/{pid}"))
+    fam_call = ok(client.get(f"/api/family/phone/{pid}"))["call"]
+    checks["step9_family"] = bool(fam_call and fam_call["status"] == "ringing")
+    if fam_call:
+        call_flow(fam_call, lak["family"]["language"], ["2"])
+
+    # 10. owner dashboard
+    owner = ok(client.get("/api/owner/summary"))
+    checks["step10_headline"] = owner["headline_rs"]
+    checks["patients"] = seeded["patients"]
+    seen, uniq = set(), []
+    for t in spoken:
+        if t not in seen:
+            seen.add(t)
+            uniq.append(t)
+    return {"spoken": uniq, "checks": checks}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--dry-run", action="store_true", help="list the sentences, call nothing")
+    args = ap.parse_args()
+    with tempfile.TemporaryDirectory() as tmp:
+        os.environ["DB_PATH"] = str(Path(tmp) / "story.db")  # never the live database
+        from fastapi.testclient import TestClient
+        from . import sarvam_client as sarvam
+        from .main import app
+        result = run_story(TestClient(app))
+    spoken = result["spoken"]
+    todo = [(t, lang) for t, lang in spoken if not sarvam.is_cached(t, lang)]
+    print(f"{len(spoken)} sentences in the demo story, {len(spoken) - len(todo)} already cached, {len(todo)} to fetch.")
+    if args.dry_run:
+        for t, lang in spoken:
+            print(f"  [{lang}] {t}")
+        return
+    if todo and not sarvam.enabled():
+        sys.exit("SARVAM_API_KEY is not set: cannot fetch audio. The demo will use the browser's voice.")
+    failed = 0
+    for i, (t, lang) in enumerate(todo, 1):
+        try:
+            sarvam.tts(t, lang)
+            print(f"  {i}/{len(todo)} [{lang}] cached")
+        except sarvam.SarvamError as e:
+            failed += 1
+            print(f"  {i}/{len(todo)} [{lang}] FAILED: {e.code}")
+    print(f"Done. Audio cache: {sarvam.CACHE_DIR}" + (f" ({failed} failed)" if failed else ""))
+    if failed:
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

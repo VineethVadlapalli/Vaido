@@ -83,6 +83,7 @@ def pharmacy():
     for s in p["stores"]:
         s["patients"] = db.one("SELECT COUNT(*) AS n FROM patients WHERE store_id = ? AND enrolled_at IS NOT NULL",
                                (s["id"],))["n"]
+    p["demo_data"] = db.one("SELECT COUNT(*) AS n FROM patients WHERE is_demo > 0")["n"] > 0
     return p
 
 
@@ -444,13 +445,15 @@ def plan_refill(c, patient_id: int, med: dict, supply_until: date, now: datetime
 
 
 def plan_dose_checks(meds: list[dict], start: date, now: datetime) -> list[datetime]:
-    """Daily during antibiotic courses, weekly for long-term medicines. One call covers all medicines."""
+    """Daily during antibiotic courses; for long-term medicines the day after enrolment (did the first day go
+    well?), then weekly. One call covers all medicines."""
     hhmm = dose_check_time(meds)
     days: set[date] = set()
     for m in meds:
         if m["is_antibiotic"] and m["duration_days"]:
             days.update(start + timedelta(days=i) for i in range(m["duration_days"]))
         if m["is_chronic"]:
+            days.add(start + timedelta(days=1))
             days.update(start + timedelta(days=7 * w) for w in range(1, CHRONIC_CHECK_WEEKS + 1))
     return sorted(t for t in (at(d, hhmm) for d in days) if t > now)
 

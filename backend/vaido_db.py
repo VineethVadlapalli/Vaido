@@ -181,6 +181,8 @@ class VaidoDB:
         # Phase 6: what the strip's QR label said; billing-import rows already applied
         self.ensure_columns("medicines", {"batch": "TEXT", "expiry": "TEXT", "manufacturer": "TEXT"})
         self.ensure_columns("refill_orders", {"source": "TEXT NOT NULL DEFAULT 'call'"})
+        # Phase 8: demo data. Simulated patients remember how far their history has been written.
+        self.ensure_columns("patients", {"sim_until": "TEXT"})
         self.seed_base()
 
     @contextmanager
