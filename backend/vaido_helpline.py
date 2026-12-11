@@ -142,6 +142,17 @@ INTENT_WORDS = {
                  "ನನ್ನ ಮಾತ್ರೆ", "ಯಾವ ಮಾತ್ರೆ", "ಯಾವಾಗ ತೆಗೆದುಕೊಳ್ಳ", "ಎಷ್ಟು ಮಾತ್ರೆ"],
 }
 INTENT_ORDER = ["stop_calls", "change", "pharmacist", "delivery", "refill", "schedule"]
+# Reading her schedule is the only answer the helpline gives, so it must be a plain "when do I take my medicines".
+# Anything about amount, a mistake, forgetting, mixing with another medicine or food, or "what if" goes to the
+# pharmacist instead (found by our own probe on 12 Dec: "can I take two of my tablets?" was read her schedule).
+NOT_JUST_SCHEDULE = [
+    " more ", " two ", " 2 ", "twice", "double", " half", "extra", "mistake", "forgot", "forget", "missed", " miss ",
+    " with ", "together", " along", "another", " other ", "dolo", "paracetamol", "crocin", " skip", " if ", "instead",
+    "ఎక్కువ", "రెండు", "సగం", "మర్చిపో", "పొరపాటు", "తో ", "కలిపి", "ఇంకో", "వేరే", "అయితే", "ఏమవుతుంది", "బదులు",
+    "ज़्यादा", "ज्यादा", " दो ", "दोबारा", "दुबारा", "भूल", "गलती", "ग़लती", "साथ", "दूसरी", "अगर", "बजाय",
+    "zyada", "jyada", "saath", "bhool",
+    "ಜಾಸ್ತಿ", "ಹೆಚ್ಚು", "ಎರಡು", "ಮರೆತ", "ಜೊತೆ", "ಬೇರೆ", "ತಪ್ಪಾಗಿ", "ಬದಲು",
+]
 INTENT_LABELS = {"problem": "a problem or symptom: sent to the pharmacist", "stop_calls": "stop the calls: told to press 9",
                  "change": "a question about changing medicines: sent to the pharmacist",
                  "pharmacist": "talk to the pharmacist", "delivery": "send the medicines home",
@@ -160,6 +171,8 @@ def intent(text: str, use_llm: bool = False) -> dict:
         return {"intent": "problem", "source": "keywords"}
     for name in INTENT_ORDER:
         if any(w in t for w in INTENT_WORDS[name]):
+            if name == "schedule" and any(w in t for w in NOT_JUST_SCHEDULE):
+                return {"intent": "change", "source": "keywords"}   # when in doubt, the pharmacist
             return {"intent": name, "source": "keywords"}
     if use_llm:   # the model only sorts; whatever it says, Vaido's answer is still a template or the pharmacist
         cat = vaido_reply.classify(text, True)["category"]

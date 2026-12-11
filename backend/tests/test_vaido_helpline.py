@@ -321,3 +321,37 @@ def test_no_missed_call_while_a_reminder_call_is_ringing_her():
     r = client.post(f"/api/phone/{pid}/missed-call")
     assert r.status_code == 409 and r.json()["error"] == "line_busy" and r.json()["call_type"] == "refill_due"
     client.post("/api/clock", json={"action": "now"})
+
+
+# ---------------------------------------------------------------- probe, 12 Dec: questions that must reach the pharmacist
+# Each one used to be answered by reading her schedule. Reading the schedule is not advice, but the pharmacist never
+# heard the question. Now anything beyond a plain "when do I take my medicines" goes to the pharmacist.
+
+@pytest.mark.parametrize("said", [
+    "నా మాత్రలు ఎక్కువ వేసుకుంటే ఏమవుతుంది?",       # what happens if I take more of my tablets?
+    "నా మందులు రెండు వేసుకోవచ్చా?",                 # can I take two of my medicines?
+    "నా మందులు పాలతో వేసుకోవచ్చా?",                 # with milk?
+    "నా BP మాత్ర రాత్రికి బదులు ఉదయం వేసుకోవచ్చా?",  # morning instead of night?
+    "मेरी दवा ज़्यादा ले लूँ?",                        # should I take more of my medicine?
+    "मेरी दवा भूल गई, अब दो ले लूँ?",                  # forgot, take two now?
+    "शुगर कम है, मेरी दवा कब लेनी है?",                 # sugar is low, when do I take my medicine?
+    "ನನ್ನ ಮಾತ್ರೆ ಎರಡು ತೆಗೆದುಕೊಳ್ಳಬಹುದಾ?",              # can I take two of my tablets?
+    "I forgot my tablet, can I take two today?",
+    "Can I take my medicines with Dolo?",
+    "My sugar is low, when should I take my tablets?",
+    "I took my tablets twice by mistake",
+    "What if I take my tablets after the walk?",
+])
+def test_a_question_beyond_the_plain_schedule_goes_to_the_pharmacist(said):
+    assert vaido_helpline.intent(said)["intent"] in ("change", "problem", "pharmacist", "unclear")
+
+
+@pytest.mark.parametrize("said", ["నా మందులు ఎప్పుడు వేసుకోవాలి?", "when do I take my tablets", "मेरी दवा कब लेनी है",
+                                  "ನನ್ನ ಮಾತ್ರೆ ಯಾವಾಗ ತೆಗೆದುಕೊಳ್ಳಬೇಕು?", "Which tablet is for sugar?"])
+def test_a_plain_schedule_question_still_hears_the_schedule(said):
+    assert vaido_helpline.intent(said)["intent"] == "schedule"
+
+
+@pytest.mark.parametrize("said", ["my sugar is low", "షుగర్ తగ్గింది", "शुगर कम है", "BP is high today", "ಬಿಪಿ ಜಾಸ್ತಿ ಆಗಿದೆ"])
+def test_low_or_high_sugar_or_bp_is_a_problem(said):
+    assert vaido_helpline.intent(said)["intent"] == "problem"
