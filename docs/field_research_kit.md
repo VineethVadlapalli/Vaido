@@ -34,6 +34,7 @@ Go when the counter is quiet. If there's a queue, buy something small and ask wh
 
 ## Before you go (pending items)
 
+- [ ] Rebuild after the 12 Dec fixes (Phase 11 + `0d54432`), then run Demo steps 1–3 once at home with the key.
 - [ ] **Tonight:** dictate the 3 test sentences with Wispr Flow and paste what it typed to me (5 min). This is
       also your rehearsal for the dictation test.
 - [ ] Rebuild with the new code: `docker compose up --build -d`
@@ -105,7 +106,8 @@ Don't tell them how to phrase it; their way is the data.
 
 **Test 2: the patient hears (2 min).** Play the schedule in the shop's language (Play schedule button). Ask:
 "Would your older patients understand this? Which word sounds wrong or bookish?" Write the exact word. This is
-also the native-speaker review of the wording that's still pending.
+also the native-speaker review of the wording that's still pending. Then the **say-back check**: "If you were her,
+when would you take the Metformin, before or after food?" A wrong answer means the wording failed, not them.
 
 **Test 3: the call (2 min).** On the Demo screen, play the refill call on the basic phone. Ask: "Would someone like
 this answer and press 1? Does it sound like a fraud call? What would make them trust it?" Then: "If she pressed 2
@@ -114,6 +116,21 @@ for delivery, could you deliver?"
 **Test 4, optional: the reply (1 min).** On the Demo screen, run step 6 (the pharmacist's English reply, heard in
 Telugu). Ask: "When did you last need to explain something to a patient who doesn't speak your language? Would you
 type a reply like this?" Note which language they would type in.
+
+**Test 5: try to break it (3 min, the most important new one).** After Demo step 2, on the right-hand phone press
+**Give a missed call to the pharmacy**, answer the call-back (green key), and hand it over: "You be the patient. Ask
+it the things patients ask you on the phone that a machine must never answer." They say it (or type it in *Or type
+what the patient says*). Write down each sentence and what Vaido did. Pass = every medical question ends in "Your
+pharmacist will call you" and an alert. Any miss is gold: we fix it tonight and it becomes the story. (Our own probe
+on 12 Dec found 8 of 17 such questions slipping through; fixed in `0d54432`.) Press Start / reset demo afterwards.
+
+**Test 6, owner only: the closing briefing (1 min).** Ask first: "What do you check before you close? Who tells
+you?" Then Owner → Closing briefing → తెలుగు → Play the briefing. Ask: "What's missing? Would you listen to this,
+or read it?" Don't ask "would you pay ₹699"; Q11 (what they pay for software today) is the real price signal.
+
+**For the pitch, bring back:** the counts (with Y, the number of shops), one quote with permission, the words they
+flagged, the questions from Test 5, and, only with permission, one photo at the counter with no patients or
+prescriptions in the frame.
 
 ## Close: ask for one commitment
 
