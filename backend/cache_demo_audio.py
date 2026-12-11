@@ -25,6 +25,8 @@ PATIENT_SAYS = "అవును"
 # Phase 10 (frontend/screens/demo.js ASK_TE and PHARMACIST_REPLY)
 ASK_TE = "నా మందులు ఎప్పుడు వేసుకోవాలి?"  # "When should I take my medicines?" on her call-back
 PHARMACIST_REPLY = "Please come to the shop tomorrow morning. I will check your BP. Bring your tablets with you."
+# Phase 11 (frontend/screens/demo.js NOTE_TE): her son's voice note, typed in the demo
+NOTE_TE = "అమ్మా, నేను సురేష్. మందులు సమయానికి వేసుకో. ఆదివారం ఫోన్ చేస్తాను."
 # Vaido's fixed English replies on that path (frontend/screens/counter.js; tests check they still match)
 COUNTER_FIXED = [
     "Confirmed 2 lines. Now the patient: name, mobile and language.",
@@ -51,7 +53,7 @@ def counter_replies(client, ok) -> tuple[list[str], dict]:
 
 
 def run_story(client) -> dict:
-    """Drive the 12 Demo-script steps through the API. -> {"spoken": [(text, lang)], "checks": {...}}."""
+    """Drive the 13 Demo-script steps through the API. -> {"spoken": [(text, lang)], "checks": {...}}."""
     spoken: list[tuple[str, str]] = []
     checks: dict = {}
 
@@ -133,11 +135,19 @@ def run_story(client) -> dict:
     checks["ask_intent"] = asked["intent"]
     ok(client.post(f"/api/calls/{cb['id']}/end", json={"answered": True, "duration_s": 30}))
 
-    # 4. +1 day: the day-after dose check, she presses 1
+    # 4. her son sends a voice note; the pharmacist approves it
+    ok(client.post(f"/api/family/{pid}/voice-note", data={"text": NOTE_TE}))
+    note = next(n for n in ok(client.get(f"/api/voice-notes?store_id={store_id}"))["notes"] if n["patient_id"] == pid)
+    checks["note_flags"] = note["flags"]
+    checks["note_status"] = ok(client.post(f"/api/voice-notes/{note['id']}/review",
+                                           json={"approve": True, "reviewed_by": "Ravi Kumar"}))["status"]
+
+    # 5. +1 day: the day-after dose check plays his note after naming the pharmacy, she presses 1
     ok(client.post("/api/clock", json={"action": "days", "days": 1}))
     c3 = ring(f"/api/phone/{pid}")
     checks["step3_type"] = c3["type"]
     call_flow(c3, "te", ["1"])
+    checks["note_played"] = (NOTE_TE, "te") in spoken
 
     # 5. +6 days: weekly dose check, she presses 2 and says she feels dizzy -> pharmacist alert
     ok(client.post("/api/clock", json={"action": "days", "days": 6}))
@@ -190,8 +200,12 @@ def run_story(client) -> dict:
     if fam_call:
         call_flow(fam_call, lak["family"]["language"], ["2"])
 
-    # 12. owner dashboard
+    # 13. owner dashboard: the closing briefing in Telugu and the payback card
     owner = ok(client.get("/api/owner/summary"))
+    brief = ok(client.get("/api/owner/briefing?lang=te"))
+    say(brief["lines"], "te")
+    checks["briefing"] = brief["lines"]
+    checks["payback"] = owner["payback"]
     checks["step10_headline"] = owner["headline_rs"]
     checks["patients"] = seeded["patients"]
     seen, uniq = set(), []

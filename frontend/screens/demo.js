@@ -14,6 +14,8 @@ const PATIENT_SAYS = 'అవును';  // "yes", when Vaido asks her consent i
 // Phase 10 (keep in step with backend/cache_demo_audio.py)
 const ASK_TE = 'నా మందులు ఎప్పుడు వేసుకోవాలి?';  // "When should I take my medicines?" on her call-back
 const PHARMACIST_REPLY = 'Please come to the shop tomorrow morning. I will check your BP. Bring your tablets with you.';
+// Phase 11: her son's voice note (typed here, so the demo never fakes his voice; a real one is recorded on his phone)
+const NOTE_TE = 'అమ్మా, నేను సురేష్. మందులు సమయానికి వేసుకో. ఆదివారం ఫోన్ చేస్తాను.';
 
 App.register('demo', {
   staff: true,
@@ -32,7 +34,8 @@ App.register('demo', {
       { title: 'The pharmacist speaks, Vaido fills the form', sub: 'English + Telugu, read back, "confirm". No typing.', left: 'counter', run: speakStep },
       { title: '"Tell the patient": consent and schedule in Telugu', sub: 'She says అవును, hears her schedule, "enrol"', left: 'counter', run: enrolStep },
       { title: 'She forgets: a missed call, and she asks in Telugu', sub: 'Vaido calls back and reads only her confirmed schedule', left: 'inbox', run: askStep },
-      { title: '+1 day: dose-check call, she presses 1', sub: 'Named pharmacy and pharmacist, under 45 s', left: 'inbox', run: () => call({ action: 'days', days: 1 }, { keys: ['1'] }) },
+      { title: 'Her son sends a voice note; the pharmacist approves it', sub: 'A greeting only. It plays on her dose-check calls', left: 'family', run: noteStep },
+      { title: '+1 day: dose-check call with her son\'s note, she presses 1', sub: 'The pharmacy is named first, then his words', left: 'inbox', run: () => call({ action: 'days', days: 1 }, { keys: ['1'] }) },
       { title: '+6 days: she presses 2, says she feels dizzy', sub: 'An alert lands in the pharmacist\'s inbox', left: 'inbox', run: () => call({ action: 'days', days: 6 }, { keys: ['2'], reply: DIZZY_TE }) },
       { title: 'The pharmacist replies in English; she hears Telugu', sub: 'Back-translation checked before it is sent', left: 'inbox', run: replyStep },
       { title: 'Refill date: refill call, she presses 1', sub: 'The order appears in the pickup queue', left: 'pickups', run: () => call({ action: 'next_call', patient_id: story.lakshmamma.id, call_type: 'refill_due' }, { keys: ['1'] }) },
@@ -40,7 +43,7 @@ App.register('demo', {
       { title: 'She collects it', sub: 'A refill kept, counted in rupees', left: 'pickups', run: collectStep },
       { title: 'Ramesh: antibiotic last-day call in Kannada', sub: 'Take exactly as prescribed, for 5 days', left: 'inbox', run: rameshStep },
       { title: 'She misses two calls: her son gets a family alert', sub: 'He presses 2: the pharmacist will call him', left: 'inbox', run: familyStep },
-      { title: 'Owner dashboard', sub: 'Refills Vaido brought back, in rupees', left: 'owner', run: () => {} },
+      { title: 'Owner: closing briefing in Telugu, and the payback', sub: 'Refills brought back in rupees, against the plan price', left: 'owner', run: ownerStep },
     ];
 
     root.innerHTML = `
@@ -63,6 +66,7 @@ App.register('demo', {
             <button class="chip-btn" data-left="counter">${I('counter', 18)} Counter</button>
             <button class="chip-btn" data-left="inbox">${I('bell', 18)} Alerts</button>
             <button class="chip-btn" data-left="pickups">${I('store', 18)} Pickups</button>
+            <button class="chip-btn" data-left="family">${I('users', 18)} Family</button>
             <button class="chip-btn" data-left="owner">${I('chart', 18)} Owner</button>
           </div>
           <div id="demoLeft"></div>
@@ -174,6 +178,19 @@ App.register('demo', {
       await window.CounterDemo.voice('enrol');
       if (!window.CounterDemo.state().done) throw new Error('enrolment');
       await phone.select(story.lakshmamma.id);
+    }
+    async function noteStep() {
+      try { localStorage.setItem('vaido.family', String(story.lakshmamma.id)); } catch (e) { /* ok */ }
+      await left('family');
+      await window.FamilyDemo.note(NOTE_TE);
+      await wait(1200);
+      await left('inbox');
+      await window.InboxDemo.approveNote(story.lakshmamma.id);
+      await wait(1200);
+    }
+    async function ownerStep() {
+      if (!window.OwnerDemo || window.OwnerDemo.epoch !== epoch) await left('owner');
+      await window.OwnerDemo.brief('te');
     }
     async function askStep() {
       const done = phone.autopilot({ ask: ASK_TE, hangup: true });

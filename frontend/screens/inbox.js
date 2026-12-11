@@ -17,6 +17,7 @@ App.register('inbox', {
         <h1>Alerts</h1>
         <p>Patients who pressed 2, left a message, or did not answer twice. Call them back from the counter phone.</p>
       </div></div>
+      <div id="vnotes"></div>
       <div class="filters" role="group" aria-label="Filter">
         <button class="chip-btn on" data-f="open">Needs a call <b class="n-open"></b></button>
         <button class="chip-btn" data-f="all">All alerts</button>
@@ -156,9 +157,56 @@ App.register('inbox', {
       root.querySelectorAll('.filters [data-f]').forEach(x => x.classList.toggle('on', x === b));
       draw();
     }));
-    const iv = setInterval(() => (alive() ? draw() : clearInterval(iv)), 4000);
+    const iv = setInterval(() => (alive() ? (draw(), drawNotes()) : clearInterval(iv)), 4000);
+    // Phase 11: a family member's voice note plays on her dose-check calls only after the pharmacist approves its words
+    async function drawNotes() {
+      const d = await api(`/api/voice-notes?store_id=${store.id}`);
+      if (!alive()) return;
+      const host = root.querySelector('#vnotes');
+      const key = JSON.stringify(d.notes.map(n => n.id));
+      if (host.dataset.key === key) return;   // unchanged: keep focus where it is
+      host.dataset.key = key;
+      host.innerHTML = d.notes.length ? `<section class="card vn-card"><div class="card-h"><span class="ri-sm">${I('mic', 18)}</span>
+          <h2>Family voice notes to approve</h2>
+          <span class="aside">Approve a greeting only. Your words and the doctor's stay the only instructions.</span></div>
+        <div class="card-b">${d.notes.map(n => `<div class="vn" data-note="${n.id}">
+            <div class="vn-main"><p><b>${esc(n.family_name || 'Family')}</b>${n.relation ? ` (${esc(n.relation)})` : ''} for
+              <b>${esc(n.patient_name)}</b> <span class="badge neutral">${esc(LANG[n.language] || n.language)}</span></p>
+              <p class="vn-text" lang="${esc(n.language)}">${esc(n.text)}</p>
+              ${n.warnings.map(w => `<p class="rp-warn">${I('alert', 16)} ${esc(w)}</p>`).join('')}
+              <small>Plays on dose-check calls only, after Vaido has named the pharmacy.</small></div>
+            <div class="al-actions">
+              ${n.audio_url ? `<button class="btn quiet sm" data-vn="play" data-url="${esc(n.audio_url)}">${I('play', 16)} Listen</button>` : ''}
+              <button class="btn secondary sm" data-vn="reject">${I('x', 16)} Reject</button>
+              <button class="btn primary sm" data-vn="approve">${I('check', 16)} Approve</button></div>
+          </div>`).join('')}</div></section>` : '';
+    }
+    root.querySelector('#vnotes').addEventListener('click', async e => {
+      const b = e.target.closest('[data-vn]');
+      if (!b) return;
+      if (b.dataset.vn === 'play') { new Audio(b.dataset.url).play().catch(() => App.toast('Could not play the recording')); return; }
+      b.disabled = true;
+      const id = b.closest('[data-note]').dataset.note;
+      const ok = b.dataset.vn === 'approve';
+      await api(`/api/voice-notes/${id}/review`, { method: 'POST', body: { approve: ok, reviewed_by: store.pharmacist_name } });
+      App.toast(ok ? 'Approved: it plays on the next dose-check call' : 'Not approved: it will not play');
+      await drawNotes();
+    });
+    drawNotes();
     // Demo script: the pharmacist replies to the newest open alert of a patient, as if typed (or dictated with Flow)
-    window.InboxDemo = { epoch, async reply(patientId, text) {
+    window.InboxDemo = { epoch,
+    async approveNote(patientId) {
+      for (let i = 0; i < 20 && alive(); i++) {
+        await drawNotes();
+        const d = await api(`/api/voice-notes?store_id=${store.id}`);
+        const n = d.notes.find(x => x.patient_id === patientId);
+        const b = n && root.querySelector(`[data-note="${n.id}"] [data-vn="approve"]`);
+        if (b) { b.scrollIntoView({ block: 'center', behavior: 'smooth' }); await new Promise(r => setTimeout(r, 1800)); b.click(); return; }
+        await new Promise(r => setTimeout(r, 500));
+      }
+      throw new Error('no voice note to approve');
+    },
+    async reply(patientId, text) {
       const wait = ms => new Promise(r => setTimeout(r, ms));
       const d = await api(`/api/inbox?store_id=${store.id}&status=open`);
       const a = d.alerts.find(x => x.patient_id === patientId && !x.from_family);

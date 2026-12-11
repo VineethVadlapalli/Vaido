@@ -386,10 +386,17 @@ def answer(call_id: int):
                 "menu": i18n.v("menu_family", fam["language"]),
                 "english": {"say": vaido_family.opening(patient, call, "en"), "menu": i18n.v("menu_family", "en")}}
     say = opening(patient, call)
+    english = opening({**patient, "language": "en"}, call)
+    from . import vaido_voicenote
+    note = vaido_voicenote.for_call(call, patient)
+    if note:   # after Vaido has named the pharmacy: "A message from your son Suresh:" and his words
+        say = [say[0], note["intro"], note["text"], *say[1:]]
+        english = [english[0], note["intro_en"], note["text"], *english[1:]]
+        note = {**note, "index": 2}
     return {**call_view({**call, "status": "answered"}), "say": say,
             "menu": menu(call["type"], patient["language"], patient),
-            "english": {"say": opening({**patient, "language": "en"}, call),
-                        "menu": menu(call["type"], "en", patient)}}
+            "voice_note": note,
+            "english": {"say": english, "menu": menu(call["type"], "en", patient)}}
 
 
 class KeyIn(BaseModel):

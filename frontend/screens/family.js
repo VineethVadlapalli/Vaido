@@ -87,20 +87,125 @@ App.register('family', {
             </aside>
           </div>`;
       host.querySelector('#famView').innerHTML = head + body;
+      drawNote(v).catch(() => {});
       host.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => {
         lang = b.dataset.lang;
         try { localStorage.setItem('vaido.family.lang', lang); } catch (x) { /* ok */ }
         draw();
       }));
-      if (!phoneMounted) {
+      if (!phoneMounted && host.querySelector('#famPhone')) {
         phoneMounted = true;
         VCall.mount(host.querySelector('#famPhone'), epoch, { family: pid });
       }
     }
+    // ---------------------------------------------------------------- Phase 11: a voice note for her calls
+    // The family member records (or types) a short greeting. The pharmacist approves its words; only then does it play
+    // on her dose-check calls. The card is built once per language so the 4-second refresh never wipes what is typed.
+    const N = { built: '', blob: null, secs: 0, rec: null };
+    async function drawNote(v) {
+      const box = host.querySelector('#famNote');
+      if (!box) return;
+      if (v.sharing !== 'shared') { box.innerHTML = ''; N.built = ''; return; }
+      const L = v.labels, l = v.lang, nl = v.contact.language || 'te';
+      if (N.built !== l) {
+        N.built = l;
+        box.innerHTML = `<section class="card vn-fam"><div class="card-h"><span class="ri-sm">${I('mic', 18)}</span>
+            <h2 lang="${l}">${esc(L.vnote_title)}</h2></div>
+          <div class="card-b">
+            <p class="hint flush" lang="${l}">${esc(L.vnote_hint)}</p>
+            <div class="vn-row">
+              <button type="button" class="btn secondary sm" id="vnRec">${I('mic', 16)} <span lang="${l}">${esc(L.vnote_record)}</span></button>
+              <span class="vn-clip" id="vnClip" hidden></span>
+            </div>
+            <label class="vn-l" for="vnText" lang="${l}">${esc(L.vnote_type)}</label>
+            <textarea id="vnText" class="v-input" rows="2" maxlength="140" lang="${esc(nl)}"></textarea>
+            <div class="vn-row"><button type="button" class="btn primary sm" id="vnSend">${I('arrowRight', 16)} <span lang="${l}">${esc(L.vnote_send)}</span></button>
+              <button type="button" class="btn quiet sm" id="vnDel" hidden><span lang="${l}">${esc(L.vnote_delete)}</span></button></div>
+            <div id="vnStatus" class="vn-status" aria-live="polite"></div>
+          </div></section>`;
+        box.querySelector('#vnRec').addEventListener('click', () => (N.rec ? N.rec.stop() : record(L, l)));
+        box.querySelector('#vnSend').addEventListener('click', () => sendNote());
+        box.querySelector('#vnDel').addEventListener('click', async () => {
+          await api(`/api/family/${pid}/voice-note`, { method: 'DELETE' });
+          N.labels = L; await noteStatus();
+        });
+      }
+      N.labels = L; N.lang = l;
+      await noteStatus();
+    }
+    async function noteStatus() {
+      const st = await api(`/api/family/${pid}/voice-note`);
+      const box = host.querySelector('#famNote');
+      if (!box || !App.alive(epoch) || !N.labels) return;
+      const L = N.labels, l = N.lang, n = st.latest, p = st.playing;
+      const line = (cls, icon, text, note) => `<p class="vn-st ${cls}">${I(icon, 16)} <span lang="${l}">${esc(text)}</span></p>
+        ${note ? `<p class="vn-text" lang="${esc(note.language)}">${esc(note.text)}</p>` : ''}`;
+      let html = '';
+      if (n && n.status === 'pending') html += line('wait', 'clock', L.vnote_pending, n);
+      if (n && n.status === 'rejected') html += line('no', 'x', L.vnote_rejected, n);
+      if (p) html += line('ok', 'check', L.vnote_approved, p);
+      const out = box.querySelector('#vnStatus');
+      if (out.dataset.html !== html) { out.innerHTML = html; out.dataset.html = html; }
+      box.querySelector('#vnDel').hidden = !(p || (n && n.status === 'pending'));
+    }
+    async function record(L, l) {
+      if (!navigator.mediaDevices || !window.MediaRecorder) { App.toast('Recording is not available here: type the words instead'); return; }
+      let stream;
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+      catch (e) { App.toast('Microphone not allowed: type the words instead'); return; }
+      const chunks = [], btn = host.querySelector('#vnRec'), started = Date.now();
+      const mr = new MediaRecorder(stream);
+      N.rec = mr;
+      btn.classList.add('rec');
+      btn.innerHTML = `${I('x', 16)} <span lang="${l}">${esc(L.vnote_stop)}</span> <b class="vn-secs">0 s</b>`;
+      const tick = setInterval(() => {
+        const s = Math.floor((Date.now() - started) / 1000);
+        const b = btn.querySelector('.vn-secs'); if (b) b.textContent = `${s} s`;
+        if (s >= 10) mr.stop();   // 10 seconds at most
+      }, 250);
+      mr.ondataavailable = e => e.data.size && chunks.push(e.data);
+      mr.onstop = () => {
+        clearInterval(tick); stream.getTracks().forEach(t => t.stop());
+        N.rec = null; N.blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' }); N.secs = Math.min(10, Math.round((Date.now() - started) / 1000));
+        btn.classList.remove('rec');
+        btn.innerHTML = `${I('mic', 16)} <span lang="${l}">${esc(L.vnote_record)}</span>`;
+        const clip = host.querySelector('#vnClip');
+        clip.hidden = false;
+        clip.innerHTML = `${I('volume', 16)} ${N.secs} s <button type="button" class="btn quiet sm" id="vnPlay">${I('play', 14)} Play</button>`;
+        clip.querySelector('#vnPlay').addEventListener('click', () => new Audio(URL.createObjectURL(N.blob)).play());
+      };
+      mr.start();
+    }
+    async function sendNote(text) {
+      const box = host.querySelector('#famNote');
+      const t = text != null ? text : box.querySelector('#vnText').value.trim();
+      if (!t && !N.blob) { App.toast('Record a note or type its words first'); return; }
+      const fd = new FormData();
+      fd.append('text', t);
+      if (N.blob) fd.append('audio', N.blob, 'note.webm');
+      try { await api(`/api/family/${pid}/voice-note`, { method: 'POST', body: fd }); }
+      catch (e) { App.toast((e.data && e.data.message) || 'Could not send the note'); return; }
+      N.blob = null; box.querySelector('#vnText').value = ''; box.querySelector('#vnClip').hidden = true;
+      App.toast('Sent to the pharmacist for approval');
+      await noteStatus();
+    }
+    window.FamilyDemo = { epoch, async note(text) {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      for (let i = 0; i < 20 && !host.querySelector('#vnText'); i++) await wait(250);
+      const ta = host.querySelector('#vnText');
+      if (!ta) throw new Error('voice note card not shown');
+      ta.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      for (let i = 0; i <= text.length; i += 3) { if (!App.alive(epoch)) return; ta.value = text.slice(0, i); await wait(30); }
+      ta.value = text;
+      await wait(700);
+      await sendNote(text);
+    } };
+
     host.innerHTML = `<div id="famView"><div class="loading"><span class="spinner"></span></div></div>
-      <h2 class="sec-h">${I('phone', 20)} Family member's phone <span class="badge neutral">Simulated</span></h2>
+      <div id="famNote"></div>
+      ${root.closest('.demo-left') ? '' : `<h2 class="sec-h">${I('phone', 20)} Family member's phone <span class="badge neutral">Simulated</span></h2>
       <p class="hint">A basic phone. It rings only when Vaido raises a family alert, in the family member's language.</p>
-      <div id="famPhone"></div>`;
+      <div id="famPhone"></div>`}`;
     await draw();
     const timer = setInterval(() => (App.alive(epoch) ? draw().catch(() => {}) : clearInterval(timer)), 4000);
     window.addEventListener('vaido:clock', () => App.alive(epoch) && draw().catch(() => {}));

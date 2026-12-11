@@ -143,6 +143,22 @@ CREATE TABLE IF NOT EXISTS family_contacts (
     phone TEXT NOT NULL,
     language TEXT NOT NULL DEFAULT 'en'
 );
+-- Phase 11: a family member's short greeting, played on dose-check calls only after the pharmacist approves it
+CREATE TABLE IF NOT EXISTS family_voice_notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    patient_id INTEGER NOT NULL REFERENCES patients(id),
+    family_contact_id INTEGER REFERENCES family_contacts(id),
+    text TEXT NOT NULL,
+    language TEXT NOT NULL DEFAULT 'en',
+    audio_path TEXT,
+    status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'approved', 'rejected', 'replaced', 'deleted')),
+    flags TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL,
+    reviewed_by TEXT,
+    reviewed_at TEXT,
+    played_count INTEGER NOT NULL DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS family_notices (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     patient_id INTEGER NOT NULL REFERENCES patients(id),

@@ -560,6 +560,76 @@ VAIDO = {
         "hi": "समझ गए हों तो 1 दबाइए. फिर से सुनने के लिए 3 दबाइए. फ़ार्मासिस्ट से बात करनी हो तो 4 दबाइए.",
         "kn": "ಅರ್ಥವಾದರೆ 1 ಒತ್ತಿ. ಮತ್ತೆ ಕೇಳಲು 3 ಒತ್ತಿ. ಫಾರ್ಮಸಿಸ್ಟ್ ಜೊತೆ ಮಾತನಾಡಲು 4 ಒತ್ತಿ.",
     },
+    # ---- Phase 11: the owner's closing briefing (numbers only, no patient names) and the family voice note intro
+    "brief_open": {
+        "en": "Good evening. This is today's Vaido briefing for {scope}.",
+        "te": "శుభ సాయంత్రం. {scope} కోసం ఈ రోజు Vaido సమాచారం.",
+        "hi": "शुभ संध्या. {scope} के लिए आज की Vaido जानकारी.",
+        "kn": "ಶುಭ ಸಂಜೆ. {scope} ಗಾಗಿ ಇಂದಿನ Vaido ಮಾಹಿತಿ.",
+    },
+    "brief_callbacks": {
+        "en": "Patients waiting for your call back: {n}.",
+        "te": "మీ కాల్ కోసం ఎదురుచూస్తున్న రోగులు: {n}.",
+        "hi": "आपकी कॉल का इंतज़ार कर रहे मरीज़: {n}.",
+        "kn": "ನಿಮ್ಮ ಕರೆಗಾಗಿ ಕಾಯುತ್ತಿರುವ ರೋಗಿಗಳು: {n}.",
+    },
+    "brief_to_pack": {
+        "en": "Refills to pack: {n}.",
+        "te": "ప్యాక్ చేయవలసిన రీఫిల్స్: {n}.",
+        "hi": "पैक करने वाले रीफ़िल: {n}.",
+        "kn": "ಪ್ಯಾಕ್ ಮಾಡಬೇಕಾದ ರೀಫಿಲ್‌ಗಳು: {n}.",
+    },
+    "brief_to_collect": {
+        "en": "Packed and waiting to be collected: {n}.",
+        "te": "సిద్ధంగా ఉండి, ఇంకా తీసుకెళ్లనివి: {n}.",
+        "hi": "तैयार हैं, लेने आना बाकी है: {n}.",
+        "kn": "ಸಿದ್ಧವಾಗಿವೆ, ಇನ್ನೂ ತೆಗೆದುಕೊಂಡು ಹೋಗದವು: {n}.",
+    },
+    "brief_due": {
+        "en": "Patients whose medicines run out tomorrow: {n}.",
+        "te": "రేపు మందులు అయిపోయే రోగులు: {n}.",
+        "hi": "कल जिनकी दवा ख़त्म हो रही है, ऐसे मरीज़: {n}.",
+        "kn": "ನಾಳೆ ಔಷಧಿ ಮುಗಿಯುವ ರೋಗಿಗಳು: {n}.",
+    },
+    "brief_kept": {
+        "en": "Refills Vaido brought back this week: {rs} rupees.",
+        "te": "ఈ వారం Vaido తిరిగి తెచ్చిన రీఫిల్స్: {rs} రూపాయలు.",
+        "hi": "इस हफ़्ते Vaido से वापस आए रीफ़िल: {rs} रुपये.",
+        "kn": "ಈ ವಾರ Vaido ಮರಳಿ ತಂದ ರೀಫಿಲ್‌ಗಳು: {rs} ರೂಪಾಯಿ.",
+    },
+    "brief_lost": {
+        "en": "Refills lost this week: {rs} rupees.",
+        "te": "ఈ వారం కోల్పోయిన రీఫిల్స్: {rs} రూపాయలు.",
+        "hi": "इस हफ़्ते छूटे रीफ़िल: {rs} रुपये.",
+        "kn": "ಈ ವಾರ ಕಳೆದುಹೋದ ರೀಫಿಲ್‌ಗಳು: {rs} ರೂಪಾಯಿ.",
+    },
+    "brief_close": {
+        "en": "That is all for today. Good night.",
+        "te": "ఈ రోజుకు ఇంతే. శుభ రాత్రి.",
+        "hi": "आज के लिए बस इतना. शुभ रात्रि.",
+        "kn": "ಇಂದಿಗೆ ಇಷ್ಟೇ. ಶುಭ ರಾತ್ರಿ.",
+    },
+    "vnote_intro": {
+        "en": "A message from your {relation} {who}:",
+        "te": "మీ {relation} {who} నుండి ఒక సందేశం:",
+        "hi": "आपके लिए {relation} {who} का संदेश:",
+        "kn": "ನಿಮ್ಮ {relation} {who} ಅವರಿಂದ ಒಂದು ಸಂದೇಶ:",
+    },
+    "vnote_intro_plain": {
+        "en": "A message from {who}:",
+        "te": "{who} నుండి మీకు ఒక సందేశం:",
+        "hi": "आपके लिए {who} का संदेश:",
+        "kn": "{who} ಅವರಿಂದ ನಿಮಗೆ ಒಂದು ಸಂದೇಶ:",
+    },
+    # relation words as they sit inside vnote_intro (Hindi in the oblique form: "बेटे सुरेश का")
+    "rel_son": {"en": "son", "te": "కొడుకు", "hi": "बेटे", "kn": "ಮಗ"},
+    "rel_daughter": {"en": "daughter", "te": "కూతురు", "hi": "बेटी", "kn": "ಮಗಳು"},
+    "rel_wife": {"en": "wife", "te": "భార్య", "hi": "पत्नी", "kn": "ಹೆಂಡತಿ"},
+    "rel_husband": {"en": "husband", "te": "భర్త", "hi": "पति", "kn": "ಗಂಡ"},
+    "rel_brother": {"en": "brother", "te": "సోదరుడు", "hi": "भाई", "kn": "ಸಹೋದರ"},
+    "rel_sister": {"en": "sister", "te": "సోదరి", "hi": "बहन", "kn": "ಸಹೋದರಿ"},
+    "rel_grandson": {"en": "grandson", "te": "మనవడు", "hi": "पोते", "kn": "ಮೊಮ್ಮಗ"},
+    "rel_granddaughter": {"en": "granddaughter", "te": "మనవరాలు", "hi": "पोती", "kn": "ಮೊಮ್ಮಗಳು"},
     # ---- Phase 5: family alerts. Spoken to the family member, in the family member's language.
     # No medicine name, no disease name, no advice: only what happened and that the pharmacist will call.
     "family_call_open": {
@@ -659,6 +729,34 @@ FAMILY_UI = {
                               "hi": "फ़ार्मासिस्ट से कॉल करने को कहा", "kn": "ಫಾರ್ಮಸಿಸ್ಟ್ ಕರೆ ಮಾಡಲು ಕೇಳಿದರು"},
     "pharmacist_will_call": {"en": "The pharmacist will call {patient}.", "te": "ఫార్మసిస్ట్ {patient} గారికి కాల్ చేస్తారు.",
                              "hi": "फ़ार्मासिस्ट {patient} जी को कॉल करेंगे.", "kn": "ಫಾರ್ಮಸಿಸ್ಟ್ {patient} ಅವರಿಗೆ ಕರೆ ಮಾಡುತ್ತಾರೆ."},
+    # Phase 11: the family voice note
+    "vnote_title": {"en": "A voice note for {patient}", "te": "{patient} గారికి ఒక వాయిస్ నోట్",
+                    "hi": "{patient} जी के लिए वॉइस नोट", "kn": "{patient} ಅವರಿಗೆ ಒಂದು ವಾಯ್ಸ್ ನೋಟ್"},
+    "vnote_hint": {"en": "A short greeting, up to 10 seconds, that plays on {patient}'s medicine calls. The pharmacist "
+                         "approves it first. Please don't give medicine instructions.",
+                   "te": "{patient} గారి మందుల కాల్స్‌లో వినిపించే చిన్న పలకరింపు, 10 సెకన్ల వరకు. ముందుగా ఫార్మసిస్ట్ "
+                         "ఆమోదిస్తారు. దయచేసి మందుల సూచనలు ఇవ్వకండి.",
+                   "hi": "{patient} जी की दवा वाली कॉल पर चलने वाला छोटा सा संदेश, 10 सेकंड तक. पहले फ़ार्मासिस्ट इसे "
+                         "मंज़ूर करेंगे. कृपया दवा के बारे में निर्देश न दें.",
+                   "kn": "{patient} ಅವರ ಔಷಧಿ ಕರೆಗಳಲ್ಲಿ ಕೇಳಿಸುವ ಚಿಕ್ಕ ಶುಭಾಶಯ, 10 ಸೆಕೆಂಡುಗಳವರೆಗೆ. ಮೊದಲು ಫಾರ್ಮಸಿಸ್ಟ್ "
+                         "ಒಪ್ಪಿಗೆ ನೀಡುತ್ತಾರೆ. ದಯವಿಟ್ಟು ಔಷಧಿ ಸೂಚನೆಗಳನ್ನು ನೀಡಬೇಡಿ."},
+    "vnote_record": {"en": "Record", "te": "రికార్డ్ చేయండి", "hi": "रिकॉर्ड करें", "kn": "ರೆಕಾರ್ಡ್ ಮಾಡಿ"},
+    "vnote_stop": {"en": "Stop", "te": "ఆపండి", "hi": "रोकें", "kn": "ನಿಲ್ಲಿಸಿ"},
+    "vnote_type": {"en": "The words of your note", "te": "మీ నోట్‌లోని మాటలు", "hi": "आपके नोट के शब्द",
+                   "kn": "ನಿಮ್ಮ ನೋಟ್‌ನ ಮಾತುಗಳು"},
+    "vnote_send": {"en": "Send for approval", "te": "ఆమోదానికి పంపండి", "hi": "मंज़ूरी के लिए भेजें",
+                   "kn": "ಒಪ್ಪಿಗೆಗೆ ಕಳುಹಿಸಿ"},
+    "vnote_pending": {"en": "Waiting for the pharmacist to approve", "te": "ఫార్మసిస్ట్ ఆమోదం కోసం వేచి ఉంది",
+                      "hi": "फ़ार्मासिस्ट की मंज़ूरी का इंतज़ार", "kn": "ಫಾರ್ಮಸಿಸ್ಟ್ ಒಪ್ಪಿಗೆಗಾಗಿ ಕಾಯುತ್ತಿದೆ"},
+    "vnote_approved": {"en": "Approved: plays on {patient}'s medicine calls",
+                       "te": "ఆమోదించారు: {patient} గారి మందుల కాల్స్‌లో వినిపిస్తుంది",
+                       "hi": "मंज़ूर: {patient} जी की दवा वाली कॉल पर चलेगा",
+                       "kn": "ಒಪ್ಪಿಗೆ ಸಿಕ್ಕಿದೆ: {patient} ಅವರ ಔಷಧಿ ಕರೆಗಳಲ್ಲಿ ಕೇಳಿಸುತ್ತದೆ"},
+    "vnote_rejected": {"en": "Not approved. You can record a new one.", "te": "ఆమోదించలేదు. కొత్తది రికార్డ్ చేయవచ్చు.",
+                       "hi": "मंज़ूर नहीं हुआ. आप नया रिकॉर्ड कर सकते हैं.",
+                       "kn": "ಒಪ್ಪಿಗೆ ಸಿಕ್ಕಿಲ್ಲ. ನೀವು ಹೊಸದನ್ನು ರೆಕಾರ್ಡ್ ಮಾಡಬಹುದು."},
+    "vnote_delete": {"en": "Delete my voice note", "te": "నా వాయిస్ నోట్ తొలగించండి", "hi": "मेरा वॉइस नोट हटाएँ",
+                     "kn": "ನನ್ನ ವಾಯ್ಸ್ ನೋಟ್ ಅಳಿಸಿ"},
 }
 
 

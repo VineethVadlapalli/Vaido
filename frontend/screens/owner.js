@@ -1,4 +1,6 @@
 /* Owner dashboard (Phase 6): the chain view, built for 1-30 stores.
+   Phase 11: the closing briefing (numbers only, spoken in the owner's language) and the payback card (margin on
+   refills brought back vs the planned price; price and margin are labelled as assumptions).
    Headline: refills Vaido brought back this month. Eight cards, a weekly chart (plain SVG), a per-store table,
    the stock forecast the owner orders from, and the billing-export import that marks refills collected. */
 App.register('owner', {
@@ -10,6 +12,57 @@ App.register('owner', {
     const rs = n => '₹' + Math.round(n || 0).toLocaleString('en-IN');
     const pc = n => (n == null ? '–' : n + '%');
     let storeId = +(localStorage.getItem('vaido.owner.store') || 0) || null;
+    let bLang = localStorage.getItem('vaido.owner.lang') || 'te';
+    const BL = [['te', 'తెలుగు'], ['kn', 'ಕನ್ನಡ'], ['hi', 'हिन्दी'], ['en', 'English']];
+    let brief = null, playing = 0, speaking = false;   // playing: a counter, so Stop or a new Play cancels the old one
+
+    function briefCard(b) {
+      return `<section class="card brief-card"><div class="card-h"><span class="ri-sm">${I('volume', 18)}</span><h2>Closing briefing</h2>
+          <div class="seg-mini" role="group" aria-label="Briefing language">${BL.map(([id, label]) =>
+            `<button type="button" lang="${id}" data-blang="${id}" class="${id === bLang ? 'on' : ''}">${label}</button>`).join('')}</div></div>
+        <div class="card-b">
+          <p class="hint flush">What is waiting, said aloud at closing time in your language. Numbers only, no patient names.</p>
+          <ol class="brief-lines" lang="${esc(b.lang)}">${b.lines.map((l, i) => `<li data-bl="${i}">${esc(l)}</li>`).join('')}</ol>
+          ${b.lang !== 'en' ? `<details class="brief-en"><summary>In English</summary><p>${esc(b.english.join(' '))}</p></details>` : ''}
+          <button type="button" class="btn primary sm" id="briefPlay">${speaking ? `${I('x', 16)} Stop` : `${I('play', 16)} Play the briefing`}</button>
+        </div></section>`;
+    }
+    function payCard(p, month) {
+      const many = p.stores > 1;
+      return `<section class="card pay-card"><div class="card-h"><span class="ri-sm">${I('rupee', 18)}</span><h2>Does Vaido pay for itself?</h2>
+          <span class="aside">${esc(month)}</span></div>
+        <div class="card-b">
+          <dl class="pay">
+            <div><dt>Refills Vaido brought back</dt><dd>${rs(p.kept_month_rs)}</dd></div>
+            <div><dt>Pharmacy's margin on them (${p.margin_pct} %)</dt><dd>${rs(p.margin_rs)}</dd></div>
+            <div><dt>Vaido plan${many ? ` (${p.stores} stores × ${rs(p.plan_per_store_rs)})` : ''}</dt><dd>− ${rs(p.plan_rs)}</dd></div>
+            <div class="tot ${p.net_rs >= 0 ? 'up' : 'down'}"><dt>${p.net_rs >= 0 ? 'Left over after paying for Vaido' : 'Still short of paying for itself'}</dt>
+              <dd>${rs(Math.abs(p.net_rs))}</dd></div>
+          </dl>
+          <p class="pay-x">${p.multiple != null && p.multiple >= 1 ? `The margin is <b>${p.multiple.toFixed(1)}×</b> the plan. ` : ''}Break-even is about
+            <b>${p.break_even_patients}</b> enrolled patients${many ? ' across the stores' : ''}; ${many ? 'the chain has' : 'this store has'} <b>${p.patients}</b>.</p>
+          <p class="hint flush">${esc(p.assumption)} This counts one month's margin only: a patient who would have left for good is worth more.</p>
+        </div></section>`;
+    }
+    async function playBrief() {
+      const me = ++playing;
+      speaking = true;
+      const btn = root.querySelector('#briefPlay');
+      Voice.unlock();
+      if (btn) btn.innerHTML = `${I('x', 16)} Stop`;
+      const code = App.langCode(brief.lang);
+      for (let i = 0; i < brief.lines.length; i++) {
+        if (me !== playing || !App.alive(epoch)) break;
+        root.querySelectorAll('[data-bl]').forEach(li => li.classList.toggle('on', +li.dataset.bl === i));
+        await Voice.speak(brief.lines[i], code);
+      }
+      if (me === playing) {
+        speaking = false;
+        root.querySelectorAll('[data-bl]').forEach(li => li.classList.remove('on'));
+        const b = root.querySelector('#briefPlay');
+        if (b) b.innerHTML = `${I('play', 16)} Play the briefing`;
+      }
+    }
 
     function card(icon, label, value, sub, tone = '') {
       return `<div class="card kpi ${tone}"><span class="kpi-ic">${I(icon, 18)}</span>
@@ -38,8 +91,10 @@ App.register('owner', {
     }
 
     async function draw() {
-      const s = await api(`/api/owner/summary${storeId ? `?store_id=${storeId}` : ''}`);
+      const [s, b] = await Promise.all([api(`/api/owner/summary${storeId ? `?store_id=${storeId}` : ''}`),
+        api(`/api/owner/briefing?lang=${bLang}${storeId ? `&store_id=${storeId}` : ''}`)]);
       if (!App.alive(epoch)) return;
+      brief = b;
       const m = s.metrics, co = m.courses;
       const scope = storeId ? s.stores.find(x => x.id === storeId).town : `all ${s.stores.length} stores`;
       root.innerHTML = `
@@ -58,6 +113,7 @@ App.register('owner', {
             <p>${m.refills_kept_month} refill${m.refills_kept_month === 1 ? '' : 's'} collected in ${esc(s.month)} after a Vaido call or a matched bill.
               ${m.refills_lost ? `${rs(m.refills_lost_rs)} of refills were not collected (${m.refills_lost}).` : 'No refills lost.'}</p></div>
         </section>
+        <div class="own-grid own-p11">${briefCard(b)}${payCard(s.payback, s.month)}</div>
         <div class="kpis">
           ${card('users', 'Patients enrolled', m.patients, `${s.stores.length} stores`)}
           ${card('shield', 'Consent rate', pc(m.consent_rate), 'agreed to at least one kind of call')}
@@ -109,6 +165,15 @@ App.register('owner', {
         try { localStorage.setItem('vaido.owner.store', storeId || ''); } catch (e) { /* ok */ }
         draw();
       }));
+      root.querySelectorAll('[data-blang]').forEach(x => x.addEventListener('click', () => {
+        bLang = x.dataset.blang; playing++; speaking = false; Voice.stop();
+        try { localStorage.setItem('vaido.owner.lang', bLang); } catch (e) { /* ok */ }
+        draw();
+      }));
+      root.querySelector('#briefPlay').addEventListener('click', () => {
+        if (speaking) { playing++; speaking = false; Voice.stop(); draw(); return; }
+        playBrief();
+      });
       root.querySelector('#csv').addEventListener('change', e => e.target.files[0] && importFile(e.target.files[0]));
       root.querySelector('#sample').addEventListener('click', async () => {
         const blob = await fetch('/api/billing/sample').then(r => r.blob());
@@ -134,5 +199,13 @@ App.register('owner', {
 
     await draw();
     window.addEventListener('vaido:clock', () => App.alive(epoch) && draw().catch(() => {}));
+    // Demo script: the briefing in Telugu (English if this browser has no Telugu voice and no Sarvam key)
+    window.OwnerDemo = { epoch, async brief(lang = 'te') {
+      bLang = Voice.hasVoice(App.langCode(lang)) ? lang : 'en';
+      await draw();
+      root.querySelector('.brief-card').scrollIntoView({ block: 'center', behavior: 'smooth' });
+      await new Promise(r => setTimeout(r, 900));
+      await playBrief();
+    } };
   },
 });

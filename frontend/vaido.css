@@ -957,3 +957,36 @@ body.vaido .disclaimer { flex-wrap: wrap; }
 .demo-left .al { grid-template-columns: auto minmax(0, 1fr); }
 .demo-left .al-actions { grid-column: 2; justify-content: flex-start; }
 .demo-left .al-quote, .demo-left .al-msg { max-width: 640px; }
+/* Phase 11: family voice note (Alerts approval, Family recorder), closing briefing and payback card (Owner) */
+.vn-card { margin-bottom: 16px; border-color: var(--v-brand-soft); }
+.vn { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: start; padding: 12px 0; border-top: 1px solid var(--v-line); }
+.vn:first-child { border-top: 0; padding-top: 0; }
+.vn-main p { margin: 0 0 4px; }
+.vn-main small { color: var(--v-muted); font-size: 13px; }
+.vn-text { margin: 6px 0; padding: 10px 14px; border-radius: 14px 14px 14px 4px; background: var(--v-brand-tint); font-size: 17px; font-weight: 600; }
+.vn-fam { margin: 16px 0; }
+.vn-fam .card-b { display: grid; gap: 10px; }
+.vn-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.vn-l { font-size: 14px; font-weight: 650; color: var(--v-ink-2); }
+.vn-fam textarea { width: 100%; resize: vertical; font-size: 17px; }
+.vn-clip { display: inline-flex; gap: 6px; align-items: center; font-weight: 600; color: var(--v-ink-2); }
+.vn-secs { font-variant-numeric: tabular-nums; }
+.vn-st { display: flex; gap: 6px; align-items: center; margin: 0; font-weight: 650; font-size: 14px; }
+.vn-st.ok { color: var(--v-ok-ink); } .vn-st.wait { color: var(--v-ink-2); } .vn-st.no { color: var(--v-danger-ink); }
+@media (max-width: 720px) { .vn { grid-template-columns: 1fr; } }
+.own-p11 { margin-bottom: 16px; }
+.brief-card .card-h { flex-wrap: wrap; }
+.brief-card .card-b, .pay-card .card-b { display: grid; gap: 12px; }
+.brief-lines { margin: 0; padding-left: 22px; display: grid; gap: 4px; font-size: 16px; }
+.brief-lines li { padding: 2px 8px; border-radius: 8px; transition: background .2s var(--v-ease); }
+.brief-lines li.on { background: var(--v-accent-soft); color: var(--v-accent-ink); font-weight: 650; }
+.brief-en summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--v-muted); }
+.brief-en p { margin: 6px 0 0; font-size: 14px; color: var(--v-ink-2); }
+.brief-card #briefPlay { justify-self: start; }
+.pay { margin: 0; display: grid; gap: 6px; }
+.pay div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px dashed var(--v-line); }
+.pay dt { color: var(--v-ink-2); } .pay dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pay .tot { border-bottom: 0; padding-top: 10px; font-size: 18px; }
+.pay .tot dt { font-weight: 700; color: var(--v-ink); }
+.pay .tot.up dd { color: var(--v-ok-ink); } .pay .tot.down dd { color: var(--v-danger-ink); }
+.pay-x { margin: 0; font-size: 15px; }

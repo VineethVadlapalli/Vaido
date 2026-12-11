@@ -228,7 +228,9 @@ def family_view(patient_id: int, lang: str | None = None):
             "contact": {k: contact[k] for k in ("name", "relation", "phone", "language")},
             "family_plan": True, "sharing": state, "lang": lang,
             "labels": {k: i18n.fam(k, lang, patient=patient["name"]) for k in
-                       ("title", "shared_note", "not_shared", "week", "refills", "alerts", "notices", "none")}}
+                       ("title", "shared_note", "not_shared", "week", "refills", "alerts", "notices", "none",
+                        "vnote_title", "vnote_hint", "vnote_record", "vnote_stop", "vnote_type", "vnote_send",
+                        "vnote_pending", "vnote_approved", "vnote_rejected", "vnote_delete")}}
     if state != "shared":
         return base  # nothing else: the family sees only what the patient agreed to share
     today = clock_now().date()

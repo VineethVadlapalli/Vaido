@@ -4,7 +4,9 @@ Agreed on 11 Dec: the hero of the story is **"the pharmacist speaks, the patient
 The finale is the Scaler × Wispr Flow hackathon "India Runs on Voice", so Wispr Flow is central (section 5), even
 though its developer API is closed to new partners.
 
-**Status (11 Dec, late night): Phases 9 and 10 are built.** The counter runs hands-free (`backend/vaido_voice.py`,
+**Status (12 Dec): Phases 9, 10 and 11 are built.** Phase 11 (`backend/vaido_voicenote.py`,
+`backend/vaido_briefing.py`) adds the family voice note, the owner's closing briefing and the payback card; the Demo
+script has 13 steps and 327 tests pass. Earlier status: **Phases 9 and 10 are built.** The counter runs hands-free (`backend/vaido_voice.py`,
 `/api/counter/voice`, `/api/counter/readback`, the voice bar in `frontend/screens/counter.js`). Phase 10
 (`backend/vaido_helpline.py`) adds the missed-call helpline, the store's "We deliver" switch and the pharmacist's reply
 translated into the patient's language. The Demo script has 12 steps; 304 tests pass.
@@ -82,11 +84,18 @@ translated into the patient's language. The Demo script has 12 steps; 304 tests 
   English replies and the Demo message (shipped in `backend/translate_prebuilt/`) work.
 - Simulated phone only; the provider interface already allows Exotel later.
 
-### Phase 11: owner, demo and pitch (~3 h)
-- **Spoken briefing** at closing time in the owner's language: call-backs waiting, refills due tomorrow, rupees
-  kept this week (templates + numbers).
-- Pricing and payback card (₹699 plan vs ₹ kept); "Coming next" updated (doctor scribes, ABDM, Exotel, WhatsApp,
-  the Wispr Voice Interface API when it opens to partners).
+### Phase 11: family, owner, demo and pitch (built)
+- **Family voice note** (`backend/vaido_voicenote.py`): the family member records up to 10 s (or types it) on the
+  Family screen; Sarvam transcribes it; the pharmacist approves the words on the Alerts screen. Only then does it
+  play, on dose-check calls only, after Vaido has named the pharmacy ("A message from your son Suresh:"). Notes
+  that sound like a dose, stopping, changing or a symptom are flagged for the pharmacist; only with the patient's
+  consent to share with family; the family member can delete it, and the recording is deleted with it.
+- **Spoken closing briefing** (`backend/vaido_briefing.py`, Owner screen): call-backs waiting, refills to pack and to
+  collect, patients whose medicines run out tomorrow, rupees kept and lost this week. Templates + numbers, no
+  patient names, in Telugu, Kannada, Hindi or English.
+- **Payback card**: margin on refills brought back this month (20 %, assumed) vs the ₹699 plan; break-even about
+  67 enrolled patients (base case). Labelled as assumptions on screen.
+- "Coming next" updated: pilot, doctor voice scribes, Wispr Flow inside Vaido when the API opens.
 - Demo script is now 12 steps (Phase 10 added the missed call and the translated reply); rehearse on a
   phone-sized screen and offline.
 

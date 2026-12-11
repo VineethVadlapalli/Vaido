@@ -13,6 +13,12 @@ const ROADMAP = [
     text: 'Once antibiotic strips carry a verifiable QR, check it against the official source. Today Vaido only reads the label and never claims a medicine is genuine.' },
   { icon: 'shield', title: 'ABHA / ABDM link', when: 'Later',
     text: 'Link the patient\'s ABHA health ID, with their consent, so a prescription can come in digitally and a refill history can be shared with their doctor.' },
+  { icon: 'mic', title: 'Prescriptions from doctor voice scribes', when: 'Later',
+    text: 'Doctors\' voice scribes already write the prescription. With the patient\'s consent it could reach the pharmacy directly, still confirmed line by line by the pharmacist before any call uses it.' },
+  { icon: 'mic', title: 'Wispr Flow inside Vaido', when: 'When the API opens',
+    text: 'Today the pharmacist dictates with Wispr Flow into Vaido\'s voice bar, like any other app. When Wispr\'s Voice Interface API opens to partners, Vaido can call it directly for the counter.' },
+  { icon: 'users', title: 'Pilot with neighbourhood chemists', when: 'Next',
+    text: 'A free 30-day pilot with about 20 regular patients per store, measuring three numbers first: how many refills leak, how many Vaido brings back, and how many regular patients a store has.' },
 ];
 
 App.register('roadmap', {

@@ -38,16 +38,19 @@ autopilot only answers and presses the keys a patient would.
 
 | # | Step | What the judges see |
 |---|---|---|
-| 1 | Lakshmamma (68, Telugu, basic phone, diabetes + BP) enrols at the counter | Form filled at a pharmacist's pace, consent recorded, son in Bengaluru as family contact, enrolled in about 20 s |
-| 2 | Her schedule is read aloud in Telugu | Exactly the confirmed prescription, nothing else |
-| 3 | +1 day: dose-check call, she presses 1 | Call names the pharmacy and pharmacist, no disease in the first sentence, under 45 s |
-| 4 | +6 days: she presses 2 and says she feels dizzy | Vaido only says "Your pharmacist will call you"; the alert with her words appears in Alerts |
-| 5 | Refill date: refill call, she presses 1 | The order appears in Pickups |
-| 6 | Pharmacist marks it ready | "Your medicine is ready" call, she presses 1 |
-| 7 | She collects it | A refill kept, counted in rupees |
-| 8 | Ramesh (34, Kannada, smartphone): antibiotic last-day call | "Take exactly as your doctor prescribed for 5 days" |
-| 9 | Lakshmamma misses two calls | Pharmacist alerted; her son's phone rings with a family alert, he presses 2 |
-| 10 | Owner dashboard | "Vaido brought back ₹X of refills this month", per store, weekly chart, stock forecast |
+| 1 | The pharmacist speaks, Vaido fills the form | English + Telugu typed into the voice bar the way Wispr Flow types; read back; "confirm"; no typing |
+| 2 | "Tell the patient": consent and schedule in Telugu | Lakshmamma (68, Telugu, basic phone) says అవును, hears exactly the confirmed schedule; "enrol" |
+| 3 | She forgets: a missed call, and she asks in Telugu | Vaido calls back and reads only her confirmed schedule |
+| 4 | Her son sends a voice note; the pharmacist approves it | A greeting only; it waits on the Alerts screen until approved |
+| 5 | +1 day: dose-check call with her son's note, she presses 1 | The pharmacy is named first, then "A message from your son Suresh:" and his words; under 45 s |
+| 6 | +6 days: she presses 2 and says she feels dizzy | Vaido only says "Your pharmacist will call you"; the alert with her words appears in Alerts |
+| 7 | The pharmacist replies in English; she hears Telugu | Back-translation and number check before Send |
+| 8 | Refill date: refill call, she presses 1 | The order appears in Pickups |
+| 9 | Pharmacist marks it ready | "Your medicine is ready" call, she presses 1 |
+| 10 | She collects it | A refill kept, counted in rupees |
+| 11 | Ramesh (34, Kannada, smartphone): antibiotic last-day call | "Take exactly as your doctor prescribed for 5 days" |
+| 12 | Lakshmamma misses two calls | Pharmacist alerted; her son's phone rings with a family alert, he presses 2 |
+| 13 | Owner: closing briefing in Telugu, and the payback | Counts and rupees spoken in Telugu, no patient names; margin on refills brought back vs the ₹699 plan (assumptions, labelled) |
 
 The ~120 other patients are **simulated**: their calls, refills (kept and lost) and alerts are written when the
 demo clock moves, so the dashboard keeps changing as days pass. They never ring the demo phone.
@@ -72,7 +75,8 @@ Owner → **Coming next**, **Intended use**, footer **A / A+ / A++**.
 - **No substitution.** No automatic brand or generic swaps.
 - **Consent first**, recorded per purpose (reminders, refill calls, family alerts). Pressing 9 on any call stops calls.
 - **Calls must not sound like fraud.** Each call names the pharmacy and pharmacist, says it is automated, never
-  names a disease in the first sentence, and ends within 45 s.
+  names a disease in the first sentence, and reminder calls end within 45 s (a call-back the patient asked
+  for can run to 90 s).
 - **Antibiotics:** "Take exactly as your doctor prescribed for N days." Never "stop when you feel better".
 - **The strip QR reader reads the label.** It never claims a medicine is genuine.
 - **Keys** live only in `.env` (git-ignored), never in code or in the browser.
@@ -85,6 +89,9 @@ Owner → **Coming next**, **Intended use**, footer **A / A+ / A++**.
 | `backend/vaido_calls.py` | Call engine: ringing, keypresses, voice replies, pharmacist inbox |
 | `backend/vaido_refills.py`, `vaido_courses.py`, `vaido_family.py` | Refills and pickups, antibiotic courses, family alerts |
 | `backend/vaido_owner.py` | Owner dashboard, stock forecast, billing import, strip QR parsing |
+| `backend/vaido_voice.py` | Hands-free counter: spoken lines → draft, commands, read-back, voice consent |
+| `backend/vaido_helpline.py` | Missed-call helpline (Ask Vaido), the store's delivery switch, translated replies |
+| `backend/vaido_voicenote.py`, `vaido_briefing.py` | Family voice note (pharmacist-approved); owner's spoken closing briefing and payback |
 | `backend/seed_demo.py` | Demo pharmacy + the simulated patients |
 | `backend/cache_demo_audio.py` | Offline audio for the demo story (also its end-to-end test) |
 | `backend/i18n.py` | Every patient-facing sentence in te / kn / hi / en |

@@ -186,12 +186,25 @@ const VCall = (() => {
     // Each say() owns a generation: a keypress starts a new one, so an interrupted sentence list stops.
     async function say(lines) {
       const g = ++S.gen;
-      for (const text of lines.filter(Boolean)) {
+      for (const item of lines.filter(Boolean)) {
         if (!live() || S.phase === 'idle' || g !== S.gen) return;
+        const text = typeof item === 'string' ? item : item.text;
         phone.setBody(text);
         sayMsg(text);
-        await Voice.speak(text, code());
+        if (typeof item === 'string' || !item.audio) await Voice.speak(text, code());
+        else await playClip(item.audio);
       }
+    }
+
+    // A family voice note recorded in their own voice (Phase 11): at most ~10 s, then the call goes on
+    function playClip(url) {
+      return new Promise(resolve => {
+        const a = new Audio(url);
+        const done = () => { clearTimeout(t); resolve(); };
+        const t = setTimeout(() => { a.pause(); done(); }, 12000);
+        a.onended = done; a.onerror = done;
+        a.play().catch(done);
+      });
     }
 
     async function answer() {
@@ -207,7 +220,13 @@ const VCall = (() => {
       S.timers.push(capTimer);
       const a = await api(`/api/calls/${S.call.id}/answer`, { method: 'POST' });
       if (lang() !== 'en') evt('In English: ' + a.english.say.join(' ') + ' ' + a.english.menu);
-      say([...a.say, a.menu]).then(() => { if (S.phase === 'speaking') afterMenu(); });
+      const lines = [...a.say, a.menu];
+      if (a.voice_note) {
+        const v = a.voice_note;
+        evt(`Voice note from ${v.from}${v.relation ? ` (${v.relation})` : ''}, approved by the pharmacist`, 'good', 'mic');
+        if (v.audio_url) lines[v.index] = { text: v.text, audio: v.audio_url };
+      }
+      say(lines).then(() => { if (S.phase === 'speaking') afterMenu(); });
       $('.vp-type').hidden = !!family;  // family calls have no voice-reply step
     }
 

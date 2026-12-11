@@ -80,6 +80,10 @@ def test_the_whole_finale_story_runs_end_to_end():
     assert c["ask_type"] == "callback" and c["ask_intent"] == "schedule"
     assert c["reply_type"] == "pharmacist_message"
     assert "రేపు ఉదయం" in c["reply_translated"] and "tomorrow morning" in c["reply_back"]
+    # Phase 11: her son's note, approved, plays on the dose-check call; the owner hears the closing briefing
+    assert c["note_flags"] == [] and c["note_status"] == "approved" and c["note_played"]
+    assert len(c["briefing"]) >= 7 and c["briefing"][-1] == "ఈ రోజుకు ఇంతే. శుభ రాత్రి."
+    assert c["payback"]["plan_per_store_rs"] == 699 and c["payback"]["margin_rs"] == round(c["payback"]["kept_month_rs"] * 0.2)
     assert c["step3_type"] == "dose_check"            # +1 day: the day-after check
     assert c["step4_alert"] and c["step4_category"] == "side_effect_or_problem"
     assert c["step5_order"]
@@ -130,6 +134,7 @@ def test_demo_lines_match_the_screens():
         assert f"'{line}'" in demo, line
     assert f"PATIENT_SAYS = '{cda.PATIENT_SAYS}'" in demo
     assert f"ASK_TE = '{cda.ASK_TE}'" in demo and f"PHARMACIST_REPLY = '{cda.PHARMACIST_REPLY}'" in demo
+    assert f"NOTE_TE = '{cda.NOTE_TE}'" in demo
     for frag in ("Now the patient: name, mobile and language.", "'Consent recorded.'", "Say enrol.",
                  "The welcome call is booked", "Say next patient.", "Say tell the patient.",
                  "Confirmed ${ready.length} line${ready.length > 1 ? 's' : ''}. "):

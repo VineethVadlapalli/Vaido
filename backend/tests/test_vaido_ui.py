@@ -130,7 +130,9 @@ def test_demo_script_is_wired():
     page = client.get("/").text
     assert 'src="screens/demo.js"' in page
     demo = client.get("/screens/demo.js").text
-    assert demo.count("{ title: ") == 12  # the 12 finale steps, in order (Phase 10 added two)
+    assert demo.count("{ title: ") == 13  # the 13 finale steps, in order (Phase 10 added two, Phase 11 one)
+    assert "window.FamilyDemo" in client.get("/screens/family.js").text
+    assert "window.OwnerDemo" in client.get("/screens/owner.js").text
     for api in ("/api/demo/seed", "/api/demo/story", "/api/demo/ramesh", "/api/refills/"):
         assert api in demo, api
     assert "Start / reset demo" in demo and "confirm(" in demo  # reseeding asks first

@@ -127,6 +127,7 @@ def forecast(store_id: int | None, today: date) -> list[dict]:
 @router.get("/api/owner/summary")
 def owner_summary(store_id: int | None = None):
     from .vaido_calls import tick
+    from . import vaido_briefing
     tick()
     if store_id and not db().one("SELECT 1 AS x FROM stores WHERE id = ?", (store_id,)):
         return err("store_not_found", 404)
@@ -142,6 +143,7 @@ def owner_summary(store_id: int | None = None):
                    for s in stores()],
         "weekly": weekly(store_id, today),
         "forecast": forecast(store_id, today),
+        "payback": vaido_briefing.payback(store_id, m, len(stores())),
     }
 
 
