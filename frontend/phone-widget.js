@@ -28,7 +28,7 @@ const PhoneWidget = (() => {
     // A generic candybar feature phone: speaker grille, small colour screen with soft-key labels, soft keys and a
     // round navigation pad between the green and red keys, then the keypad. No brand, no real model copied.
     el.innerHTML = `
-      <div class="fp" tabindex="0" role="group" aria-label="${App.esc(label)}: digits press keys, Enter answers, Escape hangs up">
+      <div class="fp" tabindex="0" role="group" aria-keyshortcuts="0 1 2 3 4 5 6 7 8 9 * # Enter Escape" aria-label="${App.esc(label)}: digits press keys, Enter answers, Escape hangs up">
         <div class="fp-grille" aria-hidden="true"></div>
         <div class="fp-glass">
           <div class="fp-lcd" aria-live="polite">

@@ -19,6 +19,7 @@ const Staff = (() => {
     ]],
     ['Present', [
       { id: 'demo', icon: 'clapper', label: 'Demo mode' },
+      { id: 'intended', icon: 'shield', label: 'Intended use' },
     ]],
   ];
   const ROLES = SECTIONS.flatMap(([, items]) => items);

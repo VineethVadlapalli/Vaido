@@ -102,3 +102,25 @@ def test_owner_dashboard_and_qr_reader_are_wired():
     assert "QrScan.open()" in counter and 'id="qr" disabled' not in counter
     for js in (owner, qr):
         assert not re.search("[\U0001F300-\U0001FAFF☀-➿]", js)
+
+
+def test_intended_use_and_roadmap_say_the_right_things():
+    info = client.get("/screens/info.js").text
+    assert ("Vaido communicates the prescriber's and pharmacist's instructions.\n"
+            "          It does not recommend, calculate or change doses.") in info
+    assert "Vaido processes it on the pharmacy\\'s behalf" in info
+    for item in ("Exotel", "DLT", "WhatsApp", "Pharma-sponsored", "anonymised", "udhaar", "July 2028", "ABHA"):
+        assert item in info, item
+    assert info.count("Planned, not built") >= 2  # page badge + every card
+    assert "id: 'intended'" in client.get("/screens/staff.js").text
+    assert 'href="#roadmap"' in client.get("/screens/owner.js").text
+
+
+def test_text_size_control_on_every_screen_and_phone_keyboard():
+    page = client.get("/").text
+    assert 'href="#intended"' in page and 'data-ts="lg"' in page and 'data-ts="xl"' in page
+    assert 'src="text-size.js"' in page
+    css = client.get("/vaido.css").text
+    assert 'html[data-text="xl"] #root' in css
+    phone = client.get("/phone-widget.js").text
+    assert "aria-keyshortcuts" in phone and "e.key === 'Enter'" in phone and "e.key === 'Escape'" in phone

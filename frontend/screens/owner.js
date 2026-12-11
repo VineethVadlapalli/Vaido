@@ -46,10 +46,11 @@ App.register('owner', {
         <div class="page-head">
           <div><h1>${esc(s.pharmacy.name)}</h1>
             <p>Owner <b>${esc(s.pharmacy.owner_name)}</b>. Showing ${esc(scope)}, ${esc(s.month)}.</p></div>
+          <div class="own-head-r"><a class="btn quiet sm" href="#roadmap">${I('arrowRight', 16)} Coming next</a>
           <div class="seg-mini" role="group" aria-label="Store">
             <button type="button" data-store="" class="${storeId ? '' : 'on'}">All stores</button>
             ${s.stores.map(x => `<button type="button" data-store="${x.id}" class="${storeId === x.id ? 'on' : ''}">${esc(x.town)}</button>`).join('')}
-          </div>
+          </div></div>
         </div>
         <section class="card own-hero">
           <span class="own-hero-ic">${I('rupee', 28)}</span>
