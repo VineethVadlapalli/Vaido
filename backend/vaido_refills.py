@@ -141,16 +141,22 @@ def mark_ready(order_id: int):
 
 @router.post("/api/refills/{order_id}/collected")
 def mark_collected(order_id: int):
-    """The patient has the new pack: the next run-out date starts from the later of today and the old run-out."""
     o = get_order(order_id)
     if not o:
         return err("order_not_found", 404)
+    return collect(o)
+
+
+def collect(o: dict, value_rs: float | None = None) -> dict:
+    """The patient has the new pack: the next run-out date starts from the later of today and the old run-out.
+    value_rs: the billed amount, when it comes from the billing import."""
     if o["status"] == "collected":
         return {"ok": True, "status": "collected"}
     med = db().one("SELECT * FROM medicines WHERE id = ?", (o["medicine_id"],))
     now = clock_now()
     with db().conn() as c:
-        c.execute("UPDATE refill_orders SET status = 'collected', collected_at = ? WHERE id = ?", (iso(now), order_id))
+        c.execute("UPDATE refill_orders SET status = 'collected', collected_at = ?, value_rs = COALESCE(?, value_rs) "
+                  "WHERE id = ?", (iso(now), value_rs, o["id"]))
         c.execute("UPDATE calls SET status = 'skipped' WHERE patient_id = ? AND type = 'refill_ready' "
                   "AND status = 'scheduled'", (o["patient_id"],))
         next_call = None

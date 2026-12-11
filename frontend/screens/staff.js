@@ -133,33 +133,3 @@ const Staff = (() => {
 
   return { pharmacy, storeId, store, pharmTabs, setInboxCount, setPickupCount, refreshInboxCount, loadClock };
 })();
-
-App.register('owner', {
-  staff: true,
-  wide: true,
-  async render(root) {
-    const { esc } = App;
-    const ph = await Staff.pharmacy(true);
-    const total = ph.stores.reduce((n, s) => n + s.patients, 0);
-    const co = await App.api('/api/courses/summary');
-    root.innerHTML = `
-      <div class="page-head"><div>
-        <h1>${esc(ph.name)}</h1>
-        <p>Owner <b>${esc(ph.owner_name)}</b>, ${ph.stores.length} stores, ${total} patients enrolled</p>
-      </div></div>
-      <div class="card table-card">
-        <table class="table">
-          <thead><tr><th>Store</th><th>Pharmacist</th><th>Phone</th><th class="num">Patients enrolled</th></tr></thead>
-          <tbody>${ph.stores.map(s => `
-            <tr><td><span class="who"><span class="av">${esc(s.town[0])}</span>${esc(s.town)}</span></td>
-                <td>${esc(s.pharmacist_name)}</td><td>${esc(s.phone)}</td><td class="num"><b>${s.patients}</b></td></tr>`).join('')}</tbody>
-        </table>
-      </div>
-      <div class="pk-stats">
-        <div class="card pk-stat owner-course"><small>Antibiotic courses completed</small>
-          <b>${co.completion_pct == null ? '–' : co.completion_pct + '%'}</b>
-          <span>${co.completed} completed, ${co.incomplete} incomplete, ${co.active} running</span></div>
-      </div>
-      <div class="card owner-soon">${Icon.svg('chart', 22)} The full owner dashboard (refills kept in rupees, lost refills, answer rate, stock forecast) arrives in Phase 6.</div>`;
-  },
-});

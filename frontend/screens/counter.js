@@ -111,7 +111,7 @@ App.register('counter', {
                 <button type="button" class="icon-btn" id="say" title="Say it" aria-label="Say it">${I('mic', 20)}</button>
                 <label class="icon-btn" title="Prescription photo" aria-label="Prescription photo">${I('camera', 20)}
                   <input type="file" accept="image/*" capture="environment" id="photo"></label>
-                <button type="button" class="icon-btn" id="qr" disabled title="Strip QR scan arrives in Phase 6" aria-label="Scan strip QR (Phase 6)">${I('qr', 20)}</button>
+                <button type="button" class="icon-btn" id="qr" title="Scan the strip QR (reads the label)" aria-label="Scan the strip QR">${I('qr', 20)}</button>
                 <button class="btn primary sm" type="submit">Add</button>
               </form>
               <div class="add-hint">Try
@@ -158,6 +158,7 @@ App.register('counter', {
               <span class="sep">${foodText(r.food_timing)}</span>
               ${r.duration_days ? `<span class="sep">${r.duration_days} days</span>` : ''}
               ${r.is_antibiotic ? '<span class="badge danger">Antibiotic</span>' : ''}${r.is_chronic ? '<span class="badge brand">Long-term</span>' : ''}
+              ${r.fromQr && r.batch ? `<span class="badge neutral">Batch ${esc(r.batch)}${r.expiry ? ', exp ' + esc(r.expiry) : ''}</span>` : ''}
             </div></div>
           <button class="btn quiet sm" data-act="edit">${I('edit', 16)} Edit</button></div>`;
       }
@@ -173,6 +174,9 @@ App.register('counter', {
           <label class="v-field">Strength<input data-f="strength" value="${esc(r.strength)}" placeholder="500 mg"></label>
           <button type="button" class="icon-btn x" data-act="remove" aria-label="Remove ${esc(r.name || 'line')}">${I('x', 18)}</button>
         </div>
+        ${r.fromQr ? `<div class="rx-label">${I('qr', 14)} <b>Read from the strip</b>
+          ${r.batch ? `<span>Batch ${esc(r.batch)}</span>` : ''}${r.expiry ? `<span>Exp ${esc(r.expiry)}</span>` : ''}${r.manufacturer ? `<span>${esc(r.manufacturer)}</span>` : ''}
+          <em>Label only, not a check that it is genuine. Doses come from the prescription.</em></div>` : ''}
         <div class="rx-grid">
           <div class="grp"><span class="lbl">Tablets each time</span>
             <div class="dose3">${part('morning', 'Morning')}${part('afternoon', 'Afternoon')}${part('night', 'Night')}</div></div>
@@ -267,6 +271,20 @@ App.register('counter', {
     });
     $('#addRow').addEventListener('click', () => { S.rows.push(blankRow()); drawRows(); $('.rx:last-child input')?.focus(); });
     $('#doctor').addEventListener('input', e => { S.doctor = e.target.value; });
+    // Strip QR: fills a line from what the label says. The pharmacist still sets doses from the prescription.
+    $('#qr').addEventListener('click', async () => {
+      Voice.unlock();
+      const text = await QrScan.open();
+      if (!text || !App.alive(epoch)) return;
+      const q = await api('/api/qr/parse', { method: 'POST', body: { text } });
+      if (!q.name) { toast(q.found ? 'The QR has a batch and expiry but no medicine name. Type the name.' : 'Could not read a medicine from that QR'); return; }
+      const r = blankRow({ name: q.name, strength: q.strength, batch: q.batch, expiry: q.expiry, manufacturer: q.manufacturer, fromQr: true });
+      applySuggestion(r);
+      S.rows.push(r);
+      drawRows();
+      toast(`${q.name} read from the strip. Set the doses from the prescription, then confirm.`);
+      Voice.speak(`${q.name}${r.strength ? ' ' + r.strength : ''}`, 'en-IN');
+    });
 
     async function fillFrom(text) {
       if (!text.trim()) return;
@@ -441,7 +459,7 @@ App.register('counter', {
 
     // ---------------------------------------------------------------- 5. summary + enrol
     function payloadRow(r) {
-      const { id, suggested, packEdited, fresh, ...rest } = r;
+      const { id, suggested, packEdited, fresh, fromQr, ...rest } = r;
       return { ...rest, pack_size: r.pack_size || autoPack(r) };
     }
     function missing() {

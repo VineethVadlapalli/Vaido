@@ -137,6 +137,13 @@ CREATE TABLE IF NOT EXISTS family_notices (
     created_at TEXT NOT NULL,
     UNIQUE (patient_id, dedupe_key)
 );
+CREATE TABLE IF NOT EXISTS billing_rows (
+    hash TEXT PRIMARY KEY,
+    store_id INTEGER,
+    order_id INTEGER,
+    bill_date TEXT,
+    created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS clock (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     offset_minutes INTEGER NOT NULL DEFAULT 0
@@ -171,6 +178,9 @@ class VaidoDB:
         # Phase 4: antibiotic course guard
         self.ensure_columns("courses", {"missed_days": "INTEGER NOT NULL DEFAULT 0", "missed_alert_id": "INTEGER",
                                         "evaluated_at": "TEXT"})
+        # Phase 6: what the strip's QR label said; billing-import rows already applied
+        self.ensure_columns("medicines", {"batch": "TEXT", "expiry": "TEXT", "manufacturer": "TEXT"})
+        self.ensure_columns("refill_orders", {"source": "TEXT NOT NULL DEFAULT 'call'"})
         self.seed_base()
 
     @contextmanager

@@ -87,3 +87,18 @@ def test_family_screen_vaido_view_keeps_round_2_and_has_no_emoji():
     assert "/api/family/phone/" in phone
     for js in (fam, phone):
         assert not re.search("[\U0001F300-\U0001FAFF☀-➿]", js)
+
+
+def test_owner_dashboard_and_qr_reader_are_wired():
+    page = client.get("/").text
+    assert 'src="screens/owner.js"' in page and 'src="qr-scan.js"' in page
+    owner = client.get("/screens/owner.js").text
+    assert "Vaido brought back" in owner and "/api/owner/summary" in owner and "/api/billing/import" in owner
+    assert "Stock forecast" in owner and "<svg" in owner
+    qr = client.get("/qr-scan.js").text
+    assert "BarcodeDetector" in qr and "cdnjs.cloudflare.com/ajax/libs/jsqr/" in qr and "integrity" in qr
+    assert "does not check whether the medicine is genuine" in qr
+    counter = client.get("/screens/counter.js").text
+    assert "QrScan.open()" in counter and 'id="qr" disabled' not in counter
+    for js in (owner, qr):
+        assert not re.search("[\U0001F300-\U0001FAFF☀-➿]", js)

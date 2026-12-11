@@ -122,6 +122,10 @@ class MedRow(BaseModel):
     pack_size: int | None = Field(None, ge=1, le=1000)
     unit_price: float | None = Field(None, ge=0, le=100000)
     confirmed: bool = False
+    # read from the strip's QR (Phase 6): the label only, never a check of authenticity
+    batch: str = Field("", max_length=40)
+    expiry: str = Field("", max_length=20)
+    manufacturer: str = Field("", max_length=80)
 
 
 def row_problems(m: MedRow) -> list[str]:
@@ -345,11 +349,12 @@ def confirm_prescription(rx_id: int, body: ConfirmIn):
         c.execute("DELETE FROM medicines WHERE prescription_id = ?", (rx_id,))
         for m in body.medicines:
             c.execute("INSERT INTO medicines(prescription_id, name, strength, morning, afternoon, night, food_timing, "
-                      "duration_days, is_antibiotic, is_chronic, pack_size, unit_price) "
-                      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                      "duration_days, is_antibiotic, is_chronic, pack_size, unit_price, batch, expiry, manufacturer) "
+                      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                       (rx_id, m.name.strip(), m.strength.strip(), m.morning, m.afternoon, m.night, m.food_timing,
                        m.duration_days, int(m.is_antibiotic), int(m.is_chronic), m.pack_size or default_pack(m),
-                       m.unit_price))
+                       m.unit_price, m.batch.strip() or None, m.expiry.strip() or None,
+                       m.manufacturer.strip() or None))
         c.execute("UPDATE prescriptions SET confirmed_by_pharmacist = 1, confirmed_at = ? WHERE id = ?",
                   (iso(clock_now()), rx_id))
     return {"ok": True, "id": rx_id, "medicines": len(body.medicines), "confirmed_by": body.confirmed_by}
