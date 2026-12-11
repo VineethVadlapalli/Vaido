@@ -386,7 +386,7 @@ def tts(body: TtsIn, request: Request):
 
 
 @app.post("/api/stt")
-async def stt(request: Request, audio: UploadFile = File(...), lang: str = Form("te")):
+async def stt(request: Request, audio: UploadFile = File(...), lang: str = Form("te"), mode: str = Form("transcribe")):
     if not sarvam_enabled():
         return key_not_set()
     if (r := limited(request)):
@@ -398,7 +398,8 @@ async def stt(request: Request, audio: UploadFile = File(...), lang: str = Form(
         return {"transcript": "", "language_code": None}
     t0 = time.time()
     try:
-        out = sarvam.stt(data, audio.filename or "speech.webm", audio.content_type, None if lang == "auto" else i18n.norm_lang(lang))
+        out = sarvam.stt(data, audio.filename or "speech.webm", audio.content_type,
+                         None if lang == "auto" else i18n.norm_lang(lang), mode)
     except sarvam.SarvamError as e:
         return sarvam_error(e, "stt", bytes=len(data), type=audio.content_type, ms=int((time.time() - t0) * 1000))
     out["ms"] = int((time.time() - t0) * 1000)

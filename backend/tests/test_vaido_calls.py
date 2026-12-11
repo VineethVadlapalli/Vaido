@@ -264,3 +264,29 @@ def test_old_calls_table_is_rebuilt_with_rows_kept(tmp_path):
         assert "'skipped'" in c.execute("SELECT sql FROM sqlite_master WHERE name='calls'").fetchone()[0]
         assert c.execute("SELECT type FROM calls").fetchall() == [("welcome",)]
         c.execute("UPDATE calls SET status = 'skipped'")
+
+
+def test_two_phones_polling_at_once_ring_a_call_only_once():
+    """Phase 9 fix: concurrent ticks used to mark the call one tick had just rung as 'no answer'."""
+    import threading
+    from backend import vaido_calls
+    calls = []
+    real = vaido_calls._tick
+
+    def slow_tick(now=None):
+        calls.append(threading.get_ident())
+        inside.append(1)
+        assert len(inside) == 1, "two ticks ran at the same time"
+        try:
+            return real(now)
+        finally:
+            inside.pop()
+    inside: list = []
+    vaido_calls._tick = slow_tick
+    try:
+        ts = [threading.Thread(target=vaido_calls.tick) for _ in range(6)]
+        [t.start() for t in ts]
+        [t.join() for t in ts]
+    finally:
+        vaido_calls._tick = real
+    assert len(calls) == 6

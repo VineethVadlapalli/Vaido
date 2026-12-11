@@ -16,7 +16,7 @@ from fastapi import APIRouter, File, Form, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
-from . import i18n, vaido_meds
+from . import i18n, vaido_meds, vaido_voice
 from .vaido_db import VaidoDB, loads
 
 router = APIRouter()
@@ -106,6 +106,33 @@ class ParseIn(BaseModel):
 def counter_parse(body: ParseIn):
     """Typed or spoken prescription lines -> draft rows (local rules, no AI). The pharmacist confirms each row."""
     return {"rows": vaido_meds.parse_text(body.text)}
+
+
+# ------------------------------------------------------------------ hands-free counter (Phase 9)
+
+class VoiceIn(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
+    expect: Literal["any", "consent"] = "any"
+
+
+@router.post("/api/counter/voice")
+def counter_voice(body: VoiceIn):
+    """What the pharmacist said (any speech engine, Wispr Flow included) -> draft fields, a command, or the
+    patient's consent answer. Rules only; every row stays a draft until the pharmacist confirms it."""
+    return vaido_voice.understand(body.text, body.expect)
+
+
+class ReadbackIn(BaseModel):
+    rows: list[dict] = Field(default_factory=list, max_length=15)
+    patient: dict | None = None
+    family: dict | None = None
+    first: int = Field(1, ge=1, le=15)   # number of the first row, so 'line 3' matches the screen
+
+
+@router.post("/api/counter/readback")
+def counter_readback(body: ReadbackIn):
+    """The English sentence Vaido says back to the pharmacist before anything is confirmed."""
+    return vaido_voice.readback(body.rows, body.patient, body.family, body.first)
 
 
 # ------------------------------------------------------------------ medicine rows + spoken schedule
@@ -375,6 +402,8 @@ class ConsentIn(BaseModel):
     method: Literal["verbal_at_counter", "keypress"] = "verbal_at_counter"
     recorded_by: str = Field(min_length=1, max_length=60)
     language: Literal["te", "kn", "hi", "en"]
+    via: Literal["tap", "voice"] = "tap"
+    heard: str = Field("", max_length=300)   # the patient's own words, when Vaido heard the answer
 
 
 @router.post("/api/consents")
@@ -390,11 +419,12 @@ def record_consent(body: ConsentIn):
         note = "family_alerts_ignored_no_contact"
     now = iso(clock_now())
     with db.conn() as c:
-        cid = c.execute("INSERT INTO consents(patient_id, purposes, method, language, recorded_by, created_at) "
-                        "VALUES (?, ?, ?, ?, ?, ?)",
-                        (body.patient_id, json.dumps(purposes), body.method, body.language, body.recorded_by, now)
-                        ).lastrowid
-    return {"id": cid, "purposes": purposes, "created_at": now, "note": note}
+        evidence = json.dumps({"via": body.via, "heard": body.heard.strip()}, ensure_ascii=False)
+        cid = c.execute("INSERT INTO consents(patient_id, purposes, method, language, recorded_by, created_at, evidence) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        (body.patient_id, json.dumps(purposes), body.method, body.language, body.recorded_by, now,
+                         evidence)).lastrowid
+    return {"id": cid, "purposes": purposes, "created_at": now, "note": note, "via": body.via}
 
 
 # ------------------------------------------------------------------ enrol: courses + call schedule

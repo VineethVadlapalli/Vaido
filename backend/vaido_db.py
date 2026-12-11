@@ -183,6 +183,8 @@ class VaidoDB:
         self.ensure_columns("refill_orders", {"source": "TEXT NOT NULL DEFAULT 'call'"})
         # Phase 8: demo data. Simulated patients remember how far their history has been written.
         self.ensure_columns("patients", {"sim_until": "TEXT"})
+        # Phase 9: how consent was given ('voice' or 'tap') and the patient's own words when Vaido heard them
+        self.ensure_columns("consents", {"evidence": "TEXT"})
         self.seed_base()
 
     @contextmanager

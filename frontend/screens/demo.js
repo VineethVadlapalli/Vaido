@@ -3,6 +3,14 @@
    and the real API (counter form, demo clock, phone calls, pickups); the phone's autopilot only answers and
    presses the keys the presenter would press. */
 const DIZZY_TE = 'బీపీ మాత్ర వేసుకున్న తర్వాత తల తిరుగుతోంది';  // "I feel dizzy after the BP tablet"
+// What the pharmacist says at the counter (hands-free), as Wispr Flow would type it: English and Telugu mixed.
+// backend/cache_demo_audio.py pre-caches Vaido's replies to exactly these lines; keep them in step.
+const COUNTER_SAYS = [
+  'Metformin 500, 1-0-1, after food, regular. Amlodipine 5, రాత్రి ఒకటి, భోజనం తర్వాత, regular, 60 tablets.',
+  'confirm',
+  'Patient Lakshmamma, phone 98480 22338, Telugu, basic phone, 60 plus. Son Suresh, 98450 12345.',
+];
+const PATIENT_SAYS = 'అవును';  // "yes", when Vaido asks her consent in Telugu
 
 App.register('demo', {
   staff: true,
@@ -18,8 +26,8 @@ App.register('demo', {
     let story = null;
 
     const STEPS = [
-      { title: 'Lakshmamma enrols at the counter', sub: 'Telugu, basic phone, diabetes + BP, son in Bengaluru', left: 'counter', run: enrolStep },
-      { title: 'Her schedule, read aloud in Telugu', sub: 'She hears it before she leaves', left: 'counter', run: () => window.CounterDemo && window.CounterDemo.play() },
+      { title: 'The pharmacist speaks, Vaido fills the form', sub: 'English + Telugu, read back, "confirm". No typing.', left: 'counter', run: speakStep },
+      { title: '"Tell the patient": consent and schedule in Telugu', sub: 'She says అవును, hears her schedule, "enrol"', left: 'counter', run: enrolStep },
       { title: '+1 day: dose-check call, she presses 1', sub: 'Named pharmacy and pharmacist, under 45 s', left: 'inbox', run: () => call({ action: 'days', days: 1 }, { keys: ['1'] }) },
       { title: '+6 days: she presses 2, says she feels dizzy', sub: 'An alert lands in the pharmacist\'s inbox', left: 'inbox', run: () => call({ action: 'days', days: 6 }, { keys: ['2'], reply: DIZZY_TE }) },
       { title: 'Refill date: refill call, she presses 1', sub: 'The order appears in the pickup queue', left: 'pickups', run: () => call({ action: 'next_call', patient_id: story.lakshmamma.id, call_type: 'refill_due' }, { keys: ['1'] }) },
@@ -144,13 +152,22 @@ App.register('demo', {
       if (!c) throw new Error('clock');
       return done;
     }
+    const counterReady = async () => {
+      if (!window.CounterDemo || window.CounterDemo.epoch !== epoch || !window.CounterDemo.voice) await left('counter');
+    };
+    async function speakStep() {
+      await left('counter');   // a fresh counter every time this step runs
+      for (const line of COUNTER_SAYS) {
+        if (!live()) return;
+        await window.CounterDemo.voice(line);
+      }
+    }
     async function enrolStep() {
-      if (!window.CounterDemo || window.CounterDemo.epoch !== epoch) await left('counter');
-      const p = story.lakshmamma;
-      await window.CounterDemo.fill({ name: p.name, phone: p.phone, language: p.language, age_band: p.age_band, family: p.family },
-        story.lakshmamma_rx);
-      const d = await window.CounterDemo.enrol();
-      if (!d) throw new Error('enrolment');
+      await counterReady();
+      if (!window.CounterDemo.state().rows) await speakStep();
+      await window.CounterDemo.voice('tell the patient', { answer: PATIENT_SAYS });
+      await window.CounterDemo.voice('enrol');
+      if (!window.CounterDemo.state().done) throw new Error('enrolment');
       await phone.select(story.lakshmamma.id);
     }
     async function orderFor(pid) {

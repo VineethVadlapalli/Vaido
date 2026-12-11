@@ -88,8 +88,17 @@ const VCall = (() => {
     }
 
     // ---------------------------------------------------------------- polling
+    // One request at a time; a poll asked for meanwhile (a clock jump) runs right after.
     async function poll() {
       if (!live() || !S.pid || S.busy) return;
+      if (S.polling) { S.pollAgain = true; return; }
+      S.polling = true;
+      try { await pollOnce(); } finally {
+        S.polling = false;
+        if (S.pollAgain) { S.pollAgain = false; if (S.phase === 'idle') poll(); }
+      }
+    }
+    async function pollOnce() {
       let d;
       try { d = await api(family ? `/api/family/phone/${S.pid}` : `/api/phone/${S.pid}`); } catch (e) { return; }
       if (!live()) return;

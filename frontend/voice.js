@@ -255,11 +255,13 @@ const Voice = (() => {
     return { stop, done };
   }
 
-  async function transcribe(blob, code, auto = false) {
+  /* mode 'codemix': English words stay English, Indian-language words keep their script (the counter). */
+  async function transcribe(blob, code, auto = false, mode = 'transcribe') {
     if (blob.size < 1200) { setState('idle'); return { text: null, lang: null }; }
     const fd = new FormData();
     fd.append('audio', blob, blob.type.includes('mp4') ? 'speech.m4a' : 'speech.webm');
     fd.append('lang', auto ? 'auto' : langId(code));
+    fd.append('mode', mode);
     setState('thinking');
     const d = await fetchJSON('/api/stt', { method: 'POST', body: fd });
     setState('idle');
@@ -273,7 +275,7 @@ const Voice = (() => {
         current = { cancel: r.stop };
         const { blob, heard } = await r.done;
         if (!heard) { setState('idle'); return null; }
-        const out = await transcribe(blob, code, opts.autoLang);
+        const out = await transcribe(blob, code, opts.autoLang, opts.mode);
         if (opts.withLang) return out;
         return out.text;
       } catch (e) {

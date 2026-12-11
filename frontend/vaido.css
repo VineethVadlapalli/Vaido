@@ -223,6 +223,42 @@ body.vaido .btn[disabled] { opacity: 1; background: #EAECF0; color: #98A2B3; bor
 .ct-main { display: grid; gap: 16px; }
 .ct-side { position: sticky; top: 84px; display: grid; gap: 12px; }
 @media (max-width: 1040px) { .ct { grid-template-columns: minmax(0, 1fr); } .ct-side { position: static; } }
+
+/* ---------------------------------------------------------------- Phase 9: hands-free voice bar */
+.vbar { margin-bottom: 20px; padding: 18px 20px; border: 1px solid var(--v-brand-soft); background: linear-gradient(180deg, var(--v-brand-tint), var(--v-surface)); }
+.vb-top { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.vb-mic { flex: none; width: 72px; height: 72px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer;
+  background: var(--v-brand); color: #fff; box-shadow: 0 8px 22px rgba(14, 124, 123, .28); transition: transform .2s var(--v-ease), background .2s; }
+.vb-mic:hover { transform: scale(1.04); }
+.vb-mic.on { background: var(--v-danger); animation: vbpulse 1.4s ease-out infinite; }
+.vb-mic.flow { background: var(--v-ink); }
+@keyframes vbpulse { 0% { box-shadow: 0 0 0 0 rgba(208, 52, 44, .45); } 100% { box-shadow: 0 0 0 22px rgba(208, 52, 44, 0); } }
+@media (prefers-reduced-motion: reduce) { .vb-mic.on { animation: none; outline: 4px solid var(--v-danger-soft); } }
+.vb-body { flex: 1 1 320px; min-width: 0; display: grid; gap: 8px; }
+.vb-title { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.vb-title b { font-size: 18px; }
+.vb-title span { color: var(--v-muted); font-size: 14px; }
+.vb-form input { width: 100%; min-height: 52px; padding: 0 16px; border: 1.5px solid var(--v-line-2); border-radius: var(--v-r-sm);
+  font: inherit; font-size: 17px; background: var(--v-surface); color: var(--v-ink); }
+.vb-form input:focus { border-color: var(--v-brand); outline: none; box-shadow: 0 0 0 3px var(--v-brand-soft); }
+.vb-ears { display: grid; gap: 4px; justify-items: start; }
+.vb-ears .lbl { font-size: 12px; font-weight: 600; color: var(--v-muted); }
+.vb-log { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 6px; }
+.vb-log:empty { display: none; }
+.vb-log li { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px; padding: 8px 12px; border-radius: var(--v-r-sm);
+  background: var(--v-surface); border: 1px solid var(--v-line); font-size: 15px; animation: vbin .25s var(--v-ease); }
+.vb-log li b { font-size: 13px; color: var(--v-muted); font-weight: 650; }
+.vb-log .vb-vaido { border-color: var(--v-brand-soft); background: var(--v-brand-tint); }
+.vb-log .vb-vaido b, .vb-log .vb-vaido-patient b { color: var(--v-brand-ink); }
+.vb-log .vb-vaido-patient, .vb-log .vb-patient { border-color: var(--v-accent-line); background: var(--v-accent-soft); }
+.vb-log .vb-patient b { color: var(--v-accent-ink); }
+@keyframes vbin { from { opacity: 0; transform: translateY(4px); } }
+.vb-say { margin: 12px 0 0; font-size: 13px; color: var(--v-muted); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.vb-say q { padding: 2px 8px; border-radius: 999px; background: var(--v-canvas); border: 1px solid var(--v-line); color: var(--v-ink-2); quotes: none; }
+.heard-consent { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; padding: 10px 12px; border-radius: var(--v-r-sm);
+  background: var(--v-ok-soft); color: var(--v-ok-ink); font-size: 14px; }
+.heard-consent q { font-weight: 700; }
+@media (max-width: 640px) { .vb-log li { grid-template-columns: 1fr; gap: 2px; } .vb-mic { width: 60px; height: 60px; } }
 .add-bar { display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 16px; border: 1.5px solid var(--v-line-2); border-radius: 14px;
   background: var(--v-surface); transition: border-color .16s ease-out, box-shadow .16s ease-out; }
 .add-bar:focus-within { border-color: var(--v-brand); box-shadow: 0 0 0 4px rgba(14,124,123, .14); }

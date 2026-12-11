@@ -174,10 +174,15 @@ def stt_content_type(content_type: str | None) -> str:
     return base if base in STT_TYPES else "application/octet-stream"
 
 
-def stt(audio: bytes, filename: str, content_type: str, lang: str | None) -> dict:
-    """lang None/'unknown' -> auto-detect (used on the language screen)."""
+STT_MODES = ("transcribe", "codemix")
+
+
+def stt(audio: bytes, filename: str, content_type: str, lang: str | None, mode: str = "transcribe") -> dict:
+    """lang None/'unknown' -> auto-detect (used on the language screen).
+    mode 'codemix': English words stay in English, Indian-language words in their own script
+    ("Metformin 500 after food, రెండు వారాలు"), which is how pharmacists talk at the counter."""
     stats["stt_calls"] += 1
-    form = {"model": STT_MODEL, "mode": "transcribe",
+    form = {"model": STT_MODEL, "mode": mode if mode in STT_MODES else "transcribe",
             "language_code": LANG_CODES.get(lang or "", "unknown")}
     data = _request("POST", "/speech-to-text", data=form,
                     files={"file": (filename, audio, stt_content_type(content_type))})

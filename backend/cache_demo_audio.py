@@ -15,6 +15,36 @@ import tempfile
 from pathlib import Path
 
 DIZZY_TE = "బీపీ మాత్ర వేసుకున్న తర్వాత తల తిరుగుతోంది"  # "I feel dizzy after the BP tablet"
+# Phase 9: what the pharmacist says at the counter in the Demo script (frontend/screens/demo.js COUNTER_SAYS)
+COUNTER_SAYS = [
+    "Metformin 500, 1-0-1, after food, regular. Amlodipine 5, రాత్రి ఒకటి, భోజనం తర్వాత, regular, 60 tablets.",
+    "confirm",
+    "Patient Lakshmamma, phone 98480 22338, Telugu, basic phone, 60 plus. Son Suresh, 98450 12345.",
+]
+PATIENT_SAYS = "అవును"
+# Vaido's fixed English replies on that path (frontend/screens/counter.js; tests check they still match)
+COUNTER_FIXED = [
+    "Confirmed 2 lines. Now the patient: name, mobile and language.",
+    "Consent recorded.",
+    "Schedule played in Telugu. Say enrol.",
+    "Lakshmamma is enrolled. The welcome call is booked. Say next patient.",
+]
+
+
+def counter_replies(client, ok) -> tuple[list[str], dict]:
+    """Vaido's spoken English replies to COUNTER_SAYS, through the same API the counter calls."""
+    heard = [ok(client.post("/api/counter/voice", json={"text": t})) for t in COUNTER_SAYS]
+    rows = heard[0]["rows"]
+    rb_rows = ok(client.post("/api/counter/readback", json={"rows": rows, "first": 1}))["text"]
+    p, f = heard[2]["patient"], heard[2]["family"]
+    rb_patient = ok(client.post("/api/counter/readback", json={
+        "patient": {"name": p["name"], "phone": p["phone"], "language": p["language"]},
+        "family": {"name": f["name"], "relation": f["relation"], "phone": f["phone"],
+                   "language": f.get("language") or p["language"]}}))["text"] + " Say tell the patient."
+    consent = ok(client.post("/api/counter/voice", json={"text": PATIENT_SAYS, "expect": "consent"}))
+    lines = [rb_rows, COUNTER_FIXED[0], rb_patient, *COUNTER_FIXED[1:]]
+    return lines, {"rows": rows, "patient": p, "family": f, "command": heard[1].get("command"),
+                   "consent": consent.get("answer")}
 
 
 def run_story(client) -> dict:
@@ -62,7 +92,15 @@ def run_story(client) -> dict:
     store_id = lak["store_id"]
     store = next(s for s in ok(client.get("/api/pharmacy"))["stores"] if s["id"] == store_id)
 
-    # 1. counter enrolment (what the counter screen posts) + 2. consent line and schedule, read aloud in Telugu
+    # 1. the pharmacist speaks (hands-free): Vaido fills the form and reads it back in English
+    replies, heard = counter_replies(client, ok)
+    say(replies, "en")
+    checks["voice_rows"] = [(r["name"], r["strength"], r["morning"], r["afternoon"], r["night"], r["food_timing"],
+                             r["is_chronic"], r["pack_size"]) for r in heard["rows"]]
+    checks["voice_patient"] = heard["patient"]
+    checks["voice_command"] = heard["command"]
+    checks["voice_consent"] = heard["consent"]
+    # 2. "tell the patient": consent line and schedule, read aloud in Telugu; then the enrolment the counter posts
     say([ok(client.get(f"/api/consent-line?store_id={store_id}&lang=te"))["text"]], "te")
     p = ok(client.post("/api/patients", json={"store_id": store_id, "name": lak["name"], "phone": lak["phone"],
                                               "language": "te", "age_band": lak["age_band"], "has_smartphone": False,

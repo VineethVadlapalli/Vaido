@@ -12,6 +12,7 @@ Safety rules enforced here:
 import json
 import math
 import os
+import threading
 from abc import ABC, abstractmethod
 from datetime import datetime, timedelta
 
@@ -145,7 +146,16 @@ def mark_no_answer(call_id: int) -> None:
 
 # ------------------------------------------------------------------ the engine
 
+_TICK_LOCK = threading.RLock()
+
+
 def tick(now: datetime | None = None) -> list[int]:
+    """One tick at a time: two phones polling together must not both ring, then 'miss', the same call."""
+    with _TICK_LOCK:
+        return _tick(now)
+
+
+def _tick(now: datetime | None = None) -> list[int]:
     """Ring due calls. Per patient only the LATEST due call rings; older due calls the demo clock jumped
     past are 'skipped' (not counted as answered or missed). A call still ringing when a newer one is due
     was not answered."""

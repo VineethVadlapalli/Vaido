@@ -1,4 +1,9 @@
-/* Pharmacist counter: enrol a patient in about 20 seconds. Built like a cart:
+/* Pharmacist counter: enrol a patient in about 20 seconds, hands-free.
+   Phase 9: the pharmacist can do everything by voice. They speak the prescription (any mix of English, Telugu,
+   Hindi, Kannada), Vaido reads it back, they say "confirm"; patient details the same way; "tell the patient"
+   asks consent and plays the schedule in the patient's language; "enrol"; "next patient".
+   Ears: Vaido's own mic (Sarvam codemix, or the browser) or Wispr Flow typing into the voice bar.
+   Built like a cart:
    medicines are added from one bar (type, say, photo, QR), each line is confirmed by the pharmacist,
    and a sticky summary shows the timer, what is still missing, and the one Enrol button.
    Vaido never decides a dose: suggestions (antibiotic, long-term) are marked as suggestions and the pharmacist decides. */
@@ -22,6 +27,7 @@ App.register('counter', {
       family: null, familyOpen: false,
       purposes: { reminders: false, refill_calls: false, family_alerts: false },
       consentText: null, schedule: null, played: false,
+      consentVia: null, consentHeard: '',   // 'voice' when Vaido heard her answer (Phase 9)
       t0: null, timer: null, done: null, pid: null, busy: false,
     };
     let nextId = 1;
@@ -99,6 +105,28 @@ App.register('counter', {
         <h1>New patient</h1>
         <p>${esc(store.name)}, pharmacist <b>${esc(store.pharmacist_name)}</b></p>
       </div></div>
+      <section class="card vbar" id="vbar" aria-label="Hands-free counter">
+        <div class="vb-top">
+          <button type="button" class="vb-mic" id="vbMic" aria-pressed="false">${I('mic', 30)}</button>
+          <div class="vb-body">
+            <div class="vb-title"><b id="vbState">Hands-free counter</b><span id="vbHint"></span></div>
+            <form class="vb-form" id="vbForm">
+              <input id="vbText" autocomplete="off" aria-label="Speak or type to Vaido"
+                placeholder="Dictate here with Wispr Flow, or type, then pause">
+            </form>
+          </div>
+          <div class="vb-ears" role="group" aria-label="Who listens">
+            <span class="lbl">Listening with</span>
+            <div class="seg-mini">
+              <button type="button" data-ears="vaido">Vaido mic</button>
+              <button type="button" data-ears="flow">Wispr Flow</button>
+            </div>
+          </div>
+        </div>
+        <ol class="vb-log" id="vbLog" aria-live="polite"></ol>
+        <p class="vb-say">Say <q>Metformin 500 1-0-1 after food, regular</q> <q>Patient Lakshmamma, 98480 22338, Telugu</q>
+          <q>confirm</q> <q>tell the patient</q> <q>enrol</q> <q>next patient</q></p>
+      </section>
       <div class="ct">
         <div class="ct-main" id="ctMain">
           <section class="card" aria-labelledby="h1rx">
@@ -307,7 +335,7 @@ App.register('counter', {
       const b = $('#say');
       b.disabled = true; b.classList.add('rec');
       $('#quickText').placeholder = 'Listening…';
-      const text = await Voice.listen('en-IN');
+      const text = await Voice.listen('en-IN', { mode: 'codemix', autoLang: true });
       b.disabled = false; b.classList.remove('rec');
       if (!App.alive(epoch)) return;
       $('#quickText').placeholder = PLACEHOLDER;
@@ -414,11 +442,14 @@ App.register('counter', {
             ${sw('refill_calls', 'Refill calls', 'A call before the medicine runs out')}
             ${sw('family_alerts', 'Alerts to family', famHelp, !famReady)}
           </div>
+          ${S.consentVia === 'voice' ? `<p class="heard-consent">${I('mic', 16)} Vaido heard the patient say
+            <q lang="${S.lang}">${esc(S.consentHeard)}</q> (${agreed() ? 'agreed' : 'did not agree'}). Kept with the consent record.</p>` : ''}
           <p class="hint">Recorded by ${esc(store.pharmacist_name)} at the counter${S.lang ? ', in ' + esc(LANG_NAMES[S.lang].english) : ''}.
             The patient can stop all calls by pressing 9 on any call.</p>
         </div>`;
       $('#consentCard').querySelectorAll('[data-p]').forEach(b => b.addEventListener('change', () => {
-        S.purposes[b.dataset.p] = b.checked; S.schedule = null; S.played = false; drawConsent(); drawSchedule(); drawEnrol();
+        S.purposes[b.dataset.p] = b.checked; S.consentVia = 'tap'; S.consentHeard = '';
+        S.schedule = null; S.played = false; drawConsent(); drawSchedule(); drawEnrol();
       }));
       const play = $('#playConsent');
       if (play) play.addEventListener('click', () => speakOut(c.text, play));
@@ -538,7 +569,8 @@ App.register('counter', {
           body: { confirmed_by: store.pharmacist_name, medicines: S.rows.map(payloadRow) } });
         await api('/api/consents', { method: 'POST', body: {
           patient_id: p.id, purposes: S.purposes, method: 'verbal_at_counter',
-          recorded_by: store.pharmacist_name, language: S.lang } });
+          recorded_by: store.pharmacist_name, language: S.lang,
+          via: S.consentVia === 'voice' ? 'voice' : 'tap', heard: S.consentVia === 'voice' ? S.consentHeard : '' } });
         S.done = await api('/api/enrol', { method: 'POST',
           body: { patient_id: p.id, prescription_id: rx.id, enrol_seconds: seconds } });
         S.pid = p.id;
@@ -556,6 +588,321 @@ App.register('counter', {
         drawEnrol();
       }
     }
+
+
+    // ---------------------------------------------------------------- 0. hands-free (Phase 9)
+    // One loop: listen -> /api/counter/voice -> fill drafts / run a command -> say the read-back -> listen again.
+    // Vaido never listens while it speaks (each turn awaits the last), and nothing is confirmed without "confirm".
+    const V = { on: false, busy: false, expect: 'any', undo: [],
+      ears: (() => { try { return localStorage.getItem('vaido.ears') || 'vaido'; } catch (e) { return 'vaido'; } })() };
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const vbText = $('#vbText');
+    const WHO = { you: 'Pharmacist', vaido: 'Vaido', patient: 'Patient', 'vaido-patient': 'Vaido to the patient' };
+    function logLine(who, text, lang) {
+      const log = $('#vbLog');
+      if (!log) return;
+      const li = document.createElement('li');
+      li.className = 'vb-' + who;
+      li.innerHTML = `<b>${WHO[who]}</b><span ${lang ? `lang="${lang}"` : ''}>${esc(text)}</span>`;
+      log.appendChild(li);
+      while (log.children.length > 6) log.firstElementChild.remove();
+    }
+    function drawVoice(state, hint) {
+      const mic = $('#vbMic');
+      if (!mic || V.dead) return;   // a new patient has replaced this screen
+      const flow = V.ears === 'flow';
+      mic.classList.toggle('on', V.on);
+      mic.classList.toggle('flow', flow);
+      mic.setAttribute('aria-pressed', String(V.on));
+      mic.setAttribute('aria-label', flow ? 'Dictate with Wispr Flow' : V.on ? 'Stop hands-free listening' : 'Start hands-free listening');
+      $('#vbState').textContent = state || (flow ? 'Wispr Flow is listening for you' : V.on ? 'Listening' : 'Hands-free counter');
+      $('#vbHint').textContent = hint ?? (flow ? 'Click into the bar, hold your Wispr Flow key and speak. Vaido acts when you pause.'
+        : V.on ? 'Just talk. Say "stop listening" to pause.' : 'Tap the mic once, then just talk.');
+      root.querySelectorAll('[data-ears]').forEach(b => {
+        b.classList.toggle('on', b.dataset.ears === V.ears); b.setAttribute('aria-pressed', String(b.dataset.ears === V.ears));
+      });
+    }
+    async function say(text) {
+      logLine('vaido', text);
+      await Voice.speak(text, 'en-IN');
+    }
+    async function sayToPatient(text) {
+      logLine('vaido-patient', text, S.lang);
+      await Voice.speak(text, App.langCode(S.lang));
+    }
+
+    async function handsFreeLoop() {
+      while (V.on && !V.dead && App.alive(epoch)) {
+        if (V.busy) { await wait(150); continue; }
+        drawVoice(V.expect === 'consent' ? 'Listening to the patient' : 'Listening');
+        const text = await Voice.listen('en-IN', { mode: 'codemix', autoLang: true });
+        if (!V.on || V.dead || !App.alive(epoch)) break;
+        if (text && !V.busy) await handle(text);
+      }
+      if (App.alive(epoch)) drawVoice();
+    }
+    function startHandsFree() {
+      if (!Voice.canListen()) { toast('This browser cannot use the microphone. Use Wispr Flow or type in the bar.'); return; }
+      Voice.unlock();
+      V.on = true;
+      try { sessionStorage.setItem('vaido.handsfree', '1'); } catch (e) { /* ok */ }
+      drawVoice();
+      handsFreeLoop();
+    }
+    function stopHandsFree() {
+      V.on = false;
+      try { sessionStorage.removeItem('vaido.handsfree'); } catch (e) { /* ok */ }
+      Voice.stop();
+      drawVoice();
+    }
+    $('#vbMic').addEventListener('click', () => {
+      if (V.ears === 'flow') { Voice.unlock(); vbText.focus(); drawVoice(); return; }
+      V.on ? stopHandsFree() : startHandsFree();
+    });
+    root.querySelectorAll('[data-ears]').forEach(b => b.addEventListener('click', () => {
+      if (V.on) stopHandsFree();
+      V.ears = b.dataset.ears;
+      try { localStorage.setItem('vaido.ears', V.ears); } catch (e) { /* ok */ }
+      drawVoice();
+      if (V.ears === 'flow') vbText.focus();
+    }));
+
+    // Wispr Flow (or any dictation keyboard) types the whole sentence at once: act when it pauses.
+    // Typing letter by letter waits for Enter instead.
+    let idle = null, dictated = false;
+    vbText.addEventListener('input', e => {
+      if ((e.data && e.data.length >= 4) || ['insertFromPaste', 'insertReplacementText', 'insertFromDrop'].includes(e.inputType)) dictated = true;
+      clearTimeout(idle);
+      if (dictated) idle = setTimeout(submitBar, 800);
+    });
+    $('#vbForm').addEventListener('submit', e => { e.preventDefault(); submitBar(); });
+    async function submitBar() {
+      clearTimeout(idle); dictated = false;
+      const text = vbText.value.trim();
+      if (!text || V.busy) return;
+      vbText.value = '';
+      if (V.on) Voice.stop();          // the bar wins over a half-heard mic turn
+      await handle(text);
+    }
+
+    async function handle(text) {
+      V.busy = true;
+      startTimer();
+      try {
+        logLine(V.expect === 'consent' ? 'patient' : 'you', text, V.expect === 'consent' ? S.lang : null);
+        drawVoice('Understanding…', '');
+        const r = await api('/api/counter/voice', { method: 'POST', body: { text, expect: V.expect } });
+        if (!App.alive(epoch)) return;
+        if (r.kind === 'consent') { await consentAnswer(r.answer, text); return; }
+        if (r.kind === 'command') { await command(r.command); return; }
+        if (r.kind === 'unknown') { await say('I did not catch a medicine, a patient detail or a command. Please say it again.'); return; }
+        const added = applyHeard(r);
+        await readBack(added, r);
+      } catch (e) {
+        toast('Vaido could not understand that: ' + e.message);
+      } finally {
+        V.busy = false;
+        if (App.alive(epoch)) drawVoice();
+      }
+    }
+
+    function addRows(rows) {
+      const added = rows.map(x => {
+        const r = blankRow({ ...x, suggested: x.suggested_from ? (x.is_antibiotic ? 'antibiotic' : x.is_chronic ? 'chronic' : null) : null,
+          packEdited: !!x.pack_size });
+        if (!r.strength) applySuggestion(r);
+        return r;
+      });
+      S.rows.push(...added);
+      S.schedule = null;
+      drawRows(); drawSchedule();
+      return added;
+    }
+    function setLang(lang) {
+      if (!lang || S.lang === lang) return;
+      S.lang = lang; S.schedule = null; S.played = false;
+      drawPatient(); loadConsent(); drawSchedule();
+    }
+    // "undo" puts back the form as it was before the last thing Vaido changed by voice
+    const KEEP = ['rows', 'name', 'phone', 'lang', 'smartphone', 'age', 'family', 'familyOpen', 'purposes', 'doctor'];
+    function snap() {
+      V.undo.push(JSON.stringify(Object.fromEntries(KEEP.map(k => [k, S[k]]))));
+      if (V.undo.length > 10) V.undo.shift();
+    }
+    function restore() {
+      const was = V.undo.pop();
+      if (!was) return false;
+      const langBefore = S.lang;
+      Object.assign(S, JSON.parse(was));
+      S.schedule = null; S.played = false; S.consentVia = null; S.consentHeard = '';
+      $('#doctor').value = S.doctor || '';
+      drawRows(); drawPatient();
+      if (S.lang && S.lang !== langBefore) loadConsent(); else drawConsent();
+      drawSchedule(); drawEnrol();
+      return true;
+    }
+    function applyHeard(r) {
+      snap();
+      const added = r.rows ? addRows(r.rows) : [];
+      if (r.patient) {
+        const p = r.patient;
+        if (p.name) S.name = p.name;
+        if (p.phone) S.phone = p.phone;
+        if (p.has_smartphone !== undefined) S.smartphone = p.has_smartphone;
+        if (p.age_band) S.age = p.age_band;
+        drawPatient();
+        setLang(p.language);
+      }
+      if (r.family) {
+        const f = r.family;
+        S.familyOpen = true;
+        S.family = { name: f.name || '', relation: f.relation || '', phone: f.phone || '', language: f.language || S.lang || 'en' };
+        drawPatient(); drawConsent();
+      }
+      if (r.doctor) { S.doctor = r.doctor; $('#doctor').value = r.doctor; }
+      drawEnrol();
+      return added;
+    }
+    const draftOf = r => ({ name: r.name, strength: r.strength, morning: r.morning, afternoon: r.afternoon, night: r.night,
+      food_timing: r.food_timing, duration_days: r.duration_days, is_antibiotic: r.is_antibiotic, is_chronic: r.is_chronic,
+      pack_size: r.packEdited ? r.pack_size : null });
+    async function readBack(added, r = {}) {
+      const body = {};
+      if (added.length) { body.rows = added.map(draftOf); body.first = S.rows.indexOf(added[0]) + 1; }
+      if (r.patient) body.patient = { name: S.name, phone: S.phone, language: S.lang };
+      if (r.family) body.family = S.family;
+      if (!body.rows && !body.patient && !body.family) {
+        if (r.doctor) await say(`Doctor: ${r.doctor}.`);
+        return;
+      }
+      const rb = await api('/api/counter/readback', { method: 'POST', body });
+      const next = body.rows ? '' : patientDone() && confirmedRows().length ? ' Say tell the patient.' : '';
+      await say(rb.text + next);
+    }
+    async function readBackAll() {
+      if (!S.rows.length && !S.name) { await say('Nothing yet. Say the first medicine.'); return; }
+      const rb = await api('/api/counter/readback', { method: 'POST', body: {
+        rows: S.rows.map(draftOf), patient: S.name || S.phone ? { name: S.name, phone: S.phone, language: S.lang } : null,
+        family: S.familyOpen ? S.family : null } });
+      await say(rb.text);
+    }
+
+    async function command(c) {
+      switch (c.name) {
+        case 'confirm': {
+          const pending = S.rows.filter(r => !r.confirmed);
+          if (!pending.length) { await say(S.rows.length ? 'Every line is already confirmed.' : 'There is nothing to confirm yet.'); return; }
+          const ready = pending.filter(r => !rowProblems(r).length);
+          if (ready.length) snap();
+          ready.forEach(r => { if (!r.pack_size) r.pack_size = autoPack(r); r.confirmed = true; });
+          S.schedule = null; drawRows(); drawSchedule();
+          const bad = pending.find(r => rowProblems(r).length);
+          if (bad) {
+            await say(`${ready.length ? 'Confirmed the complete lines. ' : ''}Line ${S.rows.indexOf(bad) + 1} still needs ${rowProblems(bad).join(' and ')}.`);
+            return;
+          }
+          await say(`Confirmed ${ready.length} line${ready.length > 1 ? 's' : ''}. ` +
+            (patientDone() ? 'Say tell the patient.' : 'Now the patient: name, mobile and language.'));
+          return;
+        }
+        case 'readback': await readBackAll(); return;
+        case 'remove': {
+          let i = c.line === -1 ? S.rows.length - 1 : c.line ? c.line - 1 : -1;
+          if (c.medicine) {
+            const want = lookup(c.medicine);
+            i = S.rows.findIndex(r => r.name.toLowerCase().startsWith(c.medicine) || (want && lookup(r.name) === want));
+          }
+          const r = S.rows[i];
+          if (!r) { await say('I could not find that line.'); return; }
+          snap();
+          S.rows.splice(i, 1); S.schedule = null; drawRows(); drawSchedule(); drawEnrol();
+          await say(`Removed line ${i + 1}, ${r.name}.`);
+          return;
+        }
+        case 'undo': await say(restore() ? 'Undone.' : 'Nothing to undo.'); return;
+        case 'tell_patient': setLang(c.language); await tellPatient(); return;
+        case 'enrol': await voiceEnrol(); return;
+        case 'next_patient':
+          await say('Next patient.');
+          nextPatient();
+          return;
+        case 'stop_listening': stopHandsFree(); await say('Hands-free is paused.'); return;
+        default: await say('Sorry, I cannot do that yet.');
+      }
+    }
+
+    // "Tell the patient": consent in her language, her answer by voice, then her schedule. All from templates.
+    async function tellPatient() {
+      if (!S.lang) { await say('Which language does the patient speak? Say Telugu, Kannada, Hindi or English.'); return; }
+      if (!confirmedRows().length) { await say('Confirm the medicines first. Say confirm.'); return; }
+      if (!S.consentText || S.consentText.lang !== S.lang) await loadConsent();
+      if (S.consentVia !== 'voice' && !agreed()) {
+        drawVoice('Asking the patient', `In ${LANG_NAMES[S.lang].english}`);
+        await sayToPatient(S.consentText.text);
+        const ans = await patientAnswer();
+        if (!App.alive(epoch)) return;
+        if (!ans) { await say('I did not hear the patient\'s answer. Ask again, or switch consent on by tap.'); return; }
+        await consentAnswer(ans.answer, ans.heard, { thenSchedule: false });
+        if (ans.answer !== 'yes') return;
+      }
+      await playScheduleVoice();
+      await say(`Schedule played in ${LANG_NAMES[S.lang].english}. Say enrol.`);
+    }
+    // The patient answers into Vaido's mic in her language (a scripted answer in the Demo script).
+    async function patientAnswer() {
+      V.expect = 'consent';
+      try {
+        for (let tries = 0; tries < 2 && App.alive(epoch); tries++) {
+          drawVoice('Listening to the patient', `${LANG_NAMES[S.lang].english}: yes or no`);
+          let heard = window.CounterDemo && window.CounterDemo.answer;
+          if (heard) { window.CounterDemo.answer = null; await wait(900); }
+          else heard = await Voice.listen(App.langCode(S.lang), { mode: 'transcribe' });
+          if (!heard) continue;
+          logLine('patient', heard, S.lang);
+          const r = await api('/api/counter/voice', { method: 'POST', body: { text: heard, expect: 'consent' } });
+          if (r.answer) return { answer: r.answer, heard };
+        }
+        return null;
+      } finally { V.expect = 'any'; }
+    }
+    async function consentAnswer(answer, heard, { thenSchedule = true } = {}) {
+      V.expect = 'any';
+      if (!answer) { await say('Was that a yes or a no? Ask the patient again.'); return; }
+      const yes = answer === 'yes';
+      S.purposes = { reminders: yes, refill_calls: yes, family_alerts: yes && S.familyOpen && familyOk() };
+      S.consentVia = 'voice'; S.consentHeard = heard;
+      S.schedule = null; S.played = false;
+      drawConsent(); drawSchedule(); drawEnrol();
+      if (!yes) { await say('The patient did not agree, so Vaido will not call. Say enrol to save without calls, or next patient.'); return; }
+      await say('Consent recorded.');
+      if (thenSchedule) { await playScheduleVoice(); await say('Say enrol.'); }
+    }
+    async function playScheduleVoice() {
+      S.schedule = await api('/api/counter/schedule-text', { method: 'POST',
+        body: { store_id: store.id, language: S.lang, medicines: confirmedRows().map(payloadRow), calls: callsAgreed() } });
+      S.played = true;
+      drawSchedule(); drawEnrol();
+      drawVoice('Telling the patient', `In ${LANG_NAMES[S.lang].english}`);
+      await sayToPatient(S.schedule.text);
+    }
+    // A fresh counter in the same place (also inside the Demo screen); hands-free carries on if it was on.
+    function nextPatient() {
+      V.on = false; V.dead = true;
+      Voice.stop();
+      App.screens.counter.render(root, epoch);
+    }
+    async function voiceEnrol() {
+      const m = missing();
+      if (m.length) { await say('Still needed: ' + m.join(', ') + '.'); return; }
+      await enrol();
+      if (!S.done) return;
+      // Fixed wording (no clock time) so the demo's audio can be cached ahead: backend/cache_demo_audio.py
+      const first = S.name.trim().split(' ')[0];
+      await say(`${first} is enrolled. ${S.done.welcome_at ? 'The welcome call is booked' : 'Vaido will not call'}. Say next patient.`);
+    }
+
+    drawVoice();
+    try { if (sessionStorage.getItem('vaido.handsfree') === '1' && V.ears === 'vaido') startHandsFree(); } catch (e) { /* ok */ }
 
     // ---------------------------------------------------------------- Demo script hooks
     // The Demo script fills the form exactly as a pharmacist would type it, then presses the same buttons.
@@ -586,6 +933,18 @@ App.register('counter', {
         await wait(1500);
       },
       play: () => { const b = $('#playSched'); if (b && !b.disabled) b.click(); },
+      state: () => ({ rows: S.rows.length, confirmed: confirmedRows().length, lang: S.lang, done: !!S.done }),
+      // Hands-free: the sentence appears in the voice bar as Wispr Flow would type it, then Vaido handles it.
+      // answer: what the patient says when Vaido asks for consent (e.g. 'అవును').
+      async voice(text, { answer } = {}) {
+        if (!App.alive(epoch)) return;
+        if (answer) window.CounterDemo.answer = answer;
+        const words = text.split(' ');
+        for (let i = 1; i <= words.length; i += 3) { vbText.value = words.slice(0, i + 2).join(' '); await wait(90); }
+        await wait(500);
+        vbText.value = '';
+        await handle(text);
+      },
       enrol: async () => { await enrol(); return S.done ? { ...S.done, patient_id: S.pid } : null; },
     };
 

@@ -84,8 +84,14 @@ def test_the_whole_finale_story_runs_end_to_end():
     assert c["step8_type"] == "antibiotic_last_days"
     assert c["step9_family"]
     assert c["step10_headline"] > 0
+    # Phase 9: the counter is driven by voice; what the pharmacist says becomes the same prescription as the story
+    assert c["voice_rows"] == [("Metformin", "500 mg", 1, 0, 1, "after", True, None),
+                               ("Amlodipine", "5 mg", 0, 0, 1, "after", True, 60)]
+    assert c["voice_patient"] == {"name": "Lakshmamma", "phone": "9848022338", "language": "te",
+                                  "has_smartphone": False, "age_band": "60+"}
+    assert c["voice_command"] == {"name": "confirm"} and c["voice_consent"] == "yes"
     langs = {lang for _, lang in out["spoken"]}
-    assert langs == {"te", "kn"}
+    assert langs == {"te", "kn", "en"}   # English: Vaido talking to the pharmacist
     text = " ".join(t for t, _ in out["spoken"])
     assert "Ravi Kumar" in text and "Sri Venkateswara Medicals" in text
     # the medical-advice rules hold in everything the story says
@@ -108,3 +114,18 @@ def test_seed_cli_and_cache_command_exist():
     assert callable(seed.main) and callable(cache.main)
     assert "--dry-run" in open(cache.__file__).read()
     assert json.dumps(seed.LAKSHMAMMA_RX)  # the counter form is filled from this, it must be plain data
+
+
+def test_demo_lines_match_the_screens():
+    """The cache script pre-records Vaido's replies; they must be the sentences the screens actually say."""
+    from pathlib import Path
+    from backend import cache_demo_audio as cda
+    root = Path(__file__).resolve().parents[2] / "frontend" / "screens"
+    demo, counter = (root / "demo.js").read_text(), (root / "counter.js").read_text()
+    for line in cda.COUNTER_SAYS:
+        assert f"'{line}'" in demo, line
+    assert f"PATIENT_SAYS = '{cda.PATIENT_SAYS}'" in demo
+    for frag in ("Now the patient: name, mobile and language.", "'Consent recorded.'", "Say enrol.",
+                 "The welcome call is booked", "Say next patient.", "Say tell the patient.",
+                 "Confirmed ${ready.length} line${ready.length > 1 ? 's' : ''}. "):
+        assert frag in counter, frag
