@@ -553,6 +553,9 @@ def end_call(call_id: int, body: EndIn):
         return err("call_not_found", 404)
     if call["status"] in ("completed", "no_answer", "skipped"):
         return {"ok": True, "status": call["status"]}
+    if not body.answered and call["status"] == "answered":
+        # another screen showing the same phone timed out while this call was answered elsewhere: not a missed call
+        return {"ok": True, "status": "answered"}
     if body.answered and call["status"] == "answered":
         with db().conn() as c:
             c.execute("UPDATE calls SET status = 'completed', duration_s = ? WHERE id = ?",

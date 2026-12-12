@@ -290,3 +290,15 @@ def test_two_phones_polling_at_once_ring_a_call_only_once():
     finally:
         vaido_calls._tick = real
     assert len(calls) == 6
+
+
+def test_a_second_screen_timing_out_does_not_end_a_call_answered_on_the_first():
+    """Two devices show the same patient's phone (a laptop and a tester's mobile). One answers; the other's
+    30-second ring timer then reports 'not answered'. That must not cut off the live call."""
+    c = client
+    call = ring_next(enrol())
+    assert c.post(f"/api/calls/{call['id']}/answer").status_code == 200          # screen A answers
+    r = c.post(f"/api/calls/{call['id']}/end", json={"answered": False}).json()   # screen B times out
+    assert r["status"] == "answered"
+    assert c.post(f"/api/calls/{call['id']}/key", json={"key": "1"}).status_code == 200   # A carries on
+    assert c.post(f"/api/calls/{call['id']}/end", json={"answered": True, "duration_s": 20}).json()["status"] == "completed"
