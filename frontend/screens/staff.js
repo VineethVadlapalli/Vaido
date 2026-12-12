@@ -145,9 +145,7 @@ const Staff = (() => {
   const bar = document.querySelector('#clockbar');
   const fmt = iso => new Date(iso).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   function drawClock(c) {
-    const days = Math.round(c.offset_minutes / 1440 * 10) / 10;
     bar.querySelector('.cb-now').textContent = fmt(c.now);
-    bar.querySelector('.cb-off').textContent = c.offset_minutes ? `+${days} day${days === 1 ? '' : 's'} ahead` : 'Real time';
   }
   async function loadClock() { try { drawClock(await App.api('/api/clock')); } catch (e) { /* offline */ } }
   async function moveClock(body, noneMsg = 'No more scheduled calls') {
@@ -167,7 +165,7 @@ const Staff = (() => {
   bar.setAttribute('role', 'group');
   bar.setAttribute('aria-label', 'Time controls');
   bar.innerHTML = `<span class="cb-label">${I('clock', 18)}</span>
-    <span class="cb-time"><b class="cb-now"></b><span class="cb-off"></span></span>
+    <span class="cb-time"><b class="cb-now"></b></span>
     <span class="cb-btns">
       <button data-c="now" title="Back to real time">${I('refresh', 16)}</button>
       <button data-c="d1">+1 day</button><button data-c="d7">+7 days</button>
