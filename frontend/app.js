@@ -262,7 +262,8 @@ const App = (() => {
     document.body.classList.toggle('shell', shell);
     document.body.classList.toggle('patient', shell && !def.staff);   // Round 2 patient app, skinned to match
     document.querySelectorAll('#rolebar [data-role]').forEach(a => a.classList.toggle('on', a.dataset.role === (def.role || ({ checkin: 'meds', ask: 'meds', week: 'meds', phone: 'meds', pharmacist: 'counter' }[name]) || name)));
-    $('#clockbar').hidden = !def.staff || name === 'home';
+    // Time controls are for testing on your own devices: off unless switched on in Demo mode (judges never see them)
+    $('#clockbar').hidden = !def.staff || name === 'home' || store('vaido.timectl') !== '1';
     if (def.staff && name !== 'home' && typeof Staff !== 'undefined') { Staff.loadClock(); Staff.refreshInboxCount(); }
     renderFooter();
     document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.screen === name));

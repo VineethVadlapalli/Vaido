@@ -1002,3 +1002,6 @@ body.vaido .disclaimer { flex-wrap: wrap; }
 .linklike { border: 0; background: none; padding: 0; margin-left: 6px; font: inherit; color: var(--v-brand-ink); text-decoration: underline; cursor: pointer; }
 @media (max-width: 860px) { .su-row, .su-ph { grid-template-columns: 1fr; } }
 .page-head p.su-mem { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 14px; color: var(--v-ok-ink); }
+.ds-tc { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; font-size: 14px; font-weight: 600; color: var(--v-ink-2); cursor: pointer; }
+.ds-tc input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--v-brand); flex: none; }
+.ds-tc small { display: block; font-weight: 400; color: var(--v-muted); font-size: 13px; }
