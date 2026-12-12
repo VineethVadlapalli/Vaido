@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import i18n, intents, limits, pharmacy, sarvam_client as sarvam, schedule, seed_demo, vaido_api, vaido_calls, vaido_courses, vaido_family, vaido_helpline, vaido_briefing, vaido_owner, vaido_refills, vaido_support, vaido_twilio, vaido_voicenote
+from . import i18n, intents, limits, outage, pharmacy, sarvam_client as sarvam, schedule, seed_demo, vaido_api, vaido_calls, vaido_courses, vaido_depth, vaido_family, vaido_helpline, vaido_briefing, vaido_owner, vaido_refills, vaido_support, vaido_twilio, vaido_voicenote
 from .store import Store, today
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -51,6 +51,7 @@ def autoseed_demo() -> None:
     except Exception as e:  # noqa: BLE001 - the app must still start; Start / reset demo seeds by hand
         print(f"autoseed skipped: {type(e).__name__}: {e}")
 app.include_router(vaido_briefing.router)
+app.include_router(vaido_depth.router)
 print(f"[vaido] started: db={store.path} sarvam_key={'set' if os.environ.get('SARVAM_API_KEY', '').strip() else 'not set'}",
       flush=True)
 
@@ -69,6 +70,8 @@ RECHECK_S = 300  # after 5 min, try Sarvam again (e.g. credits were added)
 def sarvam_status() -> str:
     if not sarvam_enabled():
         return "key_not_set"
+    if outage.on():
+        return "simulated_outage"
     if SARVAM_STATE["status"] != "ok" and time.time() - SARVAM_STATE["since"] > RECHECK_S:
         SARVAM_STATE["status"] = "ok"
     return SARVAM_STATE["status"]
@@ -88,11 +91,16 @@ def sarvam_error(e: "sarvam.SarvamError", where: str = "", **extra) -> JSONRespo
 
 
 def limited(request: Request) -> JSONResponse | None:
-    """30/min per IP. Returns a 429 response if over the limit."""
+    """Per-IP rate limit (limits.PER_IP_PER_MIN). Returns a 429 response if over the limit."""
     if not limits.check_ip(limits.client_ip(request)):
         return JSONResponse({"error": "rate_limited", "message": "Too many requests: using browser voice"},
                             status_code=429)
     return None
+
+
+def simulated_outage() -> JSONResponse:
+    return JSONResponse({"error": "simulated_outage", "message": "Sarvam outage (simulated): using the fallback"},
+                        status_code=503)
 
 
 def daily_cap_reached() -> JSONResponse:
@@ -393,6 +401,8 @@ def tts(body: TtsIn, request: Request):
     if not sarvam_enabled():
         return key_not_set()
     lang = i18n.norm_lang(body.lang)
+    if outage.on() and not sarvam.is_cached(body.text, lang):   # recorded audio is local, so it still plays
+        return simulated_outage()
     try:
         # Cached/pre-recorded audio costs nothing, so only real Sarvam calls count toward the limits.
         if not sarvam.is_cached(body.text, lang):
@@ -411,6 +421,8 @@ def tts(body: TtsIn, request: Request):
 async def stt(request: Request, audio: UploadFile = File(...), lang: str = Form("te"), mode: str = Form("transcribe")):
     if not sarvam_enabled():
         return key_not_set()
+    if outage.on():
+        return simulated_outage()
     if (r := limited(request)):
         return r
     if not limits.take_daily():

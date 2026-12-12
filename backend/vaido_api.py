@@ -236,8 +236,20 @@ class ParseIn(BaseModel):
 
 @router.post("/api/counter/parse")
 def counter_parse(body: ParseIn):
-    """Typed or spoken prescription lines -> draft rows (local rules, no AI). The pharmacist confirms each row."""
-    return {"rows": vaido_meds.parse_text(body.text)}
+    """Typed or dictated prescription lines -> draft rows (local rules, no AI). The pharmacist confirms each row.
+    Each line goes through the same parser as the Counter mic (plain words, several medicines in one sentence);
+    a line it can't read as a prescription falls back to the shorthand parser, so a bare name still becomes a row."""
+    return {"rows": parse_counter_text(body.text)}
+
+
+def parse_counter_text(text: str) -> list[dict]:
+    rows = []
+    for line in re.split(r"[\n;]+", text or ""):
+        if not line.strip():
+            continue
+        spoken = vaido_voice.parse_spoken(vaido_voice.clean(line))
+        rows += spoken or [r for r in [vaido_meds.parse_line(line)] if r]
+    return rows
 
 
 # ------------------------------------------------------------------ hands-free counter (Phase 9)

@@ -22,6 +22,7 @@ const Staff = (() => {
       { id: 'support', icon: 'box', label: 'Support desk', count: 'sd-count' },
     ]],
     ['Present', [
+      { id: 'depth', icon: 'bulb', label: 'Under the hood' },
       { id: 'demo', icon: 'clapper', label: 'Demo mode' },
       { id: 'intended', icon: 'shield', label: 'Intended use' },
     ]],

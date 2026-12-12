@@ -12,6 +12,7 @@ const Voice = (() => {
 
   let sarvamOn = false;           // set from /api/config
   let sarvamDown = null;          // reason Sarvam was switched off for this session
+  let outage = false;            // a Sarvam outage simulated for the demo (Under the hood): fallbacks only
   let sttDown = false;            // Sarvam listening failed this session -> listen with the browser instead
   let voices = [];
   let current = null;             // { cancel() } for what is speaking/listening now
@@ -135,6 +136,7 @@ const Voice = (() => {
   function sarvamFailed(err, where = 'voice') {
     report(where, err);
     const code = err && err.code;
+    if (code === 'simulated_outage') return;     // expected during the demo: fall back quietly
     if (['no_credits', 'invalid_key', 'daily_cap', 'key_not_set'].includes(code)) {
       if (!sarvamDown) { sarvamDown = code; onNotice('down', code); }
     } else {
@@ -191,7 +193,7 @@ const Voice = (() => {
 
   /* Warm the cache for sentences we're about to say (no waiting when the turn comes). */
   function prefetch(texts, code) {
-    if (!sarvamOn || sarvamDown) return;
+    if (!sarvamOn || sarvamDown || outage) return;
     texts.filter(Boolean).forEach(t => sarvamAudio(t, code).catch(() => {}));
   }
 
@@ -269,7 +271,7 @@ const Voice = (() => {
   }
 
   async function listen(code, opts = {}) {
-    if (sarvamOn && !sarvamDown && !sttDown && window.MediaRecorder && navigator.mediaDevices) {
+    if (sarvamOn && !sarvamDown && !outage && !sttDown && window.MediaRecorder && navigator.mediaDevices) {
       try {
         const r = await record({ auto: true });
         current = { cancel: r.stop };
@@ -294,7 +296,7 @@ const Voice = (() => {
   }
 
   function hold(code) {
-    if (!(sarvamOn && !sarvamDown && !sttDown && window.MediaRecorder && navigator.mediaDevices)) return holdBrowser(code);
+    if (!(sarvamOn && !sarvamDown && !outage && !sttDown && window.MediaRecorder && navigator.mediaDevices)) return holdBrowser(code);
     let recP = record({ auto: false }).catch(e => { sarvamFailed(e, 'record'); return null; });
     let cancelled = false;
     current = { cancel: () => { cancelled = true; recP.then(r => r && r.stop()); } };
@@ -328,13 +330,15 @@ const Voice = (() => {
   }
 
   return {
-    get mode() { return sarvamOn && !sarvamDown ? 'sarvam' : 'browser'; },
+    get mode() { return sarvamOn && !sarvamDown && !outage ? 'sarvam' : 'browser'; },
     get downReason() { return sarvamDown; },
+    get outage() { return outage; },
     configure({ sarvam, status }) {
       sarvamOn = !!sarvam;
-      if (sarvam && status && status !== 'ok') sarvamDown = status;
+      outage = status === 'simulated_outage';   // not sticky: it ends by itself
+      if (sarvam && status && status !== 'ok' && !outage) sarvamDown = status;
     },
-    canListen: () => !!SR || (sarvamOn && !sarvamDown && !!window.MediaRecorder),
+    canListen: () => !!SR || (sarvamOn && !sarvamDown && !outage && !!window.MediaRecorder),
     hasVoice: code => (sarvamOn && !sarvamDown) || !!voiceFor(code),
     speak, listen, hold, prefetch, stop, unlock,
     onState(fn) { onState = fn; },

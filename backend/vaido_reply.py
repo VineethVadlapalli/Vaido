@@ -17,6 +17,7 @@ KEYWORDS = {
         "pain", "dizzy", "dizziness", "giddy", "vomit", "nausea", "rash", "itch", "swelling", "swollen", "breath",
         "chest", "fever", "bleed", "headache", "problem", "sick", "unwell", "weak", "loose motion", "diarrh",
         "stomach", "allerg", "side effect", "faint", "sugar low", "low sugar",
+        "sleepy", "drowsy", "drowsi", "tired", "blurr", "palpitat", "heartbeat", "cough", "neend aa",
         "sugar is low", "sugar is high", "sugar high", "high sugar", "sugar down", "bp is high", "bp high", "high bp",
         "bp is low", "bp low", "low bp", "shivering", "sweating",
         "షుగర్ తగ్గ", "షుగర్ పెరిగ", "షుగర్ ఎక్కువ", "బీపీ పెరిగ", "బీపీ తగ్గ", "బీపీ ఎక్కువ", "చెమట", "వణుకు",

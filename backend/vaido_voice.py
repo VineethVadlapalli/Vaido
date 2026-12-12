@@ -551,8 +551,14 @@ def _parts_phrase(r: dict) -> str:
     return parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
 
 
+AS_NEEDED_NOTE = ("only when needed (SOS). Vaido calls only about regular doses, so tell the patient about this one "
+                  "yourself, or remove it")
+
+
 def row_needs(r: dict) -> list[str]:
     need = []
+    if r.get("as_needed") and not sum(int(r.get(p) or 0) for p in ("morning", "afternoon", "night")):
+        return need     # said in the read-back as its own sentence
     if not (r.get("name") or "").strip():
         need.append("a medicine name")
     if not sum(int(r.get(p) or 0) for p in ("morning", "afternoon", "night")):
@@ -576,7 +582,7 @@ def readback(rows: list[dict], patient: dict | None = None, family: dict | None 
     lines = []
     if rows:
         lines.append(f"{len(rows)} medicine{'s' if len(rows) > 1 else ''}.")
-    all_ok = True
+    all_ok, sos_lines, other_gaps = True, [], False
     for i, r in enumerate(rows, first):
         bits = [_parts_phrase(r)]
         food = {"before": "before food", "after": "after food", "any": "any time"}.get(r.get("food_timing") or "")
@@ -591,6 +597,12 @@ def readback(rows: list[dict], patient: dict | None = None, family: dict | None 
         need = row_needs(r)
         all_ok = all_ok and not need
         text = head + ", " + ", ".join(b for b in bits if b) if any(bits) else head
+        if r.get("as_needed") and not sum(int(r.get(p) or 0) for p in ("morning", "afternoon", "night")):
+            all_ok = False
+            sos_lines.append(str(i))
+            lines.append(f"{head}, {AS_NEEDED_NOTE}.")
+            continue
+        other_gaps = other_gaps or bool(need)
         lines.append(text + "." + (f" Needs {' and '.join(need)}." if need else ""))
     if patient:
         p = []
@@ -608,6 +620,10 @@ def readback(rows: list[dict], patient: dict | None = None, family: dict | None 
             f += f", {digits_spoken(family['phone'])}"
         lines.append(f + ".")
     if rows:
-        lines.append("Say confirm, or say remove and the line number." if all_ok
-                     else "Say the missing part, or tap the line to fix it.")
+        if all_ok:
+            lines.append("Say confirm, or say remove and the line number.")
+        elif sos_lines and not other_gaps:
+            lines.append(f"Say remove line {' and '.join(sos_lines)}, or tap it to set regular times.")
+        else:
+            lines.append("Say the missing part, or tap the line to fix it.")
     return {"lines": lines, "text": " ".join(lines), "complete": bool(rows) and all_ok}

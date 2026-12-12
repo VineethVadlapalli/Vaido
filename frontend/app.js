@@ -219,12 +219,13 @@ const App = (() => {
     chip.textContent = sarvam ? '● Sarvam voice' : '● Browser voice';
     chip.classList.toggle('sarvam', sarvam);
     const banner = $('#banner');
-    const why = state.config.sarvam_enabled ? Voice.downReason : 'key_not_set';
+    const why = !state.config.sarvam_enabled ? 'key_not_set' : Voice.outage ? 'simulated_outage' : Voice.downReason;
     const BANNERS = {
       key_not_set: 'Sarvam key not set: using browser voice (limited languages)',
       no_credits: 'Sarvam credits used up: using browser voice (limited languages)',
       invalid_key: 'Sarvam key not accepted: using browser voice (limited languages)',
       daily_cap: 'Daily voice limit reached: using browser voice (limited languages)',
+      simulated_outage: 'Sarvam outage (simulated for the demo): browser voice and Vaido\'s rules only. Everything still works.',
     };
     banner.hidden = !why || state.screen === 'start';
     banner.textContent = why ? (BANNERS[why] || BANNERS.key_not_set) : '';
@@ -277,6 +278,13 @@ const App = (() => {
     window.scrollTo(0, 0);
   }
 
+  /* After the demo outage switch: read the server's voice status again and redraw the banner. */
+  async function refreshConfig() {
+    state.config = await api('/api/config');
+    Voice.configure({ sarvam: state.config.sarvam_enabled, status: state.config.sarvam_status });
+    renderChrome();
+  }
+
   async function boot() {
     try {
       state.config = await api('/api/config');
@@ -311,7 +319,7 @@ const App = (() => {
   }
 
   return {
-    state, screens, api, t, phrase, startAs, renderFooter, esc, toast, speak, understand, converse, listenAndUnderstand,
+    state, screens, api, t, phrase, startAs, renderFooter, refreshConfig, esc, toast, speak, understand, converse, listenAndUnderstand,
     setLang, langCode, go, render, boot, pill, avatar, slotIcon, foodTag, btn, setCaption, setHeard, alive, chime, ting,
     register(name, def) { screens[name] = def; },
   };

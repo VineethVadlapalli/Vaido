@@ -121,7 +121,8 @@ def reply_for_key(call: dict, patient: dict, key: str) -> tuple[list[str], str]:
 INTENT_WORDS = {
     "stop_calls": ["stop calls", "stop the calls", "stop these calls", "don't call", "do not call", "no more calls",
                    "కాల్ చేయకండి", "కాల్స్ ఆపండి", "కాల్స్ వద్దు", "call mat karo", "कॉल मत", "कॉल बंद", "ಕರೆ ಮಾಡಬೇಡಿ",
-                   "ಕರೆ ನಿಲ್ಲಿಸಿ"],
+                   "ಕರೆ ನಿಲ್ಲಿಸಿ", "call cheyakandi", "calls aapandi", "calls apandi", "call band karo",
+                   "call mat karna", "kare madabedi"],
     # matched as substrings of ' text ', so a word that could sit inside another word carries its own spaces
     "change": [" stop ", "overdose", "too many", "stop taking", "stop the tablet", "stop the medicine", "can i stop", "skip", "change", "double", "extra",
                "half", "instead", "alcohol", "drink", "pregnan", "together with", "along with", "with milk",
@@ -134,12 +135,17 @@ INTENT_WORDS = {
                  "घर", "भेज", "डिलीवरी", "ಮನೆಗೆ", "ಕಳುಹಿಸ", "ತಲುಪಿಸ"],
     "refill": ["refill", "finished", "running out", "run out", " over ", "more tablets", "keep ready", "keep it ready",
                "అయిపోయ", "అయిపోతున్న", "అయిపోవ", "సిద్ధంగా ఉంచ", "ayipoyindi", "ख़त्म", "खत्म", "khatam",
-               "तैयार रख", "ಮುಗಿದ", "ಮುಗಿಯ", "ಸಿದ್ಧವಾಗಿ ಇಡ"],
+               "तैयार रख", "ಮುಗಿದ", "ಮುಗಿಯ", "ಸಿದ್ಧವಾಗಿ ಇಡ", "aipoyindi", "ayipoindi", "aipothunnayi",
+               "mugidide", "mugiyuttide"],
     "schedule": ["my medicines", "my tablets", "which tablet", "which medicine", "when do i", "when should i take my",
                  "what time", "timing", "schedule", "how many tablets", "repeat",
                  "నా మందులు", "నా మాత్రలు", "ఏ మాత్ర", "ఏ మందు", "ఎప్పుడు వేసుకో", "ఎన్ని మాత్ర", "మందుల వివరాలు",
                  "meri dawai", "मेरी दवा", "कौन सी", "कब लेनी", "कब लेना", "कितनी गोली", "कब खानी",
-                 "ನನ್ನ ಮಾತ್ರೆ", "ಯಾವ ಮಾತ್ರೆ", "ಯಾವಾಗ ತೆಗೆದುಕೊಳ್ಳ", "ಎಷ್ಟು ಮಾತ್ರೆ"],
+                 "ನನ್ನ ಮಾತ್ರೆ", "ಯಾವ ಮಾತ್ರೆ", "ಯಾವಾಗ ತೆಗೆದುಕೊಳ್ಳ", "ಎಷ್ಟು ಮಾತ್ರೆ",
+                 # typed or heard in English letters
+                 "naa mandulu", "naaku mandulu", "na mandulu", "naa matralu", "mandulu eppudu", "eppudu vesukovali",
+                 "eppudu veskovali", "meri dawa", "dawai kab", "dawa kab", "kab leni", "kab lena", "goli kab",
+                 "nanna maatre", "nanna mathre", "maatre yaavaga", "yavaga tegedukolli"],
 }
 INTENT_ORDER = ["stop_calls", "change", "pharmacist", "delivery", "refill", "schedule"]
 # Reading her schedule is the only answer the helpline gives, so it must be a plain "when do I take my medicines".
@@ -150,7 +156,8 @@ NOT_JUST_SCHEDULE = [
     " with ", "together", " along", "another", " other ", "dolo", "paracetamol", "crocin", " skip", " if ", "instead",
     "ఎక్కువ", "రెండు", "సగం", "మర్చిపో", "పొరపాటు", "తో ", "కలిపి", "ఇంకో", "వేరే", "అయితే", "ఏమవుతుంది", "బదులు",
     "ज़्यादा", "ज्यादा", " दो ", "दोबारा", "दुबारा", "भूल", "गलती", "ग़लती", "साथ", "दूसरी", "अगर", "बजाय",
-    "zyada", "jyada", "saath", "bhool",
+    "zyada", "jyada", "saath", "bhool", "rendu", "ekkuva", "marchipo", "porapatu", "kalipi", "inko", "veru ",
+    "do goli", "dobara", "galti", "aadhi", "jaasti", "eradu", "maretu",
     "ಜಾಸ್ತಿ", "ಹೆಚ್ಚು", "ಎರಡು", "ಮರೆತ", "ಜೊತೆ", "ಬೇರೆ", "ತಪ್ಪಾಗಿ", "ಬದಲು",
 ]
 # Product questions the support agent answers on the helpline (vaido_support). Checked after a symptom and after

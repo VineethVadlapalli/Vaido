@@ -1,4 +1,6 @@
-"""Rate limits for Sarvam-backed endpoints: 30 requests/minute per IP and a daily cap of Sarvam calls overall (default 200).
+"""Rate limits for Sarvam-backed endpoints: 200 requests/minute per IP and a daily cap of Sarvam calls overall (default 1000).
+Per IP is generous on purpose: at an event everyone on the venue Wi-Fi shares one public IP. Both can be set in the host's
+environment (RATE_PER_IP_PER_MIN, SARVAM_DAILY_CAP).
 When exceeded the API answers 429 {"error": "rate_limited"} and the browser falls back to its own voice."""
 import os
 import threading
@@ -7,8 +9,8 @@ from collections import defaultdict, deque
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-PER_IP_PER_MIN = int(os.environ.get("RATE_PER_IP_PER_MIN", "30"))
-DAILY_CAP = int(os.environ.get("SARVAM_DAILY_CAP", "200"))
+PER_IP_PER_MIN = int(os.environ.get("RATE_PER_IP_PER_MIN", "200"))
+DAILY_CAP = int(os.environ.get("SARVAM_DAILY_CAP", "1000"))
 
 _lock = threading.Lock()
 _hits: dict[str, deque] = defaultdict(deque)

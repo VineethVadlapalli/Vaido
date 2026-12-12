@@ -51,7 +51,8 @@ def api_key() -> str:
 
 
 def enabled() -> bool:
-    return bool(api_key())
+    from . import outage
+    return bool(api_key()) and not outage.on()
 
 
 def _error_from(resp: httpx.Response) -> SarvamError:

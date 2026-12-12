@@ -205,6 +205,8 @@ App.register('counter', {
         ${r.fromQr ? `<div class="rx-label">${I('qr', 14)} <b>Read from the strip</b>
           ${r.batch ? `<span>Batch ${esc(r.batch)}</span>` : ''}${r.expiry ? `<span>Exp ${esc(r.expiry)}</span>` : ''}${r.manufacturer ? `<span>${esc(r.manufacturer)}</span>` : ''}
           <em>Label only, not a check that it is genuine. Doses come from the prescription.</em></div>` : ''}
+        ${r.as_needed && !(r.morning + r.afternoon + r.night) ? `<div class="rx-label sos">${I('alert', 14)} <b>Only when needed (SOS)</b>
+          <em>Vaido calls only about regular doses. Tell the patient about this one yourself, or remove it.</em></div>` : ''}
         <div class="rx-grid">
           <div class="grp"><span class="lbl">Tablets each time</span>
             <div class="dose3">${part('morning', 'Morning')}${part('afternoon', 'Afternoon')}${part('night', 'Night')}</div></div>

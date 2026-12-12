@@ -75,7 +75,7 @@ autopilot only answers and presses the keys a patient would.
 
 The ~120 other patients are **simulated**: their calls, refills (kept and lost) and alerts are written when the
 demo clock moves, so the dashboard keeps changing as days pass. They never ring the demo phone.
-Extras worth showing: **Help** (Vaido support: an AI agent answers from the written guide, by chat or a call; anything it can't answer becomes a ticket on the Vaido team's **Support desk**; on the helpline, patients can ask "who is calling?" or "is this free?"), **Your pharmacy** (type a real shop's name, place and pharmacist; every call then says them), Shop owner → **Import the sample** (billing CSV), Counter → **QR** → *Try a sample strip*,
+Extras worth showing: **Under the hood** (type any sentence and watch which rule decides, whether a model was asked, and what the patient hears; switch Sarvam off and keep using Vaido), **Help** (Vaido support: an AI agent answers from the written guide, by chat or a call; anything it can't answer becomes a ticket on the Vaido team's **Support desk**; on the helpline, patients can ask "who is calling?" or "is this free?"), **Your pharmacy** (type a real shop's name, place and pharmacist; every call then says them), Shop owner → **Import the sample** (billing CSV), Counter → **QR** → *Try a sample strip*,
 Shop owner → **Coming next**, **Intended use**, footer **A / A+ / A++**.
 
 ### With no internet
@@ -110,6 +110,7 @@ Shop owner → **Coming next**, **Intended use**, footer **A / A+ / A++**.
 | `backend/vaido_calls.py` | Call engine: ringing, keypresses, voice replies, pharmacist inbox |
 | `backend/vaido_refills.py`, `vaido_courses.py`, `vaido_family.py` | Refills and pickups, antibiotic courses, family alerts |
 | `backend/vaido_owner.py` | Owner dashboard, stock forecast, billing import, strip QR parsing |
+| `backend/vaido_depth.py`, `backend/outage.py` | Under the hood: each layer with its fallback, a step-by-step trace of any sentence, live counts, and a simulated Sarvam outage that switches itself off |
 | `backend/vaido_support.py` | Vaido support: the written guide, the AI agent (a model may only pick an article), tickets for the Vaido team |
 | `backend/vaido_voice.py` | Hands-free counter: spoken lines → draft, commands, read-back, voice consent |
 | `backend/vaido_helpline.py` | Missed-call helpline (Ask Vaido), the store's delivery switch, translated replies |
@@ -118,7 +119,9 @@ Shop owner → **Coming next**, **Intended use**, footer **A / A+ / A++**.
 | `backend/seed_demo.py` | Demo pharmacy + the simulated patients |
 | `backend/cache_demo_audio.py` | Offline audio for the demo story (also its end-to-end test) |
 | `backend/i18n.py` | Every patient-facing sentence in te / kn / hi / en |
-| `frontend/screens/` | Counter, Alerts, Pickups, Shop owner, Your pharmacy, Help, Patient phone, Family, Support desk, Demo, Intended use |
+| `frontend/screens/` | Counter, Alerts, Pickups, Shop owner, Your pharmacy, Help, Patient phone, Family, Support desk, Under the hood, Demo, Intended use |
+| `frontend/card.html` | The table card for mentors (QR, three things to try, "now try to break it"); prints on one A4 page |
+| `scripts/finale_local.sh`, `docs/finale_runbook.md` | Run the demo on a laptop (port 8090), and the finale-day checklist |
 
 ## Round 2: Dawa Saathi patient app
 
@@ -206,7 +209,7 @@ flowchart LR
         API["/api/*"]
         INT["intents.py: keywords + Sarvam chat (intent only)"]
         SCH["schedule.py + i18n.py: answers from prescription.json templates"]
-        LIM["limits.py: 30/min/IP, daily cap"]
+        LIM["limits.py: 200/min/IP, daily cap"]
         DB[("SQLite: dose log, alerts")]
         C["TTS cache: memory + disk"]
     end
@@ -249,7 +252,7 @@ The Sarvam key lives **only on the server**. The browser never sees it.
 - Yes/no in four languages with fuzzy variants (*avunu/avnu/haa/sare · ledu/kaadu · haan/ji/ho gaya · nahi/na · haudu/illa · yes/done/not yet*). **The last answer wins**, so *"haan… nahi nahi, abhi nahi li"* is a no.
 - Code-switching: English medical words (BP, sugar, tablet, capsule, night, food) are in every language's word list. Indic scripts are matched as substrings, so *రాత్రికి* matches *రాత్రి*.
 - Every Sarvam call has a 10 s timeout and one retry, then falls back to the browser voice for that turn. No credits or a bad key are detected, and the app re-checks after 5 minutes.
-- Rate limits on `/api/tts`, `/api/stt`, `/api/understand`: **30 requests/min per IP** and a **daily cap of 200 Sarvam calls**. Over the limit, the app falls back to the browser voice with a friendly message.
+- Rate limits on `/api/tts`, `/api/stt`, `/api/understand`: **200 requests/min per IP** (generous, since a venue shares one IP) and a **daily cap of 1,000 Sarvam calls**. Over the limit, the app falls back to the browser voice with a friendly message.
 - **173 fixed phrases are pre-recorded** in all 4 languages (`backend/tts_prebuilt/`, made with `backend/prebuild_tts.py`, compressed to 40 kbps MP3), so repeated demos and free-tier restarts don't spend credits. New sentences are cached in memory and on disk.
 
 ## Repo map

@@ -86,6 +86,9 @@ _WEEKS = re.compile(r"(\d{1,2})\s*(?:w\b|wks?\b|weeks?\b)", re.I)
 _MONTHS = re.compile(r"(\d{1,2})\s*(?:m\b|months?\b)", re.I)
 _STRENGTH = re.compile(r"(\d+(?:\.\d+)?)\s*(mg|mcg|µg|g|ml|iu)\b", re.I)
 _BARE_NUM = re.compile(r"^\s*([a-zA-Z][a-zA-Z\- ]*?)\s+(\d{2,4})(?=\s|$)")
+# "SOS" / "when needed": no fixed times, so Vaido sets no reminder for it. Flagged for the pharmacist, never guessed.
+AS_NEEDED = re.compile(r"\b(?:s\.?o\.?s|prn|as needed|as and when|when needed|if needed|only when needed|"
+                       r"when required|if required|as required|zaroorat|zarurat|jarurat)\b|ज़रूरत|जरूरत|ಅಗತ್ಯವಿದ್ದಾಗ|అవసరమైతే", re.I)
 
 
 def parse_line(line: str) -> dict | None:
@@ -122,7 +125,9 @@ def parse_line(line: str) -> dict | None:
     elif (b := _BARE_NUM.match(text)):
         row["strength"] = b.group(2)  # "Amox 500": unit not stated, the pharmacist completes it
         name_end = b.start(2)
-    name = re.split(r"\d|\b(?:od|bd|tds|tid|hs|after|before|x)\b", text[:name_end], maxsplit=1, flags=re.I)[0]
+    if AS_NEEDED.search(text):
+        row["as_needed"] = True
+    name = re.split(r"\d|\b(?:od|bd|tds|tid|hs|after|before|x|sos|prn)\b", text[:name_end], maxsplit=1, flags=re.I)[0]
     row["name"] = name.strip(" .,:-")
     hit = lookup(row["name"])
     if hit:

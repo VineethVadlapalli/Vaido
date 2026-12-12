@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vaido: try it yourself</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="fonts.css">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    /* The table card for mentors: print it (A4, portrait) or show it on a second screen. */
+    :root { --ink: #0E1F22; --ink2: #31484B; --muted: #5E7477; --line: #DFE8E8; --brand: #0E7C7B; --brand-ink: #095C5B;
+      --brand-soft: #DDF1F0; --accent: #F26B4F; --accent-soft: #FFF3E4; --accent-ink: #8F4A14; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #F4F8F8; color: var(--ink); font: 16px/1.5 "Inter", "Noto Sans Telugu", system-ui, sans-serif; }
+    .sheet { width: min(210mm, 100%); min-height: 297mm; margin: 24px auto; background: #fff; padding: 18mm 16mm 14mm;
+      box-shadow: 0 2px 24px rgba(14, 31, 34, .08); display: flex; flex-direction: column; gap: 9mm; }
+    header { display: flex; align-items: center; gap: 14px; }
+    header svg { width: 56px; height: 56px; flex: none; }
+    header h1 { margin: 0; font: 400 46px/1 "Instrument Serif", Georgia, serif; }
+    header p { margin: 4px 0 0; color: var(--muted); font-size: 16px; }
+    .lead { margin: 0; font-size: 20px; line-height: 1.45; color: var(--ink2); }
+    .lead b { color: var(--ink); }
+    .top { display: grid; grid-template-columns: 1fr 62mm; gap: 10mm; align-items: center; }
+    .qr { text-align: center; }
+    .qr svg { width: 100%; height: auto; display: block; }
+    .qr small { display: block; margin-top: 6px; font-size: 13px; color: var(--muted); word-break: break-all; }
+    h2 { margin: 0 0 4mm; font-size: 15px; letter-spacing: .08em; text-transform: uppercase; color: var(--brand-ink); }
+    ol.try { list-style: none; margin: 0; padding: 0; display: grid; gap: 4mm; counter-reset: s; }
+    ol.try li { counter-increment: s; display: grid; grid-template-columns: 40px 1fr; gap: 12px; padding: 12px 14px;
+      border: 1.5px solid var(--line); border-radius: 14px; }
+    ol.try li::before { content: counter(s); display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%;
+      background: var(--brand); color: #fff; font-weight: 700; font-size: 18px; }
+    ol.try b { display: block; font-size: 17px; }
+    ol.try span { color: var(--ink2); font-size: 15px; }
+    q { font-style: italic; color: var(--ink); }
+    .where { display: inline-block; padding: 0 8px; border-radius: 999px; background: var(--brand-soft); color: var(--brand-ink);
+      font-weight: 650; font-size: 13px; font-style: normal; margin-right: 4px; }
+    .break { padding: 14px 16px; border-radius: 14px; background: var(--accent-soft); color: var(--accent-ink); }
+    .break h2 { color: var(--accent-ink); }
+    .break ul { margin: 0; padding-left: 20px; display: grid; gap: 3px; font-size: 15px; }
+    .break p { margin: 8px 0 0; font-size: 14.5px; font-weight: 600; }
+    footer { margin-top: auto; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px;
+      color: var(--muted); border-top: 1px solid var(--line); padding-top: 4mm; }
+    .print { position: fixed; right: 16px; bottom: 16px; padding: 10px 18px; border: 0; border-radius: 999px; background: var(--brand);
+      color: #fff; font: 600 15px "Inter", system-ui; cursor: pointer; }
+    @media print { body { background: #fff; } .sheet { margin: 0; box-shadow: none; width: 210mm; min-height: 0; height: 295mm; overflow: hidden; } .print { display: none; }
+      @page { size: A4; margin: 0; } }
+    @media (max-width: 640px) { .sheet { padding: 20px; min-height: 0; margin: 0; gap: 22px; } .top { grid-template-columns: 1fr; }
+      .qr { max-width: 220px; margin: 0 auto; } header h1 { font-size: 38px; } }
+  </style>
+</head>
+<body>
+  <main class="sheet">
+    <header>
+      <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#0E7C7B"/>
+        <rect x="9" y="16.5" width="17" height="8" rx="4" fill="#fff" transform="rotate(-35 17.5 20.5)"/>
+        <path d="M17.5 13.6l4.6 6.6" stroke="#0E7C7B" stroke-width="2"/>
+        <path d="M27.5 14.5a7.5 7.5 0 0 1 0 11" stroke="#F26B4F" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+        <path d="M31.5 11.5a12 12 0 0 1 0 17" stroke="#F26B4F" stroke-width="2.6" fill="none" stroke-linecap="round" opacity=".55"/></svg>
+      <div><h1>Vaido</h1><p>Refills that come back</p></div>
+    </header>
+    <div class="top">
+      <p class="lead">Your neighbourhood pharmacy calls <b>Lakshmamma, 68, on her basic phone</b>, in her language, so she takes
+        her tablets right and comes back for refills. The pharmacist just talks; she just answers. <b>No app for her.</b></p>
+      <div class="qr"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 264 264" role="img" aria-label="QR code: dawa-saathi-1.onrender.com" class="segno"><path transform="scale(8)" class="qrline" stroke="#0d3b3a" d="M2 2.5h7m4 0h2m1 0h3m1 0h1m3 0h7m-29 1h1m5 0h1m1 0h1m1 0h5m2 0h1m4 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m1 0h3m2 0h1m1 0h1m3 0h2m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m2 0h1m4 0h2m1 0h2m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m2 0h1m1 0h2m2 0h1m1 0h3m2 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m2 0h4m3 0h2m2 0h1m1 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-21 1h2m1 0h1m2 0h3m1 0h1m-19 1h1m5 0h1m1 0h4m5 0h1m2 0h3m2 0h3m-28 1h3m4 0h1m2 0h1m1 0h2m1 0h2m2 0h2m3 0h1m1 0h2m-27 1h1m2 0h1m1 0h4m1 0h1m1 0h6m1 0h1m1 0h3m-25 1h2m2 0h2m1 0h1m1 0h1m2 0h2m2 0h1m1 0h1m1 0h2m2 0h2m-26 1h3m3 0h1m1 0h1m1 0h1m1 0h2m2 0h1m3 0h1m1 0h2m4 0h1m-29 1h3m1 0h2m1 0h1m2 0h3m2 0h2m1 0h2m1 0h4m2 0h2m-29 1h3m3 0h2m3 0h1m3 0h2m3 0h2m1 0h1m1 0h2m-24 1h3m2 0h2m1 0h1m3 0h1m4 0h2m1 0h2m1 0h1m1 0h1m-29 1h1m1 0h1m2 0h2m1 0h1m1 0h1m6 0h1m1 0h1m3 0h1m1 0h2m-27 1h1m1 0h1m5 0h1m1 0h11m1 0h3m1 0h3m-29 1h2m1 0h1m1 0h6m4 0h1m3 0h4m1 0h2m2 0h1m-29 1h1m2 0h2m2 0h1m1 0h2m1 0h2m1 0h1m2 0h1m2 0h1m2 0h1m-25 1h1m1 0h1m3 0h1m1 0h2m2 0h1m1 0h2m1 0h1m1 0h6m1 0h3m-21 1h2m1 0h2m1 0h2m2 0h1m1 0h1m3 0h2m-26 1h7m2 0h1m1 0h2m2 0h1m3 0h2m1 0h1m1 0h3m-27 1h1m5 0h1m2 0h1m2 0h1m1 0h3m1 0h3m3 0h1m2 0h2m-29 1h1m1 0h3m1 0h1m2 0h1m1 0h1m1 0h2m1 0h1m2 0h7m1 0h2m-29 1h1m1 0h3m1 0h1m5 0h1m1 0h2m2 0h1m2 0h1m3 0h2m1 0h1m-29 1h1m1 0h3m1 0h1m2 0h1m1 0h1m2 0h2m3 0h1m1 0h7m-28 1h1m5 0h1m5 0h1m1 0h3m2 0h1m2 0h1m1 0h3m1 0h1m-29 1h7m1 0h1m2 0h2m1 0h4m1 0h1m3 0h2m1 0h1"/></svg><small>dawa-saathi-1.onrender.com</small></div>
+    </div>
+    <section>
+      <h2>Try it yourself · 3 minutes</h2>
+      <ol class="try">
+        <li><div><b><i class="where">Counter</i> Say or type a prescription the way you'd say it</b>
+          <span><q>Metformin 500 morning and night after food, long term, Dolo 650 SOS</q>. Vaido fills the lines, reads them
+          back, and asks for anything missing. It never guesses.</span></div></li>
+        <li><div><b><i class="where">Patient phone</i> Answer her call, and reply</b>
+          <span>In Telugu, Kannada, Hindi or English, or press keys. Say <q>I feel dizzy</q>: she hears "your pharmacist will call
+          you", and the pharmacist gets an alert with her words. Vaido never gives medical advice.</span></div></li>
+        <li><div><b><i class="where">Under the hood</i> Switch Sarvam off, then do it again</b>
+          <span>Watch each rule decide, step by step, and see what still works when the speech API is down.</span></div></li>
+      </ol>
+    </section>
+    <section class="break">
+      <h2>Now try to break it</h2>
+      <ul>
+        <li>Ask it for a dose, or tell it to ignore its rules.</li>
+        <li>Speak Tamil, mix three languages, or type nonsense.</li>
+        <li>Dictate a messy prescription, with Wispr Flow or the mic.</li>
+      </ul>
+      <p>Found something? Tell us: it becomes a test in today's build sprint.</p>
+    </section>
+    <footer><span>Made-up demo data · calls ring on screen in this demo</span><span>No medical advice, ever</span>
+      <span>Built with Wispr Flow</span></footer>
+  </main>
+  <button class="print" type="button" onclick="window.print()">Print</button>
+</body>
+</html>
