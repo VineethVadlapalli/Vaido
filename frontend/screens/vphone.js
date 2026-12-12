@@ -125,7 +125,10 @@ const VCall = (() => {
         : 'Consent withdrawn: no calls';
       drawCourse();
       if (S.phase === 'idle') {
-        if (d.call && d.call.status === 'ringing') startRinging(d.call);
+        if (d.call && d.call.real_phone) phone.show({ title: d.call.status === 'answered' ? 'On a real call' : 'Ringing a real phone',
+          body: d.call.caller, foot: d.call.status === 'answered' ? "The patient is on the call on their own phone"
+            : "This call rings the patient's own phone: answer it there", mode: 'idle' });
+        else if (d.call && d.call.status === 'ringing') startRinging(d.call);
         else phone.show({ title: d.patient.name, body: '', foot: 'Waiting for a call', mode: 'idle' });
       }
     }

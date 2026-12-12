@@ -70,7 +70,11 @@ class ExotelCallProvider(CallProvider):
 
 
 def provider() -> CallProvider:
-    return {"exotel": ExotelCallProvider}.get(os.environ.get("CALL_PROVIDER", "simulated"), SimulatedCallProvider)()
+    name = os.environ.get("CALL_PROVIDER", "simulated")
+    if name == "twilio":   # real calls, to allowlisted numbers only (see vaido_twilio)
+        from .vaido_twilio import TwilioCallProvider
+        return TwilioCallProvider()
+    return {"exotel": ExotelCallProvider}.get(name, SimulatedCallProvider)()
 
 
 # ------------------------------------------------------------------ data helpers
@@ -294,7 +298,7 @@ def call_view(call: dict) -> dict:
     return {"id": call["id"], "type": call["type"], "status": call["status"], "scheduled_at": call["scheduled_at"],
             "caller": patient["pharmacy_name"], "caller_town": patient["town"],
             "lang": fam["language"] if fam else patient["language"],
-            "max_seconds": max_seconds(call["type"])}
+            "max_seconds": max_seconds(call["type"]), "real_phone": call.get("provider") == "twilio"}
 
 
 # ------------------------------------------------------------------ routes: demo clock
@@ -508,11 +512,17 @@ class ReplyIn(BaseModel):
 def voice_reply(call_id: int, body: ReplyIn):
     """The patient's short spoken message (already transcribed by Sarvam STT or the browser).
     Routed to a category; anything but took_it becomes an alert with the transcript. Never answered."""
+    return record_reply(call_id, body.text)
+
+
+def record_reply(call_id: int, text: str, allow_llm: bool = True):
+    """allow_llm=False on a real phone line: keywords only, so the caller is never kept waiting (when in doubt,
+    the keywords send it to the pharmacist)."""
     call, patient = get_call(call_id)
     if not call:
         return err("call_not_found", 404)
-    text = body.text.strip()
-    use_llm = bool(text) and sarvam_client.enabled() and limits.take_daily()
+    text = (text or "").strip()[:500]
+    use_llm = allow_llm and bool(text) and sarvam_client.enabled() and limits.take_daily()
     result = vaido_reply.classify(text, use_llm)
     cat = result["category"]
     lang = patient["language"]

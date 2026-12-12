@@ -91,7 +91,8 @@ CREATE TABLE IF NOT EXISTS calls (
     duration_s REAL,
     transcript TEXT,
     category TEXT,
-    family_contact_id INTEGER REFERENCES family_contacts(id)
+    family_contact_id INTEGER REFERENCES family_contacts(id),
+    provider TEXT
 );
 CREATE TABLE IF NOT EXISTS alerts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -219,6 +220,8 @@ class VaidoDB:
         self.ensure_columns("consents", {"evidence": "TEXT"})
         # Phase 10: does this store deliver? The calls offer delivery only when it does.
         self.ensure_columns("stores", {"delivers": "INTEGER NOT NULL DEFAULT 1"})
+        # Real calls: 'twilio' when this call rang the patient's own phone (an allowlisted number)
+        self.ensure_columns("calls", {"provider": "TEXT"})
         self.seed_base()
 
     @contextmanager
@@ -246,7 +249,8 @@ class VaidoDB:
             c.execute("ALTER TABLE calls RENAME TO calls_old")
             create = SCHEMA[SCHEMA.index("CREATE TABLE IF NOT EXISTS calls ("):]
             c.executescript(create[:create.index(");") + 2])
-            cols = ", ".join(r[1] for r in c.execute("PRAGMA table_info(calls_old)"))
+            now_has = {r[1] for r in c.execute("PRAGMA table_info(calls)")}
+            cols = ", ".join(r[1] for r in c.execute("PRAGMA table_info(calls_old)") if r[1] in now_has)
             c.execute(f"INSERT INTO calls ({cols}) SELECT {cols} FROM calls_old")
             c.execute("DROP TABLE calls_old")
             c.commit()

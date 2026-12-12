@@ -186,6 +186,21 @@ def _tts_key(text: str, lang: str, voice: str) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()[:32]
 
 
+def audio_key(text: str, lang: str, voice: str | None = None) -> str:
+    return _tts_key(text, lang, voice or VOICES.get(lang, VOICES["en"]))
+
+
+def audio_by_key(key: str) -> str | None:
+    """Base64 audio already made for this key (memory, shipped demo audio, or the disk cache); never calls Sarvam."""
+    hit = _tts_mem.get_(key)
+    if hit is None:
+        for d in (PREBUILT_DIR, CACHE_DIR):
+            f = d / f"{key}.b64"
+            if f.exists():
+                return f.read_text()
+    return hit
+
+
 def is_cached(text: str, lang: str, voice: str | None = None) -> bool:
     key = _tts_key(text, lang, voice or VOICES.get(lang, VOICES["en"]))
     return key in _tts_mem or any((d / f"{key}.b64").exists() for d in (PREBUILT_DIR, CACHE_DIR))

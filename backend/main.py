@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import i18n, intents, limits, pharmacy, sarvam_client as sarvam, schedule, seed_demo, vaido_api, vaido_calls, vaido_courses, vaido_family, vaido_helpline, vaido_briefing, vaido_owner, vaido_refills, vaido_voicenote
+from . import i18n, intents, limits, pharmacy, sarvam_client as sarvam, schedule, seed_demo, vaido_api, vaido_calls, vaido_courses, vaido_family, vaido_helpline, vaido_briefing, vaido_owner, vaido_refills, vaido_twilio, vaido_voicenote
 from .store import Store, today
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -32,11 +32,14 @@ app.include_router(vaido_owner.router)
 app.include_router(seed_demo.router)
 app.include_router(vaido_helpline.router)
 app.include_router(vaido_voicenote.router)
+app.include_router(vaido_twilio.router)
 
 
 @app.on_event("startup")
 def autoseed_demo() -> None:
-    """On a fresh public deploy (DEMO_AUTOSEED=1) seed the made-up demo pharmacy, so the link works on first visit."""
+    """On a fresh public deploy (DEMO_AUTOSEED=1) seed the made-up demo pharmacy, so the link works on first visit.
+    With real calls on (CALL_PROVIDER=twilio), start the scheduler that rings due calls."""
+    vaido_twilio.start_ticker()
     if os.environ.get("DEMO_AUTOSEED") != "1":
         return
     try:

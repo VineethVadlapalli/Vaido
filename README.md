@@ -8,7 +8,8 @@ The patient hears their dose schedule in Telugu, Kannada or Hindi, gets short tw
 and presses 1 when a refill is due so the pharmacy keeps the medicine ready. The owner sees how many refills Vaido brought back.
 
 > **Vaido does not give medical advice. It repeats what your doctor and pharmacist decided.**
-> Phone calls in this build are simulated on screen; no real telephony is used.
+> Calls ring an on-screen phone by default. Real calls (Twilio) are optional and only ever dial numbers on an
+> allowlist of people who agreed to be called: see [`docs/real_calls.md`](docs/real_calls.md).
 
 ## Run it
 
@@ -25,8 +26,9 @@ then `.venv/bin/uvicorn backend.main:app --port 8080`. Tests: `.venv/bin/python 
 
 - **No keys needed to start.** Without `SARVAM_API_KEY` the app says *"Sarvam key not set: using browser voice"*
   and keeps working with the browser's own voice.
-- **Calls are simulated.** They ring an on-screen basic phone. `CallProvider` has a `SimulatedCallProvider` and an
-  `ExotelCallProvider` stub; no real telephony API is called.
+- **Calls ring an on-screen basic phone by default.** With `CALL_PROVIDER=twilio` and Twilio credentials, a call to
+  a number on `REAL_CALL_NUMBERS` also rings that real phone (same scripts, same keys, signed webhooks, a daily
+  limit per number). The made-up demo patients are never dialled. Setup: [`docs/real_calls.md`](docs/real_calls.md).
 - **All demo data is made up** and labelled *Demo data* on screen. `seed_demo` replaces every Vaido patient
   (Round 2 data is not touched); so does *Start / reset demo* in Demo mode.
 
@@ -92,6 +94,7 @@ Owner → **Coming next**, **Intended use**, footer **A / A+ / A++**.
 | `backend/vaido_voice.py` | Hands-free counter: spoken lines → draft, commands, read-back, voice consent |
 | `backend/vaido_helpline.py` | Missed-call helpline (Ask Vaido), the store's delivery switch, translated replies |
 | `backend/vaido_voicenote.py`, `vaido_briefing.py` | Family voice note (pharmacist-approved); owner's spoken closing briefing and payback |
+| `backend/vaido_twilio.py` | Real calls (optional): allowlisted numbers only, signed Twilio webhooks, Sarvam audio |
 | `backend/seed_demo.py` | Demo pharmacy + the simulated patients |
 | `backend/cache_demo_audio.py` | Offline audio for the demo story (also its end-to-end test) |
 | `backend/i18n.py` | Every patient-facing sentence in te / kn / hi / en |
