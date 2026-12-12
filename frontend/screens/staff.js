@@ -42,8 +42,39 @@ const Staff = (() => {
     e.preventDefault();
     App.startAs(r.id, r.lang);
   }));
+  // The free host wipes its disk on every restart. The browser that typed the shop's names keeps a copy and puts them
+  // back the first time it sees the demo's names again, so the counter and every call say this shop's name.
+  const SAVED = 'vaido.pharmacy.saved';
+  const RECHECK_MS = 15000;   // an open tab notices a restart the next time a screen opens
+  let checkedAt = 0;
+  const savedNames = () => { try { return JSON.parse(localStorage.getItem(SAVED) || 'null'); } catch (e) { return null; } };
+  function remember(ph) {
+    try {
+      if (ph.demo_names) localStorage.removeItem(SAVED);
+      else localStorage.setItem(SAVED, JSON.stringify({ name: ph.name, owner_name: ph.owner_name || '',
+        stores: ph.stores.map(s => ({ town: s.town, pharmacist_name: s.pharmacist_name, phone: s.phone || '' })) }));
+    } catch (e) { /* private mode: names last until the next restart */ }
+  }
+  async function restoreNames(ph, mine) {
+    try {
+      const r = await App.api('/api/pharmacy/restore', { method: 'POST', body: mine });
+      if (r.restored) { resetPicker(); App.toast(`Your pharmacy's names are back: ${r.name}`); }
+      return r;
+    } catch (e) { return ph; }
+  }
+
+  function resetPicker() {
+    const sel = document.querySelector('#storePick');
+    if (sel) { delete sel.dataset.filled; sel.replaceWith(sel.cloneNode(false)); }
+  }
+
   async function pharmacy(force = false) {
-    if (!cached || force) cached = await App.api('/api/pharmacy');
+    const mine = savedNames();
+    if (!cached || force || (mine && Date.now() - checkedAt > RECHECK_MS)) {
+      cached = await App.api('/api/pharmacy');
+      checkedAt = Date.now();
+    }
+    if (mine && cached.demo_names) cached = await restoreNames(cached, mine);
     fillPicker(cached);
     drawDemoFlag(cached.demo_data);
     return cached;
@@ -51,8 +82,7 @@ const Staff = (() => {
 
   async function reload() {   // after the pharmacy or a store is renamed or added
     cached = null;
-    const sel = document.querySelector('#storePick');
-    if (sel) { delete sel.dataset.filled; sel.replaceWith(sel.cloneNode(false)); }
+    resetPicker();
     return pharmacy(true);
   }
 
@@ -155,5 +185,5 @@ const Staff = (() => {
   });
   setInterval(() => { if (!bar.hidden) loadClock(); }, 30000);
 
-  return { pharmacy, reload, storeId, store, pharmTabs, setInboxCount, setPickupCount, refreshInboxCount, loadClock, moveClock, drawDemoFlag };
+  return { pharmacy, reload, remember, storeId, store, pharmTabs, setInboxCount, setPickupCount, refreshInboxCount, loadClock, moveClock, drawDemoFlag };
 })();

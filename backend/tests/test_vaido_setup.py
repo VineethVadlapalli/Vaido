@@ -62,3 +62,32 @@ def test_a_new_branch_can_be_added():
     finally:
         restore()
     assert len(client.get("/api/pharmacy").json()["stores"]) == len(SEED_STORES)
+
+
+SAVED = {"name": "Apollo Pharmacy", "owner_name": "", "stores": [
+    {"town": "Jayanagar", "pharmacist_name": "Meena", "phone": ""},
+    {"town": "Kavali", "pharmacist_name": "Padmavathi", "phone": "+91 90000 11002"},
+    {"town": "Gudur", "pharmacist_name": "Suresh Babu", "phone": "+91 90000 11003"},
+    {"town": "Tirupati", "pharmacist_name": "Lakshmi", "phone": ""}]}
+
+
+def test_after_a_restart_the_saved_names_come_back_once():
+    try:
+        assert client.get("/api/pharmacy").json()["demo_names"] is True      # what a fresh restart looks like
+        r = client.post("/api/pharmacy/restore", json=SAVED).json()
+        assert r["restored"] is True and r["demo_names"] is False
+        assert r["name"] == "Apollo Pharmacy" and [s["town"] for s in r["stores"]] == ["Jayanagar", "Kavali", "Gudur", "Tirupati"]
+        assert r["stores"][0]["name"] == "Apollo Pharmacy, Jayanagar" and "Meena" in r["stores"][0]["call_open"]
+        # a second tab, or another browser with other names, never overwrites a shop's names or adds the branch twice
+        again = client.post("/api/pharmacy/restore", json={**SAVED, "name": "Other Medicals"}).json()
+        assert again["restored"] is False and again["name"] == "Apollo Pharmacy" and len(again["stores"]) == 4
+    finally:
+        restore()
+    assert client.get("/api/pharmacy").json()["demo_names"] is True
+
+
+def test_restore_checks_names_like_a_save_does():
+    bad = {**SAVED, "stores": [{"town": "<x>", "pharmacist_name": "Meena"}]}
+    assert client.post("/api/pharmacy/restore", json=bad).status_code == 422
+    assert client.post("/api/pharmacy/restore", json={**SAVED, "stores": []}).status_code == 422
+    assert client.get("/api/pharmacy").json()["demo_names"] is True

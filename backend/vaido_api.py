@@ -6,6 +6,7 @@ All scheduling uses the demo clock (clock_now), never the wall clock directly.
 """
 import json
 import re
+import threading
 import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -17,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
 from . import i18n, vaido_meds, vaido_voice
-from .vaido_db import VaidoDB, loads
+from .vaido_db import SEED_PHARMACY, SEED_STORES, VaidoDB, loads
 
 router = APIRouter()
 db: VaidoDB | None = None
@@ -85,7 +86,15 @@ def pharmacy():
         s["patients"] = db.one("SELECT COUNT(*) AS n FROM patients WHERE store_id = ? AND enrolled_at IS NOT NULL",
                                (s["id"],))["n"]
     p["demo_data"] = db.one("SELECT COUNT(*) AS n FROM patients WHERE is_demo > 0")["n"] > 0
+    p["demo_names"] = has_demo_names(p)
     return p
+
+
+def has_demo_names(p: dict) -> bool:
+    """True on a fresh start (the free host wipes its disk on every restart): the shop names are the demo's."""
+    keys = ("name", "town", "pharmacist_name", "phone")
+    return (p["name"], p["owner_name"]) == (SEED_PHARMACY["name"], SEED_PHARMACY["owner_name"]) and \
+        [tuple(s[k] for k in keys) for s in p["stores"]] == [tuple(s[k] for k in keys) for s in SEED_STORES]
 
 
 # ------------------------------------------------------------------ your pharmacy (names patients hear on every call)
@@ -169,10 +178,37 @@ def add_store(body: StoreIn):
     return {**pharmacy(), "new_store_id": new_id}
 
 
+class RestoreIn(PharmacyIn):
+    stores: list[StoreIn] = Field(min_length=1, max_length=20)
+
+
+restore_lock = threading.Lock()   # two open tabs restoring at once must not add a branch twice
+
+
+@router.post("/api/pharmacy/restore")
+def restore_names(body: RestoreIn):
+    """After a restart, a browser that saved this shop's names puts them back. Only over the demo's names, so a
+    shop's names are never overwritten by another browser's."""
+    with restore_lock:
+        p = db.pharmacy()
+        if not has_demo_names(p):
+            return {**pharmacy(), "restored": False}
+        with db.conn() as c:
+            c.execute("UPDATE pharmacies SET name = ?, owner_name = ? WHERE id = ?", (body.name, body.owner_name, p["id"]))
+            for i, st in enumerate(body.stores):
+                name = f"{body.name}, {st.town}"
+                if i < len(p["stores"]):
+                    c.execute("UPDATE stores SET name = ?, town = ?, pharmacist_name = ?, phone = ? WHERE id = ?",
+                              (name, st.town, st.pharmacist_name, st.phone, p["stores"][i]["id"]))
+                else:
+                    c.execute("INSERT INTO stores(pharmacy_id, name, town, pharmacist_name, phone) VALUES (?, ?, ?, ?, ?)",
+                              (p["id"], name, st.town, st.pharmacist_name, st.phone))
+        return {**pharmacy(), "restored": True}
+
+
 @router.post("/api/pharmacy/demo-names")
 def demo_names():
     """Back to the demo pharmacy's names (the Demo script's recorded audio uses them)."""
-    from .vaido_db import SEED_PHARMACY, SEED_STORES
     p = db.pharmacy()
     with db.conn() as c:
         c.execute("UPDATE pharmacies SET name = ?, owner_name = ? WHERE id = ?",

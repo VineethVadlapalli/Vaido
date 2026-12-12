@@ -1001,3 +1001,4 @@ body.vaido .disclaimer { flex-wrap: wrap; }
 .su-notice { margin: 0 0 16px; padding: 10px 14px; border-radius: var(--v-r-sm); background: var(--v-accent-soft); color: var(--v-accent-ink); font-weight: 600; font-size: 14px; }
 .linklike { border: 0; background: none; padding: 0; margin-left: 6px; font: inherit; color: var(--v-brand-ink); text-decoration: underline; cursor: pointer; }
 @media (max-width: 860px) { .su-row, .su-ph { grid-template-columns: 1fr; } }
+.page-head p.su-mem { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 14px; color: var(--v-ok-ink); }

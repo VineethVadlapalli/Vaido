@@ -23,7 +23,8 @@ App.register('setup', {
       const cur = Staff.store() || ph.stores[0] || {};
       root.innerHTML = `
         <div class="page-head"><div><h1>Your pharmacy</h1>
-          <p>Type your shop's name, place and pharmacist. Patients hear these names at the start of every call.</p></div></div>
+          <p>Type your shop's name, place and pharmacist. Patients hear these names at the start of every call.</p>
+          <p class="su-mem">${I('check', 14)} This browser remembers them, and puts them back if the server restarts.</p></div></div>
         ${pub ? `<p class="su-notice">This link is a shared demo: a change here applies to everyone using it.</p>` : ''}
         <section class="card"><div class="card-h"><span class="ri-sm">${I('store', 18)}</span><h2>Pharmacy</h2></div>
           <form class="card-b su-row su-ph" id="suPh">
@@ -52,6 +53,7 @@ App.register('setup', {
       }));
       root.querySelector('#suDemo').addEventListener('click', async () => {
         ph = await api('/api/pharmacy/demo-names', { method: 'POST' });
+        Staff.remember(ph);
         await done('Back to the demo pharmacy');
       });
     }
@@ -64,6 +66,7 @@ App.register('setup', {
       btn.disabled = true;
       try {
         ph = await api(path, { method, body });
+        Staff.remember(ph);
         if (ph.new_store_id) try { localStorage.setItem('vaido.store', String(ph.new_store_id)); } catch (x) { /* ok */ }
         await done(ph.new_store_id ? 'Store added' : 'Saved');
       } catch (err) {
