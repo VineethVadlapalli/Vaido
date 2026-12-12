@@ -72,6 +72,17 @@ def masked(text: str) -> str:
     return re.sub(r"\+?\d[\d\s()-]{5,}\d", "<number>", text or "")[:180]
 
 
+def call_code(call_id) -> str:
+    """A per-call secret in each webhook address, made from the auth token, so only Twilio can know it.
+    Twilio's trial does not sign its requests; then this code is what proves a request came from Twilio."""
+    token = creds()[1]
+    return hmac.new(token.encode(), f"vaido-call-{call_id}".encode(), hashlib.sha256).hexdigest()[:32] if token else ""
+
+
+def hook(call_id, step: str) -> str:
+    return f"{base_url()}/api/twilio/{call_id}/{step}?t={call_code(call_id)}"
+
+
 def base_url() -> str:
     return (os.environ.get("PUBLIC_BASE_URL") or os.environ.get("RENDER_EXTERNAL_URL") or "").rstrip("/")
 
@@ -151,8 +162,8 @@ def place(call: dict, number: str) -> None:
     sid, token, from_number = creds()
     base, cid = base_url(), call["id"]
     data = {"To": "+91" + last10(number), "From": from_number,
-            "Url": f"{base}/api/twilio/{cid}/answer", "Method": "POST",
-            "StatusCallback": f"{base}/api/twilio/{cid}/status", "StatusCallbackMethod": "POST",
+            "Url": hook(cid, "answer"), "Method": "POST",
+            "StatusCallback": hook(cid, "status"), "StatusCallbackMethod": "POST",
             "Timeout": str(RING_SECONDS), "TimeLimit": str(vaido_calls.max_seconds(call["type"]))}
     # A trial account refuses some optional parameters ("trial accounts have limited parameter access"). Then retry
     # with fewer: every call script ends in <Hangup/> anyway, so calls stay short without Twilio's own time limit.
@@ -196,7 +207,11 @@ def signature_ok(request: Request, params: dict) -> bool:
 
 async def verified_form(request: Request) -> dict | None:
     params = {k: str(v) for k, v in (await request.form()).items()} if request.method == "POST" else {}
-    ok = signature_ok(request, params)
+    signed = bool(request.headers.get("x-twilio-signature"))
+    cid = request.path_params.get("call_id")
+    code = request.query_params.get("t", "")
+    ok = (signature_ok(request, params) if signed
+          else bool(cid and code) and hmac.compare_digest(code, call_code(cid)))
     # For the presenter: did Twilio reach us at all, and did its signature check out? (no numbers, no secrets)
     status["last_webhook"] = {"at": datetime.now(ZoneInfo("Asia/Kolkata")).isoformat(timespec="seconds"),
                               "step": request.url.path.rsplit("/", 1)[-1], "method": request.method, "signed_ok": ok,
@@ -241,7 +256,7 @@ def speak(lines: list[tuple[str, str]]) -> str:
 
 
 def gather(call_id: int, lines: list[tuple[str, str]]) -> str:
-    action = quoteattr(f"{base_url()}/api/twilio/{call_id}/key")
+    action = quoteattr(hook(call_id, "key"))
     return (f'<Gather input="dtmf" numDigits="1" timeout="{GATHER_SECONDS}" action={action} method="POST">'
             + speak(lines) + "</Gather>")
 
@@ -289,7 +304,7 @@ async def tw_key(call_id: int, request: Request):
     if then == "menu":
         return twiml(gather(call_id, say + [(r["menu"], lang)]), goodbye(lang))
     if then == "reply":
-        action = quoteattr(f"{base_url()}/api/twilio/{call_id}/recorded")
+        action = quoteattr(hook(call_id, "recorded"))
         return twiml(speak(say + [(r["prompt"], lang)]),
                      f'<Record maxLength="{RECORD_SECONDS}" timeout="3" playBeep="true" trim="trim-silence" '
                      f'action={action} method="POST"/>', goodbye(lang))

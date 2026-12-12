@@ -89,8 +89,8 @@ def test_an_allowlisted_number_rings_the_real_phone(line, monkeypatch):
     assert len(line) == 1 and call["real_phone"] is True
     sent = line[0]["data"]
     assert sent["To"] == "+91" + phone and sent["From"] == "+15550001111"
-    assert sent["Url"] == f"{BASE}/api/twilio/{call['id']}/answer"
-    assert sent["StatusCallback"] == f"{BASE}/api/twilio/{call['id']}/status"
+    assert sent["Url"] == f"{BASE}/api/twilio/{call['id']}/answer?t={vaido_twilio.call_code(call['id'])}"
+    assert sent["StatusCallback"] == f"{BASE}/api/twilio/{call['id']}/status?t={vaido_twilio.call_code(call['id'])}"
     assert sent["TimeLimit"] == "45"                                  # a reminder call ends within 45 s
     assert line[0]["auth"] == ("ACtest", TOKEN)
 
@@ -134,9 +134,9 @@ def test_a_problem_on_the_real_line_reaches_the_pharmacist(line, monkeypatch):
     cid = ring(pid)["id"]
     r = signed(f"/api/twilio/{cid}/answer", {"CallStatus": "in-progress"})
     assert r.status_code == 200 and r.headers["content-type"].startswith("application/xml")
-    assert f'action="{BASE}/api/twilio/{cid}/key"' in r.text and f"<Play>{BASE}/api/twilio/audio/{'a' * 32}.mp3</Play>" in r.text
+    assert f'action="{BASE}/api/twilio/{cid}/key?t={vaido_twilio.call_code(cid)}"' in r.text and f"<Play>{BASE}/api/twilio/audio/{'a' * 32}.mp3</Play>" in r.text
     r = signed(f"/api/twilio/{cid}/key", {"Digits": "2"})
-    assert "<Record" in r.text and f'action="{BASE}/api/twilio/{cid}/recorded"' in r.text
+    assert "<Record" in r.text and f'action="{BASE}/api/twilio/{cid}/recorded?t={vaido_twilio.call_code(cid)}"' in r.text
     assert alert_for(cid)["type"] == "problem_reported"
     r = signed(f"/api/twilio/{cid}/recorded", {"RecordingUrl": "https://api.twilio.com/x/Recordings/RE1",
                                                "RecordingDuration": "4"})
@@ -237,7 +237,7 @@ def test_a_trial_account_that_refuses_options_gets_a_simpler_call(monkeypatch):
         return FakeResp(201, {"sid": "CA1"})
     monkeypatch.setattr(vaido_twilio.httpx, "post", post)
     vaido_twilio.place({"id": 7, "type": "welcome"}, "9000000001")
-    assert len(sent) == 2 and "TimeLimit" not in sent[1] and sent[1]["Url"].endswith("/api/twilio/7/answer")
+    assert len(sent) == 2 and "TimeLimit" not in sent[1] and sent[1]["Url"].startswith("https://example.test/api/twilio/7/answer?t=")
     assert vaido_twilio.status["call_mode"] == "no time limits"
 
     # any other refusal is not retried
@@ -265,5 +265,20 @@ def test_a_trial_that_refuses_every_url_option_gets_an_inline_script_that_fetche
     vaido_twilio.place({"id": 9, "type": "welcome"}, "9000000001")
     last = sent[-1]
     assert len(sent) == 5 and set(last) == {"To", "From", "Twiml"}
-    assert last["Twiml"] == '<Response><Redirect method="POST">https://example.test/api/twilio/9/answer</Redirect></Response>'
+    assert last["Twiml"] == ('<Response><Redirect method="POST">https://example.test/api/twilio/9/answer?t='
+                            f'{vaido_twilio.call_code(9)}</Redirect></Response>')
     assert vaido_twilio.status["call_mode"] == "inline script"
+
+
+def test_an_unsigned_webhook_passes_only_with_that_calls_secret_code(monkeypatch):
+    """Twilio's trial does not sign its requests: the per-call code in the address is checked instead."""
+    monkeypatch.setenv("TWILIO_AUTH_TOKEN", TOKEN)
+    good = vaido_twilio.call_code(123)
+    assert len(good) == 32 and good != vaido_twilio.call_code(124)
+    assert vaido_twilio.hook(123, "answer").endswith(f"/api/twilio/123/answer?t={good}")
+    assert client.post("/api/twilio/123/answer").status_code == 403                    # no signature, no code
+    assert client.post("/api/twilio/123/answer?t=" + "0" * 32).status_code == 403      # wrong code
+    assert client.post(f"/api/twilio/124/answer?t={good}").status_code == 403          # another call's code
+    r = client.post(f"/api/twilio/123/answer?t={good}")
+    assert r.status_code == 200 and "<Hangup/>" in r.text                               # accepted (no such call: hang up)
+    assert vaido_twilio.status["last_webhook"]["signed_ok"] is True
