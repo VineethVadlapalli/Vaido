@@ -60,8 +60,16 @@ def db():
 # ------------------------------------------------------------------ settings
 
 def creds() -> tuple[str, str, str]:
-    return (os.environ.get("TWILIO_ACCOUNT_SID", ""), os.environ.get("TWILIO_AUTH_TOKEN", ""),
-            os.environ.get("TWILIO_FROM_NUMBER", ""))
+    """Pasted values are forgiven: spaces trimmed, and the From number written as +<digits> ("+1 555-010 0199" works)."""
+    raw_from = os.environ.get("TWILIO_FROM_NUMBER", "").strip()
+    digits = re.sub(r"\D", "", raw_from)
+    return (os.environ.get("TWILIO_ACCOUNT_SID", "").strip(), os.environ.get("TWILIO_AUTH_TOKEN", "").strip(),
+            "+" + digits if digits else "")
+
+
+def masked(text: str) -> str:
+    """Twilio's own error message for the presenter, with every phone number hidden (the status page is public)."""
+    return re.sub(r"\+?\d[\d\s()-]{5,}\d", "<number>", text or "")[:180]
 
 
 def base_url() -> str:
@@ -149,10 +157,13 @@ def place(call: dict, number: str) -> None:
     r = httpx.post(f"{API}/Accounts/{sid}/Calls.json", data=data, auth=(sid, token), timeout=10)
     if r.status_code >= 300:
         try:
-            code = r.json().get("code")
+            body = r.json()
         except ValueError:
-            code = None
-        raise TwilioError(f"{r.status_code}_{code}" if code else str(r.status_code))
+            body = {}
+        code, message = body.get("code"), masked(body.get("message") or getattr(r, "text", "")[:180])
+        print(f"[vaido] Twilio refused the call: {r.status_code} {code} {message}")
+        head = f"{r.status_code}_{code}" if code else str(r.status_code)
+        raise TwilioError(f"{head}: {message}" if message else head)
 
 
 # ------------------------------------------------------------------ webhooks

@@ -200,3 +200,23 @@ def test_the_status_check_never_shows_numbers_or_secrets(line, monkeypatch):
     body = r.json()
     assert body["ready"] is True and body["allowlisted_numbers"] == 2
     assert "98111" not in r.text and TOKEN not in r.text and "ACtest" not in r.text
+
+
+def test_pasted_settings_are_forgiven_and_twilio_errors_are_explained_without_numbers(monkeypatch):
+    monkeypatch.setenv("TWILIO_ACCOUNT_SID", " ACtest ")
+    monkeypatch.setenv("TWILIO_AUTH_TOKEN", "tok\n")
+    monkeypatch.setenv("TWILIO_FROM_NUMBER", "1 (555) 010-0199")
+    assert vaido_twilio.creds() == ("ACtest", "tok", "+15550100199")
+    msg = "The number +91 98480 22338 is unverified. Trial accounts cannot send messages to unverified numbers"
+    assert vaido_twilio.masked(msg).startswith("The number <number> is unverified")
+
+    class R:
+        status_code, text = 400, ""
+
+        def json(self):
+            return {"code": 21219, "message": msg}
+    monkeypatch.setattr(vaido_twilio.httpx, "post", lambda *a, **k: R())
+    monkeypatch.setenv("RENDER_EXTERNAL_URL", "https://example.test")
+    with pytest.raises(vaido_twilio.TwilioError) as e:
+        vaido_twilio.place({"id": 1, "type": "welcome"}, "9848022338")
+    assert str(e.value).startswith("400_21219: The number <number> is unverified") and "98480" not in str(e.value)
