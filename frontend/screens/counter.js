@@ -964,7 +964,8 @@ App.register('counter', {
           <td>${esc((LANG_NAMES[x.language] || {}).english || x.language)}</td>
           <td>${esc(x.phone)}</td><td class="num">${x.medicine_count}</td>
           <td><span class="chips tight">${on === null ? '<span class="badge danger">Withdrawn</span>'
-            : on.length ? on.map(k => `<span class="badge brand">${PURPOSE[k] || esc(k)}</span>`).join('') : '<span class="badge neutral">No calls</span>'}</span></td>
+            : on.length ? on.map(k => `<span class="badge brand">${PURPOSE[k] || esc(k)}</span>`).join('') : '<span class="badge neutral">No calls</span>'}${
+            on && on.length ? (x.agreed_on_call ? '<span class="badge accent">Agreed on call</span>' : '<span class="badge neutral">Waiting for call</span>') : ''}</span></td>
           <td class="num">${x.enrol_seconds != null ? `<b>${Math.round(x.enrol_seconds)} s</b>` : '–'}</td></tr>`;
         }).join('')}</tbody></table></div>`
         : `<div class="card empty">${I('users', 28)}<b>Nobody enrolled at ${esc(store.town)} yet</b>The first patient you enrol appears here.</div>`;

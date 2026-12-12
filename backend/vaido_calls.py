@@ -247,8 +247,8 @@ def purpose_line(patient: dict, call: dict) -> str:
                         else i18n.v("course_end_check", lang, medicine=med["name"]))
             last = "last_day_today" if k >= n else "last_day_tomorrow"
             return f'{i18n.v("antibiotic_exact", lang, name=med["name"], n=n)} {i18n.v(last, lang)}'
-    if kind == "welcome":
-        return i18n.v("call_purpose_welcome", lang)
+    if kind == "welcome":       # consent first: the patient agrees on the call before hearing anything else
+        return i18n.v("call_purpose_welcome" if patient_confirmed(patient["id"]) else "welcome_consent_ask", lang)
     line = i18n.v("call_purpose_dose", lang)
     from . import vaido_courses
     course = vaido_courses.active_course_today(patient["id"], clock_now().date())
@@ -277,12 +277,76 @@ def menu(call_type: str, lang: str, patient: dict | None = None) -> str:
         return vaido_helpline.menu(call_type, lang, patient)
     if call_type == "refill_due" and patient and not vaido_helpline.store_delivers(patient["store_id"]):
         return i18n.v("menu_refill_pickup", lang)
+    if call_type == "welcome" and patient and not patient_confirmed(patient["id"]):
+        return i18n.v("menu_consent", lang)
     return i18n.v(MENUS.get(call_type, "menu_dose"), lang)
+
+
+WELCOME_MAX_SECONDS = 180   # the welcome call asks for consent and offers the full menu; reminders stay at 45 s
 
 
 def max_seconds(call_type: str) -> int:
     from . import vaido_helpline
+    if call_type == "welcome":
+        return WELCOME_MAX_SECONDS
     return vaido_helpline.MAX_SECONDS.get(call_type, MAX_CALL_SECONDS)
+
+
+# ------------------------------------------------------------------ the welcome call: consent, then the standard menu
+
+CONFIRMED_BY = vaido_api.CONFIRMED_BY
+
+
+def patient_confirmed(patient_id: int) -> bool:
+    """Did the patient themself agree, on the welcome call, after the pharmacist recorded consent at the counter?"""
+    c = vaido_api.active_consent(patient_id)
+    return bool(c) and c["recorded_by"] == CONFIRMED_BY
+
+
+def confirm_consent(patient: dict) -> None:
+    c = vaido_api.active_consent(patient["id"])
+    purposes = c["purposes"] if c else {p: True for p in vaido_api.CALL_PURPOSES}
+    with db().conn() as conn:
+        conn.execute("INSERT INTO consents(patient_id, purposes, method, language, recorded_by, created_at) "
+                     "VALUES (?, ?, 'keypress', ?, ?, ?)",
+                     (patient["id"], json.dumps(purposes), patient["language"], CONFIRMED_BY, iso(clock_now())))
+
+
+def refill_lines(patient: dict, lang: str) -> list[str]:
+    out = []
+    for m in current_medicines(patient["id"]):
+        if m.get("supply_until"):
+            days = (datetime.fromisoformat(m["supply_until"]).date() - clock_now().date()).days
+            if days >= 0:
+                out.append(i18n.v("call_purpose_refill", lang, medicine=vaido_api.spoken_name(m), n=max(days, 1)))
+    return out[:3]
+
+
+def welcome_reply(call: dict, patient: dict, key: str) -> tuple[list[str], str]:
+    """Before consent: 1 agree, 2 hear again, 9 stop. After: 1 tablets, 2 call times, 3 refills, 4 pharmacist,
+    0 repeat, 9 stop. Any other key: a polite list of what this call offers. Templates only, no advice."""
+    lang, ph = patient["language"], patient["pharmacy_name"]
+    if not patient_confirmed(patient["id"]):
+        if key == "1":
+            confirm_consent(patient)
+            return [i18n.v("say_consent_thanks", lang)], "menu"
+        if key == "2":
+            return [i18n.v("welcome_consent_ask", lang)], "menu"
+        return [i18n.v("say_not_a_choice", lang)], "menu"
+    if key == "1":
+        return schedule_lines(patient, lang) or [i18n.v("say_no_medicines", lang)], "menu"
+    if key == "2":
+        return [i18n.v("say_call_times", lang, pharmacy=ph)], "menu"
+    if key == "3":
+        return [*refill_lines(patient, lang), i18n.v("say_refill_info", lang, pharmacy=ph)], "menu"
+    if key == "4":
+        with db().conn() as c:
+            if not c.execute("SELECT 1 FROM alerts WHERE call_id = ?", (call["id"],)).fetchone():
+                add_alert(c, patient, "question_for_pharmacist", call_id=call["id"])
+        return [i18n.v("say_pharmacist_will_call", lang)], "reply"
+    if key == "0":
+        return [], "menu"
+    return [i18n.v("say_invalid_key", lang)], "menu"
 
 
 def listener(call: dict, patient: dict) -> dict | None:
@@ -440,11 +504,21 @@ def refill_reply(call: dict, patient: dict, key: str) -> tuple[list[str], str]:
 
 
 def reply_for_key(call: dict, patient: dict, key: str) -> tuple[list[str], str]:
-    """-> (sentences to say, what next: menu | reply | end). Templates only."""
+    """-> (sentences to say, what next: menu | reply | end). Templates only. A key that is not on this call's menu
+    gets a polite "not one of the choices", then the choices again; 0 repeats them."""
+    say, then = _reply_for_key(call, patient, key)
+    if then == "menu" and not say and key != "0":
+        say = [i18n.v("say_not_a_choice", patient["language"])]
+    return say, then
+
+
+def _reply_for_key(call: dict, patient: dict, key: str) -> tuple[list[str], str]:
     lang = patient["language"]
     if key == "9":
         withdraw(patient, call["id"])
         return [i18n.v("say_withdrawn", lang, pharmacy=patient["pharmacy_name"])], "end"
+    if call["type"] == "welcome":
+        return welcome_reply(call, patient, key)
     if call["type"] == "refill_due":
         return refill_reply(call, patient, key)
     from . import vaido_helpline
@@ -460,8 +534,6 @@ def reply_for_key(call: dict, patient: dict, key: str) -> tuple[list[str], str]:
         return ([i18n.v("say_noted", lang), i18n.v("say_goodbye", lang)], "end") if key == "1" else ([], "menu")
     if key == "3":
         return schedule_lines(patient, lang), "menu"
-    if call["type"] == "welcome":
-        return [i18n.v("say_goodbye", lang)], "end"
     if key == "1":
         return [i18n.v("say_noted", lang)], "reply"
     if key == "2":

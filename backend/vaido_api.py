@@ -37,6 +37,7 @@ REFILL_CALL_TIME = "11:00"
 REFILL_LEAD_DAYS = 3      # the refill call rings 3 days before the supply runs out
 LOST_AFTER_DAYS = 5       # not collected by run-out + 5 days: the refill is counted as lost
 MAX_PHOTO_BYTES = 8 * 1024 * 1024
+CONFIRMED_BY = "patient (pressed 1 on the welcome call)"   # the patient's own consent, given on the welcome call
 
 
 # Each pharmacy has its own private database file. The signed-in account picks it for the request (vaido_auth);
@@ -532,6 +533,7 @@ def list_patients(store_id: int):
     for r in rows:
         c = active_consent(r["id"])
         r["consent"] = c["purposes"] if c else None
+        r["agreed_on_call"] = bool(c) and c["recorded_by"] == CONFIRMED_BY
     return {"patients": rows}
 
 
