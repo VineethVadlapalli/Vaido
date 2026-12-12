@@ -19,6 +19,7 @@ const Staff = (() => {
       { id: 'family', icon: 'family', label: 'Family', lang: 'en' },
     ]],
     ['Vaido team', [
+      { id: 'admin', icon: 'chart', label: 'Admin' },
       { id: 'support', icon: 'box', label: 'Support desk', count: 'sd-count' },
     ]],
     ['Present', [
@@ -27,6 +28,10 @@ const Staff = (() => {
       { id: 'intended', icon: 'shield', label: 'Intended use' },
     ]],
   ];
+  // The pharmacist link (?view=pharmacy) shows only the pharmacy's own screens: no patient phone simulator,
+  // no Vaido team pages, no demo tools. The pharmacist sees patient and family details on the Counter, not the patient UI.
+  const PHARMACY_ONLY = new URLSearchParams(location.search).get('view') === 'pharmacy';
+  if (PHARMACY_ONLY) SECTIONS.splice(1);
   const ROLES = SECTIONS.flatMap(([, items]) => items);
   const rb = document.querySelector('#rolebar');
   rb.innerHTML = `
@@ -118,6 +123,7 @@ const Staff = (() => {
     const sel = document.querySelector('#storePick');
     if (!sel || sel.dataset.filled) return;
     sel.innerHTML = ph.stores.map(s => `<option value="${s.id}">${App.esc(s.town)}</option>`).join('');
+    sel.closest('.rb-store').hidden = !ph.stores.length;
     sel.value = String(storeId());
     sel.dataset.filled = '1';
     sel.addEventListener('change', () => {
@@ -189,5 +195,19 @@ const Staff = (() => {
   });
   setInterval(() => { if (!bar.hidden) loadClock(); }, 30000);
 
-  return { pharmacy, reload, remember, storeId, store, pharmTabs, setInboxCount, setPickupCount, refreshInboxCount, loadClock, moveClock, drawDemoFlag };
+  // Screens that work on one store's data: before the first store exists, they point to Your pharmacy instead.
+  const NEEDS_STORE = new Set(['counter', 'inbox', 'pickups', 'owner', 'vphone', 'pharmacist']);
+  async function setupFirst(name, root) {
+    if (!NEEDS_STORE.has(name)) return false;
+    const ph = await pharmacy();
+    if (ph.stores.length) return false;
+    root.innerHTML = `<div class="card empty su-first">${I('store', 28)}<b>Set up your pharmacy first</b>
+      Type your pharmacy's name and your store. Patients hear these names at the start of every call.
+      <a class="btn primary" href="#setup">${I('edit', 16)} Your pharmacy</a>
+      ${PHARMACY_ONLY ? '' : '<span class="hint">Or try the made-up sample pharmacy: <a href="#demo">Demo mode</a> → Start / reset demo.</span>'}</div>`;
+    return true;
+  }
+  const allowed = name => !PHARMACY_ONLY || ROLES.some(r => r.id === name) || name === 'pharmacist';
+
+  return { PHARMACY_ONLY, setupFirst, allowed, pharmacy, reload, remember, storeId, store, pharmTabs, setInboxCount, setPickupCount, refreshInboxCount, loadClock, moveClock, drawDemoFlag };
 })();

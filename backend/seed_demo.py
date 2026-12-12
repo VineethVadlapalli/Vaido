@@ -153,6 +153,7 @@ def phone_for(rng: random.Random, used: set[str]) -> str:
 
 def seed(count: int = DEFAULT_COUNT) -> dict:
     reset()
+    db().load_sample_pharmacy()   # sample data is opt-in: it brings its own made-up chain of three stores
     rng = random.Random(SEED)
     now = real_now()
     stores = {s["id"]: s for s in db().pharmacy()["stores"]}

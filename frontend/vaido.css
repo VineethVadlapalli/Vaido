@@ -1114,3 +1114,22 @@ body.vaido .disclaimer { flex-wrap: wrap; }
   .uh-ask #uhText { flex: 1 1 calc(100% - 56px); }
   .uh-ask .uh-lang { flex: 1 1 auto; }
 }
+
+/* Your pharmacy: delete a store, add another, the pharmacist link */
+.su-row.su-has-del { grid-template-columns: 1.2fr 1.2fr 1fr auto auto; }
+.su-del { min-width: 48px; color: var(--v-danger-ink, #b42318); }
+.su-more { margin: 12px 0 4px; }
+.su-share { margin-top: 16px; }
+.su-link { display: flex; gap: 10px; margin-top: 10px; }
+.su-link input { flex: 1; min-width: 0; font-size: 14px; }
+@media (max-width: 860px) { .su-row.su-has-del { grid-template-columns: 1fr; } }
+.su-first { gap: 10px; }
+.su-first .btn { margin-top: 6px; }
+
+/* Admin */
+.ad-two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 16px 0; }
+.ad-list { list-style: none; margin: 0 0 8px; padding: 0; }
+.ad-list li { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--v-line); }
+.ad-list li:last-child { border-bottom: 0; }
+@media (max-width: 860px) { .ad-two { grid-template-columns: 1fr; } }
+body[data-screen="admin"] .muted { color: var(--v-muted); }

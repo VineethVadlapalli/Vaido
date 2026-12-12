@@ -240,6 +240,11 @@ const App = (() => {
 
   async function render(name) {
     if (!screens[name]) name = HOME;
+    const pharmacyOnly = typeof Staff !== 'undefined' && Staff.PHARMACY_ONLY;
+    if (pharmacyOnly && !Staff.allowed(name)) {                     // the pharmacist link stays on pharmacy screens
+      name = 'counter';
+      history.replaceState(null, '', '#counter');
+    }
     const staff = !!screens[name].staff;               // Vaido role screens: no patient language gate
     if (!staff) {
       if (!state.started) name = 'start';              // first tap unlocks audio + mic
@@ -263,13 +268,14 @@ const App = (() => {
     document.body.classList.toggle('shell', shell);
     document.body.classList.toggle('patient', shell && !def.staff);   // Round 2 patient app, skinned to match
     document.querySelectorAll('#rolebar [data-role]').forEach(a => a.classList.toggle('on', a.dataset.role === (def.role || ({ checkin: 'meds', ask: 'meds', week: 'meds', phone: 'meds', pharmacist: 'counter' }[name]) || name)));
-    $('#clockbar').hidden = !def.staff || name === 'home';
+    $('#clockbar').hidden = !def.staff || name === 'home' || pharmacyOnly;
     if (def.staff && name !== 'home' && typeof Staff !== 'undefined') { Staff.loadClock(); Staff.refreshInboxCount(); }
     renderFooter();
     document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.screen === name));
     const root = $('#root');
     root.innerHTML = '<div class="loading"><span class="spinner"></span></div>';
     try {
+      if (def.staff && typeof Staff !== 'undefined' && await Staff.setupFirst(name, root)) return;
       await screens[name].render(root, state.epoch);
     } catch (e) {
       console.error(e);

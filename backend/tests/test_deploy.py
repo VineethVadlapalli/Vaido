@@ -18,12 +18,12 @@ class FakeConn:
         return (self.n,)
 
 
-def run_autoseed(monkeypatch, env, patients):
+def run_autoseed(monkeypatch, env, patients, value="sample"):
     calls = []
     monkeypatch.setattr(main.seed_demo, "seed", lambda: calls.append(1))
     monkeypatch.setattr(main.vdb, "conn", lambda: contextlib.nullcontext(FakeConn(patients)))
     if env:
-        monkeypatch.setenv("DEMO_AUTOSEED", "1")
+        monkeypatch.setenv("DEMO_AUTOSEED", value)
     else:
         monkeypatch.delenv("DEMO_AUTOSEED", raising=False)
     main.autoseed_demo()
@@ -34,6 +34,8 @@ def test_autoseed_runs_only_when_asked_and_the_database_is_empty(monkeypatch):
     assert run_autoseed(monkeypatch, env=True, patients=0) == [1]
     assert run_autoseed(monkeypatch, env=True, patients=5) == []      # never wipes a running demo
     assert run_autoseed(monkeypatch, env=False, patients=0) == []     # tests and local runs are untouched
+    # sample data is opt-in: the old DEMO_AUTOSEED=1 on the host no longer fills a new install with made-up patients
+    assert run_autoseed(monkeypatch, env=True, patients=0, value="1") == []
 
 
 def test_public_demo_flag_reaches_the_browser(monkeypatch):

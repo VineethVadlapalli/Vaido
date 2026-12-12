@@ -6,3 +6,4 @@ os.environ["DB_PATH"] = os.path.join(tempfile.mkdtemp(prefix="vaido_tests_"), "t
 os.environ["TTS_CACHE_DIR"] = os.path.join(os.path.dirname(os.environ["DB_PATH"]), "tts_cache")
 os.environ["SARVAM_API_KEY"] = ""
 os.environ["GEMINI_API_KEY"] = ""
+os.environ["VAIDO_SAMPLE_STORES"] = "1"   # most tests use the sample chain

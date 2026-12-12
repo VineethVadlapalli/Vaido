@@ -6,6 +6,7 @@ All scheduling uses the demo clock (clock_now), never the wall clock directly.
 """
 import json
 import re
+import sqlite3
 import threading
 import uuid
 from datetime import date, datetime, timedelta
@@ -86,14 +87,21 @@ def pharmacy():
         s["patients"] = db.one("SELECT COUNT(*) AS n FROM patients WHERE store_id = ? AND enrolled_at IS NOT NULL",
                                (s["id"],))["n"]
     p["demo_data"] = db.one("SELECT COUNT(*) AS n FROM patients WHERE is_demo > 0")["n"] > 0
+    p["blank"] = is_blank(p)
     p["demo_names"] = has_demo_names(p)
     return p
 
 
+def is_blank(p: dict) -> bool:
+    """A new install: no name and no store yet. The pharmacy sets itself up on the Your pharmacy screen."""
+    return not p["name"] and not p["stores"]
+
+
 def has_demo_names(p: dict) -> bool:
-    """True on a fresh start (the free host wipes its disk on every restart): the shop names are the demo's."""
+    """True on a fresh start (the free host wipes its disk on every restart): blank, or the sample chain's names.
+    Then a browser that saved this shop's names may put them back."""
     keys = ("name", "town", "pharmacist_name", "phone")
-    return (p["name"], p["owner_name"]) == (SEED_PHARMACY["name"], SEED_PHARMACY["owner_name"]) and \
+    return is_blank(p) or (p["name"], p["owner_name"]) == (SEED_PHARMACY["name"], SEED_PHARMACY["owner_name"]) and \
         [tuple(s[k] for k in keys) for s in p["stores"]] == [tuple(s[k] for k in keys) for s in SEED_STORES]
 
 
@@ -170,12 +178,33 @@ def update_store(store_id: int, body: StoreIn):
 @router.post("/api/stores")
 def add_store(body: StoreIn):
     p = db.pharmacy()
+    if not p["name"]:
+        return err("pharmacy_name_first", 409)
     if len(p["stores"]) >= 20:
         return err("too_many_stores", 409)
     with db.conn() as c:
         new_id = c.execute("INSERT INTO stores(pharmacy_id, name, town, pharmacist_name, phone) VALUES (?, ?, ?, ?, ?)",
                            (p["id"], f"{p['name']}, {body.town}", body.town, body.pharmacist_name, body.phone)).lastrowid
     return {**pharmacy(), "new_store_id": new_id}
+
+
+@router.delete("/api/stores/{store_id}")
+def delete_store(store_id: int):
+    """Remove a store. Never one with patients: their records and calls belong to it."""
+    if not store_or_none(store_id):
+        return err("store_not_found", 404)
+    n = db.one("SELECT COUNT(*) AS n FROM patients WHERE store_id = ?", (store_id,))["n"]
+    if n:
+        return err("store_has_patients", 409, patients=n)
+    try:
+        with db.conn() as c:
+            c.execute("DELETE FROM billing_rows WHERE store_id = ?", (store_id,))
+            c.execute("DELETE FROM support_questions WHERE store_id = ?", (store_id,))
+            c.execute("DELETE FROM tickets WHERE store_id = ?", (store_id,))
+            c.execute("DELETE FROM stores WHERE id = ?", (store_id,))
+    except sqlite3.IntegrityError:
+        return err("store_in_use", 409)
+    return pharmacy()
 
 
 class RestoreIn(PharmacyIn):

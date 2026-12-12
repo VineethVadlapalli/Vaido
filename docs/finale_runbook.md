@@ -14,6 +14,14 @@ Two copies of Vaido run tomorrow. They are separate servers: what you enter on o
 - Wispr Flow Pro (12 months) is ready by the start. Only registered team members can present.
 - Wi-Fi, food and parking are provided. The cloakroom is limited: keep the laptop with you.
 
+## New since 12 Dec evening: Vaido starts blank
+- A new install (and the live link after every deploy or restart) has **no sample pharmacy and no patients**.
+  Set up on **Your pharmacy**: name, then your first store; **+ Add another store** for more; **×** deletes a store with no patients.
+- Want the made-up sample chain (3 stores, ~120 patients) for the owner screen? **Demo mode → Start / reset demo**. It replaces all data.
+- **Pharmacist link**: `?view=pharmacy` (copy it from Your pharmacy). Only Counter, Alerts, Pickups, Shop owner, Your pharmacy, Help.
+- **Admin** (Vaido team): both sides on one page, numbers masked.
+- The free host still wipes data on every restart or deploy: fine for the demo, not for a real pilot.
+
 ## Before you leave home
 - Laptop and charger, phone charged, **headphones with a mic** (speech recognition in a noisy hall needs it).
 - Print `vaido_mentor_card.pdf` (in `Documents/testing/vaido_finale/`), or keep it open on a second screen: http://localhost:8090/card.html

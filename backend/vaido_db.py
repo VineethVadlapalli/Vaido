@@ -6,6 +6,7 @@ The Round 2 `alerts` table (single-patient family alerts) is renamed to `dose_al
 by store.Store before this schema runs, because Vaido needs `alerts` for the pharmacist inbox.
 """
 import json
+import os
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
@@ -213,7 +214,8 @@ CREATE INDEX IF NOT EXISTS ix_alerts_store ON alerts(store_id, status);
 CREATE INDEX IF NOT EXISTS ix_refills_store ON refill_orders(store_id, status);
 """
 
-# Seed: one pharmacy, three stores. Phase 8's seed_demo adds patients and history on top.
+# The SAMPLE pharmacy (made up). A new install starts blank: the pharmacy types its own name and stores.
+# The sample chain is loaded only on request (Demo mode's Start button), or for the tests (VAIDO_SAMPLE_STORES=1).
 SEED_PHARMACY = {"name": "Sri Venkateswara Medicals", "owner_name": "K. Srinivasa Rao"}
 SEED_STORES = [
     {"name": "Sri Venkateswara Medicals, Nellore", "town": "Nellore", "pharmacist_name": "Ravi Kumar",
@@ -294,11 +296,21 @@ class VaidoDB:
         with self.conn() as c:
             if c.execute("SELECT COUNT(*) FROM pharmacies").fetchone()[0]:
                 return
-            pid = c.execute("INSERT INTO pharmacies(name, owner_name) VALUES (?, ?)",
-                            (SEED_PHARMACY["name"], SEED_PHARMACY["owner_name"])).lastrowid
-            c.executemany("INSERT INTO stores(pharmacy_id, name, town, pharmacist_name, phone) "
-                          "VALUES (:pid, :name, :town, :pharmacist_name, :phone)",
-                          [{"pid": pid, **s} for s in SEED_STORES])
+            c.execute("INSERT INTO pharmacies(name, owner_name) VALUES ('', '')")
+        if os.environ.get("VAIDO_SAMPLE_STORES") == "1":
+            self.load_sample_pharmacy()
+
+    def load_sample_pharmacy(self) -> None:
+        """Replace the stores with the sample chain (ids 1-3, which the demo story uses). Call on an empty patient list."""
+        with self.conn() as c:
+            pid = c.execute("SELECT id FROM pharmacies ORDER BY id LIMIT 1").fetchone()[0]
+            c.execute("UPDATE pharmacies SET name = ?, owner_name = ? WHERE id = ?",
+                      (SEED_PHARMACY["name"], SEED_PHARMACY["owner_name"], pid))
+            c.execute("DELETE FROM stores")
+            c.execute("DELETE FROM sqlite_sequence WHERE name = 'stores'")
+            c.executemany("INSERT INTO stores(id, pharmacy_id, name, town, pharmacist_name, phone) "
+                          "VALUES (:id, :pid, :name, :town, :pharmacist_name, :phone)",
+                          [{"id": i, "pid": pid, **s} for i, s in enumerate(SEED_STORES, 1)])
 
     # ---- small query helpers
     def all(self, sql: str, args: tuple | dict = ()) -> list[dict]:
