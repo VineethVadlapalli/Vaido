@@ -81,10 +81,106 @@ def pharmacy():
     """The pharmacy (chain) and its stores, for the role switcher's store picker."""
     p = db.pharmacy()
     for s in p["stores"]:
+        s["call_open"] = i18n.v("call_open", "en", pharmacy=p["name"], pharmacist=s["pharmacist_name"])
         s["patients"] = db.one("SELECT COUNT(*) AS n FROM patients WHERE store_id = ? AND enrolled_at IS NOT NULL",
                                (s["id"],))["n"]
     p["demo_data"] = db.one("SELECT COUNT(*) AS n FROM patients WHERE is_demo > 0")["n"] > 0
     return p
+
+
+# ------------------------------------------------------------------ your pharmacy (names patients hear on every call)
+
+# letters in any script (with Indic vowel signs and viramas), digits, spaces and simple punctuation
+NAME_OK = re.compile(r"^[\w\u0900-\u097F\u0C00-\u0C7F\u0C80-\u0CFF\u200C\u200D .,&'()/-]+$")
+
+
+def clean_name(value: str) -> str:
+    return re.sub(r"\s+", " ", (value or "").strip())
+
+
+class PharmacyIn(BaseModel):
+    name: str = Field(min_length=2, max_length=60)
+    owner_name: str = Field("", max_length=60)
+
+    @field_validator("name", "owner_name")
+    @classmethod
+    def plain(cls, v: str) -> str:
+        v = clean_name(v)
+        if v and not NAME_OK.match(v):
+            raise ValueError("letters, numbers, spaces and . , & ' ( ) / - only")
+        return v
+
+
+class StoreIn(BaseModel):
+    town: str = Field(min_length=2, max_length=40)
+    pharmacist_name: str = Field(min_length=2, max_length=40)
+    phone: str = Field("", max_length=20)
+
+    @field_validator("town", "pharmacist_name")
+    @classmethod
+    def plain(cls, v: str) -> str:
+        v = clean_name(v)
+        if len(v) < 2 or not NAME_OK.match(v):
+            raise ValueError("letters, numbers, spaces and . , & ' ( ) / - only")
+        return v
+
+    @field_validator("phone")
+    @classmethod
+    def digits(cls, v: str) -> str:
+        v = (v or "").strip()
+        if v and not re.fullmatch(r"\+?[\d ]{6,18}", v):
+            raise ValueError("digits only")
+        return v
+
+
+def rename_stores(c, pharmacy_id: int, name: str) -> None:
+    c.execute("UPDATE stores SET name = ? || ', ' || town WHERE pharmacy_id = ?", (name, pharmacy_id))
+
+
+@router.put("/api/pharmacy")
+def update_pharmacy(body: PharmacyIn):
+    """The pharmacy's own name and owner: every call, schedule and briefing says this name."""
+    p = db.pharmacy()
+    with db.conn() as c:
+        c.execute("UPDATE pharmacies SET name = ?, owner_name = ? WHERE id = ?", (body.name, body.owner_name, p["id"]))
+        rename_stores(c, p["id"], body.name)
+    return pharmacy()
+
+
+@router.put("/api/stores/{store_id}")
+def update_store(store_id: int, body: StoreIn):
+    s = store_or_none(store_id)
+    if not s:
+        return err("store_not_found", 404)
+    with db.conn() as c:
+        c.execute("UPDATE stores SET town = ?, pharmacist_name = ?, phone = ?, name = ? WHERE id = ?",
+                  (body.town, body.pharmacist_name, body.phone, f"{s['pharmacy_name']}, {body.town}", store_id))
+    return pharmacy()
+
+
+@router.post("/api/stores")
+def add_store(body: StoreIn):
+    p = db.pharmacy()
+    if len(p["stores"]) >= 20:
+        return err("too_many_stores", 409)
+    with db.conn() as c:
+        new_id = c.execute("INSERT INTO stores(pharmacy_id, name, town, pharmacist_name, phone) VALUES (?, ?, ?, ?, ?)",
+                           (p["id"], f"{p['name']}, {body.town}", body.town, body.pharmacist_name, body.phone)).lastrowid
+    return {**pharmacy(), "new_store_id": new_id}
+
+
+@router.post("/api/pharmacy/demo-names")
+def demo_names():
+    """Back to the demo pharmacy's names (the Demo script's recorded audio uses them)."""
+    from .vaido_db import SEED_PHARMACY, SEED_STORES
+    p = db.pharmacy()
+    with db.conn() as c:
+        c.execute("UPDATE pharmacies SET name = ?, owner_name = ? WHERE id = ?",
+                  (SEED_PHARMACY["name"], SEED_PHARMACY["owner_name"], p["id"]))
+        for store, seed in zip(p["stores"], SEED_STORES):
+            c.execute("UPDATE stores SET name = ?, town = ?, pharmacist_name = ?, phone = ? WHERE id = ?",
+                      (seed["name"], seed["town"], seed["pharmacist_name"], seed["phone"], store["id"]))
+    return pharmacy()
 
 
 def store_or_none(store_id: int) -> dict | None:

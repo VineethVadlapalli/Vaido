@@ -10,12 +10,12 @@ const Staff = (() => {
       { id: 'counter', icon: 'counter', label: 'Counter' },
       { id: 'inbox', icon: 'bell', label: 'Alerts', count: 'inbox-count' },
       { id: 'pickups', icon: 'store', label: 'Pickups', count: 'pk-count' },
-      { id: 'owner', icon: 'chart', label: 'Owner' },
+      { id: 'owner', icon: 'chart', label: 'Shop owner' },
+      { id: 'setup', icon: 'edit', label: 'Your pharmacy' },
     ]],
     ['Patient side', [
       { id: 'vphone', icon: 'phone', label: 'Patient phone' },
       { id: 'family', icon: 'family', label: 'Family', lang: 'en' },
-      { id: 'meds', icon: 'pill', label: 'Patient app', note: 'Round 2' },
     ]],
     ['Present', [
       { id: 'demo', icon: 'clapper', label: 'Demo mode' },
@@ -47,6 +47,13 @@ const Staff = (() => {
     fillPicker(cached);
     drawDemoFlag(cached.demo_data);
     return cached;
+  }
+
+  async function reload() {   // after the pharmacy or a store is renamed or added
+    cached = null;
+    const sel = document.querySelector('#storePick');
+    if (sel) { delete sel.dataset.filled; sel.replaceWith(sel.cloneNode(false)); }
+    return pharmacy(true);
   }
 
   function storeId() {
@@ -148,5 +155,5 @@ const Staff = (() => {
   });
   setInterval(() => { if (!bar.hidden) loadClock(); }, 30000);
 
-  return { pharmacy, storeId, store, pharmTabs, setInboxCount, setPickupCount, refreshInboxCount, loadClock, moveClock, drawDemoFlag };
+  return { pharmacy, reload, storeId, store, pharmTabs, setInboxCount, setPickupCount, refreshInboxCount, loadClock, moveClock, drawDemoFlag };
 })();

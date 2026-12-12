@@ -146,7 +146,7 @@ App.register('demo', {
         try { localStorage.setItem('vaido.store', String(story.lakshmamma.store_id)); } catch (e) { /* ok */ }
         const pick = document.querySelector('#storePick');
         if (pick) pick.value = String(story.lakshmamma.store_id);
-        toast(`Demo pharmacy ready: ${r.patients} patients. Lakshmamma is at the Nellore counter.`);
+        toast(`Demo pharmacy ready: ${r.patients} patients. Lakshmamma is at the counter.`);
         setStep(0);
         mountPhone();
         await left('counter');

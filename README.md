@@ -75,8 +75,8 @@ autopilot only answers and presses the keys a patient would.
 
 The ~120 other patients are **simulated**: their calls, refills (kept and lost) and alerts are written when the
 demo clock moves, so the dashboard keeps changing as days pass. They never ring the demo phone.
-Extras worth showing: Owner → **Import the sample** (billing CSV), Counter → **QR** → *Try a sample strip*,
-Owner → **Coming next**, **Intended use**, footer **A / A+ / A++**.
+Extras worth showing: **Your pharmacy** (type a real shop's name, place and pharmacist; every call then says them), Shop owner → **Import the sample** (billing CSV), Counter → **QR** → *Try a sample strip*,
+Shop owner → **Coming next**, **Intended use**, footer **A / A+ / A++**.
 
 ### With no internet
 
@@ -117,7 +117,7 @@ Owner → **Coming next**, **Intended use**, footer **A / A+ / A++**.
 | `backend/seed_demo.py` | Demo pharmacy + the simulated patients |
 | `backend/cache_demo_audio.py` | Offline audio for the demo story (also its end-to-end test) |
 | `backend/i18n.py` | Every patient-facing sentence in te / kn / hi / en |
-| `frontend/screens/` | Counter, Alerts, Pickups, Owner, Patient phone, Family, Demo, Intended use |
+| `frontend/screens/` | Counter, Alerts, Pickups, Shop owner, Your pharmacy, Patient phone, Family, Demo, Intended use |
 
 ## Round 2: Dawa Saathi patient app
 

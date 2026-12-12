@@ -990,3 +990,14 @@ body.vaido .disclaimer { flex-wrap: wrap; }
 .pay .tot dt { font-weight: 700; color: var(--v-ink); }
 .pay .tot.up dd { color: var(--v-ok-ink); } .pay .tot.down dd { color: var(--v-danger-ink); }
 .pay-x { margin: 0; font-size: 15px; }
+
+/* Your pharmacy (setup) */
+.su-row { display: grid; grid-template-columns: 1.2fr 1.2fr 1fr auto; gap: 12px; align-items: end; padding: 12px 0; border-bottom: 1px solid var(--v-line); }
+.su-row:last-of-type { border-bottom: 0; }
+.su-ph { grid-template-columns: 1.6fr 1.2fr auto; border-bottom: 0; padding: 16px 20px 10px; }
+.su-row .btn { min-height: 48px; }
+.su-say { margin: 0 20px 18px; }
+.su-foot { margin: 16px 2px 0; }
+.su-notice { margin: 0 0 16px; padding: 10px 14px; border-radius: var(--v-r-sm); background: var(--v-accent-soft); color: var(--v-accent-ink); font-weight: 600; font-size: 14px; }
+.linklike { border: 0; background: none; padding: 0; margin-left: 6px; font: inherit; color: var(--v-brand-ink); text-decoration: underline; cursor: pointer; }
+@media (max-width: 860px) { .su-row, .su-ph { grid-template-columns: 1fr; } }

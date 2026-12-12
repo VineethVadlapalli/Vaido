@@ -100,7 +100,7 @@ App.register('owner', {
       root.innerHTML = `
         <div class="page-head">
           <div><h1>${esc(s.pharmacy.name)}</h1>
-            <p>Owner <b>${esc(s.pharmacy.owner_name)}</b>. Showing ${esc(scope)}, ${esc(s.month)}.</p></div>
+            <p>${s.pharmacy.owner_name ? `Owner <b>${esc(s.pharmacy.owner_name)}</b>. ` : ''}Is Vaido paying for itself? Showing ${esc(scope)}, ${esc(s.month)}.</p></div>
           <div class="own-head-r"><a class="btn quiet sm" href="#roadmap">${I('arrowRight', 16)} Coming next</a>
           <div class="seg-mini" role="group" aria-label="Store">
             <button type="button" data-store="" class="${storeId ? '' : 'on'}">All stores</button>
