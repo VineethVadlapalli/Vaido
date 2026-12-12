@@ -45,6 +45,9 @@ then `.venv/bin/uvicorn backend.main:app --port 8080`. Tests: `.venv/bin/python 
 
 - **No keys needed to start.** Without `SARVAM_API_KEY` the app says *"Sarvam key not set: using browser voice"*
   and keeps working with the browser's own voice.
+- **Optional second model.** With `GEMINI_API_KEY` (a Google AI Studio key), Google Gemini sorts a patient's reply or a
+  support question when Sarvam's model fails or is switched off (`backend/llm.py`). Like Sarvam, it may only pick from a
+  fixed list; rules run first and a symptom can never be downgraded.
 - **Calls ring an on-screen basic phone by default.** With `CALL_PROVIDER=twilio` and Twilio credentials, a call to
   a number on `REAL_CALL_NUMBERS` also rings that real phone (same scripts, same keys, signed webhooks, a daily
   limit per number). The made-up demo patients are never dialled. Setup: [`docs/real_calls.md`](docs/real_calls.md).

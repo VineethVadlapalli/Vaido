@@ -26,8 +26,8 @@ App.register('depth', {
 
     root.innerHTML = `
       <div class="page-head"><div><h1>Under the hood</h1>
-        <p>Sarvam gives Vaido ears, a voice and translation. Everything else here is Vaido's own code: the rules, the
-          safety checks, the call engine and the fallbacks. Try to break it.</p></div>
+        <p>Sarvam gives Vaido ears, a voice and translation; Google Gemini stands in when Sarvam's model fails. Everything
+          else here is Vaido's own code: the rules, the safety checks, the call engine and the fallbacks. Try to break it.</p></div>
         <a class="btn secondary sm" href="/card.html" target="_blank" rel="noopener">${I('qr', 16)} Table card</a></div>
       <div class="uh-grid">
         <section class="card uh-trace" aria-label="See how Vaido decides">
@@ -96,7 +96,7 @@ App.register('depth', {
           ${noKey ? 'No Sarvam key on this server: it is already running on its fallbacks.'
             : on ? `Sarvam is off (simulated). <span id="uhLeft"></span>` : 'Sarvam is on.'}</p>
         <p class="hint flush">Pretend Sarvam is down and keep using Vaido: calls still ring and speak (recorded audio, then the
-          browser's voice), patients are still understood (rules only; anything unclear goes to the pharmacist), and
+          browser's voice), patients are still understood (rules first, then Google Gemini if it is set up; anything unclear goes to the pharmacist), and
           translation says "call the patient instead". Nothing stops.</p>
         ${noKey ? '' : `<button type="button" class="btn ${on ? 'primary' : 'secondary'}" id="uhToggle">
           ${I(on ? 'check' : 'phoneOff', 18)} ${on ? 'Switch Sarvam back on' : 'Simulate a Sarvam outage'}</button>
@@ -149,7 +149,7 @@ App.register('depth', {
     }
     function resultHtml(r) {
       const model = `<p class="uh-model ${r.model_used ? 'used' : ''}">${I(r.model_used ? 'bulb' : 'shield', 14)}
-        ${r.model_used ? 'An AI model was asked, and only to pick from a fixed list.' : 'No AI model was used for this decision.'}</p>`;
+        ${r.model_used ? `${esc(r.model || 'An AI model')} was asked, and only to pick from a fixed list.` : 'No AI model was used for this decision.'}</p>`;
       if (r.kind === 'patient') {
         const says = r.says.length ? r.says.map(l => `<p class="uh-say">${l.native ? `<span class="native">${esc(l.native)}</span>` : ''}
             <span class="${l.native ? 'en' : ''}">${esc(l.en)}</span></p>`).join('') : `<p class="uh-say">${esc(r.says_note || '')}</p>`;

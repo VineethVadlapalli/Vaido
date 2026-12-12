@@ -15,7 +15,7 @@ from typing import Literal
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from . import limits, sarvam_client, vaido_api
+from . import limits, llm, vaido_api
 
 router = APIRouter()
 err = vaido_api.err
@@ -201,7 +201,7 @@ def match_article(text: str) -> tuple[str | None, int]:
     return best, score
 
 
-def model_article(text: str) -> str | None:
+def model_article(text: str) -> tuple[str | None, str | None]:
     """The model only picks an article id (or none). Whatever it returns, the answer is the article's own text."""
     ids = [a["id"] for a in GUIDE]
     system = ("You route questions from pharmacy staff to the help article of a pharmacy calling product called Vaido. "
@@ -212,11 +212,11 @@ def model_article(text: str) -> str | None:
     schema = {"type": "object", "properties": {"article": {"type": "string", "enum": ids + ["none"]}},
               "required": ["article"], "additionalProperties": False}
     try:
-        out = sarvam_client.chat_json(system, user, schema)
+        out, provider = llm.ask(system, user, schema)
     except Exception:   # noqa: BLE001 - any model failure falls back to a ticket, never to a guess
-        return None
+        return None, None
     pick = out.get("article") if isinstance(out, dict) else None
-    return pick if pick in ARTICLES else None
+    return (pick if pick in ARTICLES else None), provider
 
 
 def route(text: str, use_llm: bool = False) -> dict:
@@ -230,9 +230,9 @@ def route(text: str, use_llm: bool = False) -> dict:
     if any(w in t for w in MEDICINE_WORDS):
         return {"action": "medicine", "article": None, "source": "keywords"}
     if use_llm:
-        pick = model_article(text)
+        pick, provider = model_article(text)
         if pick:
-            return {"action": "answer", "article": pick, "source": "model"}
+            return {"action": "answer", "article": pick, "source": "model", "model": provider}
     return {"action": "ticket", "article": None, "source": "model" if use_llm else "keywords", "kind": "not_in_guide"}
 
 
@@ -279,7 +279,7 @@ def ask(body: SupportAskIn):
     store_id = store["id"] if store else None
     asked_by = body.asked_by.strip() or (store["pharmacist_name"] if store else "")
     channel = "pharmacist_call" if body.channel == "call" else "pharmacist_chat"
-    use_llm = sarvam_client.enabled() and limits.take_daily()
+    use_llm = llm.available() and limits.take_daily()
     r = route(text, use_llm)
     art = ARTICLES.get(r["article"]) if r["article"] else None
     out = {"action": r["action"], "source": r["source"], "article": r["article"], "ticket_id": None,

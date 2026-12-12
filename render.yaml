@@ -11,6 +11,8 @@ services:
     envVars:
       - key: SARVAM_API_KEY
         sync: false
+      - key: GEMINI_API_KEY      # optional: Google Gemini picks a category when Sarvam's model fails
+        sync: false
       - key: SARVAM_DAILY_CAP
         value: "1000"
       - key: RATE_PER_IP_PER_MIN

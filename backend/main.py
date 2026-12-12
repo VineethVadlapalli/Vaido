@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import i18n, intents, limits, outage, pharmacy, sarvam_client as sarvam, schedule, seed_demo, vaido_api, vaido_calls, vaido_courses, vaido_depth, vaido_family, vaido_helpline, vaido_briefing, vaido_owner, vaido_refills, vaido_support, vaido_twilio, vaido_voicenote
+from . import i18n, intents, limits, llm, outage, pharmacy, sarvam_client as sarvam, schedule, seed_demo, vaido_api, vaido_calls, vaido_courses, vaido_depth, vaido_family, vaido_helpline, vaido_briefing, vaido_owner, vaido_refills, vaido_support, vaido_twilio, vaido_voicenote
 from .store import Store, today
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -155,7 +155,7 @@ class TtsIn(BaseModel):
 @app.get("/api/health")
 def health():
     return {"ok": True, "app": "vaido", "sarvam": sarvam_enabled(), "sarvam_status": sarvam_status(),
-            "version": os.environ.get("RENDER_GIT_COMMIT", "local")[:7]}
+            "models": llm.providers(), "version": os.environ.get("RENDER_GIT_COMMIT", "local")[:7]}
 
 
 @app.get("/api/config")

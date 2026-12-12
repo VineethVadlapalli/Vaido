@@ -11,7 +11,7 @@ from typing import Literal
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from . import (i18n, limits, outage, sarvam_client, vaido_api, vaido_helpline, vaido_meds, vaido_reply, vaido_support,
+from . import (i18n, limits, llm, outage, sarvam_client, vaido_api, vaido_helpline, vaido_meds, vaido_reply, vaido_support,
                vaido_voice)
 
 router = APIRouter()
@@ -30,6 +30,8 @@ def _status() -> str:
 def layers(sarvam_ok: bool) -> list[dict]:
     phone = os.environ.get("CALL_PROVIDER", "simulated")
     live = "Sarvam" if sarvam_ok else "Fallback"
+    models = llm.providers()
+    model_now = f"Rules + {models[0]}" if models else "Rules only"
     return [
         {"id": "hear", "name": "Hearing", "ours": "Mixed-language mode; spoken numbers in 4 languages turned into digits "
          "(\"rendu\", \"do\", \"ఎరడు\" → 2); an energy-based voice detector ends each turn", "api": "Sarvam speech-to-text",
@@ -38,8 +40,8 @@ def layers(sarvam_ok: bool) -> list[dict]:
          "\"morning and night\", \"subah\", \"raat ko\", several medicines in one sentence, SOS flagged",
          "api": "None", "fallback": "Not needed: no AI is used here at all", "now": "Rules"},
         {"id": "sort", "name": "Sorting what patients say", "ours": "Keyword lists in Telugu, Kannada, Hindi and English, "
-         "symptoms checked first; a model can never downgrade a symptom", "api": "Sarvam model, only to pick a category",
-         "fallback": "Rules only: anything unclear goes to the pharmacist", "now": "Rules + model" if sarvam_ok else "Rules only"},
+         "symptoms checked first; a model can never downgrade a symptom", "api": "Sarvam model, then Google Gemini if Sarvam fails; only to pick a category",
+         "fallback": "Rules only: anything unclear goes to the pharmacist", "now": model_now},
         {"id": "speak", "name": "Speaking", "ours": f"{sum(1 for _ in i18n.VAIDO)} fixed patient lines × 4 languages; "
          "calls name the pharmacy; reminders under 45 seconds", "api": "Sarvam text-to-speech",
          "fallback": "Recorded demo audio, then the browser's voice", "now": live},
@@ -50,8 +52,9 @@ def layers(sarvam_ok: bool) -> list[dict]:
          "press 9 stops every call", "api": "Twilio (built, switched off)" if phone != "twilio" else "Twilio",
          "fallback": "The on-screen patient phone", "now": "On-screen phone" if phone != "twilio" else "Real calls"},
         {"id": "support", "name": "Vaido support", "ours": f"A written guide of {len(vaido_support.GUIDE)} answers; "
-         "medicine questions refused; the rest become tickets", "api": "Sarvam model, only to pick an answer",
-         "fallback": "Keywords only, then a ticket for the Vaido team", "now": "Guide + model" if sarvam_ok else "Guide only"},
+         "medicine questions refused; the rest become tickets", "api": "Sarvam model, then Google Gemini; only to pick an answer",
+         "fallback": "Keywords only, then a ticket for the Vaido team",
+         "now": f"Guide + {models[0]}" if models else "Guide only"},
     ]
 
 
@@ -82,7 +85,8 @@ def live_counts() -> list[dict]:
 @router.get("/api/depth")
 def depth():
     status = _status()
-    return {"sarvam": {"status": status, **limits.daily_used()},
+    return {"sarvam": {"status": status, **limits.daily_used()}, "models": llm.providers(),
+            "gemini": {"on": llm.gemini_enabled(), "model": llm.gemini_model()},
             "outage": {"on": outage.on(), "remaining_s": outage.remaining_s()},
             "layers": layers(status == "ok"), "counts": live_counts(),
             "built": {"medicines_known": len(vaido_meds.COMMON), "patient_lines": len(i18n.VAIDO),
@@ -132,7 +136,11 @@ def _lines(keys: list[str], lang: str) -> list[dict]:
 
 
 def _use_model() -> bool:
-    return sarvam_client.enabled() and limits.take_daily()
+    return llm.available() and limits.take_daily()
+
+
+def _who(provider: str | None) -> str:
+    return {"sarvam": "Sarvam", "gemini": "Google Gemini"}.get(provider or "", "the model")
 
 
 def trace_patient(text: str, lang: str) -> dict:
@@ -157,10 +165,13 @@ def trace_patient(text: str, lang: str) -> dict:
         steps.append({"label": "AI model", "hit": False, "matched": None, "skipped": True,
                       "note": "Not asked: a rule already decided."})
     else:
-        steps.append({"label": "AI model", "hit": result["source"] == "model", "skipped": False,
-                      "matched": result["intent"] if result["source"] == "model" else None,
-                      "note": ("It may only pick a category; it never writes what she hears." if use_model
-                               else "Off (no key, outage or daily limit): rules only, so the pharmacist decides.")})
+        asked = result["source"] == "model"
+        failed = asked and not result.get("model")
+        steps.append({"label": "AI model", "hit": asked and not failed, "skipped": False,
+                      "matched": f"{result['intent']} · by {_who(result.get('model'))}" if asked and not failed else None,
+                      "note": ("Every model failed, so the pharmacist decides." if failed
+                               else f"{_who(result.get('model'))} picked a category. It never writes what she hears." if asked
+                               else "Off (no model, outage or daily limit): rules only, so the pharmacist decides.")})
     name = result["intent"]
     alert = name in ("problem", "change", "question", "pharmacist", "unclear")
     if name in vaido_helpline.SUPPORT_TICKETS:
@@ -178,7 +189,9 @@ def trace_patient(text: str, lang: str) -> dict:
                  "delivery": "The refill line, sent home if this pharmacy delivers."}.get(name)
     return {"steps": steps, "intent": name, "label": vaido_helpline.INTENT_LABELS.get(name, name),
             "source": result["source"], "says": _lines(keys, lang), "says_note": described,
-            "alert": alert and name not in vaido_helpline.SUPPORT_WORDS, "model_used": result["source"] == "model"}
+            "alert": alert and name not in vaido_helpline.SUPPORT_WORDS,
+            "model_used": result["source"] == "model" and bool(result.get("model")), "model": _who(result.get("model"))
+            if result.get("model") else None}
 
 
 def trace_prescription(text: str) -> dict:
@@ -215,13 +228,14 @@ def trace_support(text: str) -> dict:
          "note": "Support never advises on medicines."},
         {"label": "AI model", "hit": r["source"] == "model" and r["action"] == "answer", "matched": r["article"] if r["source"] == "model" else None,
          "skipped": bool(team or art or med),
-         "note": "May only pick one of the guide's answers." if use_model else "Off: keywords only."},
+"note": (f"{_who(r.get('model'))} picked one of the guide's answers." if r.get("model")
+                  else "May only pick one of the guide's answers." if use_model else "Off: keywords only.")},
     ]
     a = vaido_support.ARTICLES.get(r["article"] or "")
     answer = (vaido_support.MEDICINE_REPLY if r["action"] == "medicine" else a["answer"] if r["action"] == "answer" and a
               else "A ticket for the Vaido team" + (f" (with the \"{a['title']}\" answer meanwhile)" if a else ""))
     return {"steps": steps, "action": r["action"], "source": r["source"], "answer": answer,
-            "model_used": r["source"] == "model"}
+            "model_used": bool(r.get("model")), "model": _who(r.get("model")) if r.get("model") else None}
 
 
 @router.post("/api/depth/trace")

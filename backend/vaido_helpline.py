@@ -17,7 +17,7 @@ import re
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from . import i18n, limits, sarvam_client, vaido_api, vaido_reply
+from . import i18n, limits, llm, sarvam_client, vaido_api, vaido_reply
 from .vaido_api import clock_now, err, iso
 
 router = APIRouter()
@@ -246,9 +246,14 @@ def intent(text: str, use_llm: bool = False) -> dict:
                 return {"intent": "change", "source": "keywords"}   # when in doubt, the pharmacist
             return {"intent": name, "source": "keywords"}
     if use_llm:   # the model only sorts; whatever it says, Vaido's answer is still a template or the pharmacist
-        cat = vaido_reply.classify(text, True)["category"]
-        return {"intent": "problem" if cat == "side_effect_or_problem" else
-                "refill" if cat == "missed_dose" else "question", "source": "model"}
+        r = vaido_reply.classify(text, True)
+        cat = r["category"]
+        out = {"intent": "problem" if cat == "side_effect_or_problem" else
+               "refill" if cat == "missed_dose" else "question", "source": "model",
+               "model": r["source"].split("+")[-1] if r["source"].split("+")[-1] in ("sarvam", "gemini") else None}
+        if r.get("llm_error"):
+            out["llm_error"] = r["llm_error"]
+        return out
     return {"intent": "unclear", "source": "keywords"}
 
 
@@ -267,7 +272,7 @@ def ask(call_id: int, body: AskIn):
     lang, text = patient["language"], body.text.strip()
     if not text:
         return {"intent": None, "say": [], "then": "menu", "menu": menu("callback", lang, patient), "lang": lang}
-    use_llm = sarvam_client.enabled() and limits.take_daily()
+    use_llm = llm.available() and limits.take_daily()
     it = intent(text, use_llm)
     name, alert_id, then = it["intent"], None, "end"
     if name == "schedule":

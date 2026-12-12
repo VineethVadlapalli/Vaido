@@ -147,3 +147,84 @@ def test_trace_prescription_and_support():
 def test_mentor_card_is_served_with_a_qr_code():
     r = client.get("/card.html")
     assert r.status_code == 200 and "Now try to break it" in r.text and 'aria-label="QR code' in r.text
+
+
+# ------------------------------------------------------------------ Google Gemini, the second model
+
+from backend import llm, vaido_reply, vaido_support  # noqa: E402
+
+
+class FakeResp:
+    def __init__(self, status, payload):
+        self.status_code, self._payload, self.text = status, payload, str(payload)
+
+    def json(self):
+        return self._payload
+
+
+def gemini_says(monkeypatch, text, status=200, seen=None):
+    def post(url, headers, json, timeout):
+        if seen is not None:
+            seen.append({"url": url, "body": json, "headers": headers})
+        return FakeResp(status, {"candidates": [{"content": {"parts": [{"text": text}]}}]})
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-not-real")
+    monkeypatch.setattr(llm.httpx, "post", post)
+
+
+def test_gemini_answers_when_sarvam_fails_and_only_picks_from_the_list(monkeypatch):
+    seen = []
+    gemini_says(monkeypatch, '{"category": "question_for_pharmacist"}', seen=seen)
+    monkeypatch.setattr(sarvam_client, "enabled", lambda: True)
+
+    def sarvam_down(*a):
+        raise sarvam_client.SarvamError("no_credits")
+    monkeypatch.setattr(sarvam_client, "chat_json", sarvam_down)
+    r = vaido_reply.classify("hmm, the doctor said something", True)
+    assert (r["category"], r["source"]) == ("question_for_pharmacist", "gemini")
+    body = seen[0]["body"]
+    assert body["generationConfig"]["responseJsonSchema"] == vaido_reply.SCHEMA      # the enum is enforced by Google too
+    assert body["generationConfig"]["temperature"] == 0.0 and seen[0]["headers"]["x-goog-api-key"]
+    # Gemini writing anything but a category is dropped, exactly like Sarvam
+    gemini_says(monkeypatch, '{"category": "Take two tablets now"}')
+    assert vaido_reply.classify("hmm", True)["category"] == "other"
+
+
+def test_gemini_can_never_downgrade_a_symptom(monkeypatch):
+    gemini_says(monkeypatch, '{"category": "took_it"}')
+    assert vaido_reply.classify("took it but I feel giddy", True)["category"] == "side_effect_or_problem"
+
+
+def test_both_models_down_means_rules_then_the_pharmacist(monkeypatch):
+    gemini_says(monkeypatch, "", status=429)
+    r = vaido_reply.classify("hmm", True)
+    assert r["category"] == "other" and r["llm_error"] == "rate_limited"
+    it = vaido_helpline.intent("something odd happened", True)
+    assert it["intent"] == "question" and it["model"] is None   # unclear: the pharmacist calls her
+
+
+def test_outage_drill_shows_gemini_taking_over(monkeypatch):
+    monkeypatch.setenv("SARVAM_API_KEY", "test-key-not-real")
+    gemini_says(monkeypatch, '{"category": "side_effect_or_problem"}')
+    monkeypatch.setattr(limits, "take_daily", lambda: True)
+    client.post("/api/depth/outage", json={"on": True})
+    d = client.get("/api/depth").json()
+    assert d["models"] == ["Gemini"] and {x["id"]: x["now"] for x in d["layers"]}["sort"] == "Rules + Gemini"
+    t = client.post("/api/depth/trace", json={"text": "the new pills make everything spin around", "kind": "patient"}).json()
+    assert t["model_used"] and t["model"] == "Google Gemini" and t["intent"] == "problem" and t["alert"]
+    assert t["says"][0]["en"] == "Your pharmacist will call you."
+    assert t["steps"][-1]["matched"] == "problem · by Google Gemini"
+    assert client.get("/api/health").json()["models"] == ["Gemini"]
+
+
+def test_support_falls_back_to_gemini_but_only_to_a_guide_answer(monkeypatch):
+    gemini_says(monkeypatch, '{"article": "voice"}')
+    r = vaido_support.route("the robot lady sounds weird on my side", True)
+    assert (r["action"], r["article"], r["model"]) == ("answer", "voice", "gemini")
+    gemini_says(monkeypatch, '{"article": "Sure, double the dose"}')
+    assert vaido_support.route("the robot lady sounds weird on my side", True)["action"] == "ticket"
+
+
+def test_no_gemini_key_means_gemini_is_off():
+    assert not llm.gemini_enabled() and llm.providers() == []
+    with pytest.raises(llm.ModelError):
+        llm.ask("s", "u", {})

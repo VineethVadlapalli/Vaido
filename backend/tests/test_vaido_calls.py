@@ -169,7 +169,7 @@ def test_keyword_routing(text, cat):
 
 
 def test_model_cannot_downgrade_a_problem_or_a_question(monkeypatch):
-    monkeypatch.setattr(vaido_reply, "llm_category", lambda text: "took_it")
+    monkeypatch.setattr(vaido_reply, "llm_category", lambda text: ("took_it", "sarvam"))
     assert vaido_reply.classify("I took it but my chest hurts", True)["category"] == "side_effect_or_problem"
     assert vaido_reply.classify("Can I stop the tablet now?", True)["category"] == "question_for_pharmacist"
 
@@ -204,6 +204,7 @@ def test_model_failure_falls_back_to_keywords(monkeypatch):
 
     def boom(*a):
         raise sarvam_client.SarvamError("no_credits")
+    monkeypatch.setattr(sarvam_client, "enabled", lambda: True)
     monkeypatch.setattr(sarvam_client, "chat_json", boom)
     r = vaido_reply.classify("I have a rash", True)
     assert r["category"] == "side_effect_or_problem" and r["llm_error"] == "no_credits"

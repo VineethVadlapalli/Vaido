@@ -5,3 +5,4 @@ import tempfile
 os.environ["DB_PATH"] = os.path.join(tempfile.mkdtemp(prefix="vaido_tests_"), "test.db")
 os.environ["TTS_CACHE_DIR"] = os.path.join(os.path.dirname(os.environ["DB_PATH"]), "tts_cache")
 os.environ["SARVAM_API_KEY"] = ""
+os.environ["GEMINI_API_KEY"] = ""

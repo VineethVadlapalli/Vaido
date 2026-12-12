@@ -86,11 +86,12 @@ def keyword_category(text: str) -> str | None:
     return None
 
 
-def llm_category(text: str) -> str | None:
-    from . import sarvam_client
-    out = sarvam_client.chat_json(SYSTEM, json.dumps({"patient_message": text}, ensure_ascii=False), SCHEMA)
+def llm_category(text: str) -> tuple[str | None, str]:
+    """-> (category or None, which model answered). Sarvam first, Gemini if Sarvam fails."""
+    from . import llm
+    out, provider = llm.ask(SYSTEM, json.dumps({"patient_message": text}, ensure_ascii=False), SCHEMA)
     cat = out.get("category") if isinstance(out, dict) else None
-    return cat if cat in CATEGORIES else None  # anything else the model wrote is dropped
+    return (cat if cat in CATEGORIES else None), provider  # anything else the model wrote is dropped
 
 
 def more_cautious(a: str | None, b: str | None) -> str | None:
@@ -110,8 +111,8 @@ def classify(text: str, use_llm: bool) -> dict:
     llm, source, error = None, "keywords", None
     if use_llm:
         try:
-            llm = llm_category(text)
-            source = "keywords+sarvam" if kw else "sarvam"
+            llm, provider = llm_category(text)
+            source = f"keywords+{provider}" if kw else provider
         except Exception as e:  # noqa: BLE001 - any failure falls back to keywords
             error = getattr(e, "code", type(e).__name__)
     cat = more_cautious(kw, llm) or "other"

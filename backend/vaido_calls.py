@@ -19,7 +19,7 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from . import i18n, limits, sarvam_client, vaido_api, vaido_reply
+from . import i18n, limits, llm, vaido_api, vaido_reply
 from .vaido_api import clock_now, err, iso
 
 router = APIRouter()
@@ -522,7 +522,7 @@ def record_reply(call_id: int, text: str, allow_llm: bool = True):
     if not call:
         return err("call_not_found", 404)
     text = (text or "").strip()[:500]
-    use_llm = allow_llm and bool(text) and sarvam_client.enabled() and limits.take_daily()
+    use_llm = allow_llm and bool(text) and llm.available() and limits.take_daily()
     result = vaido_reply.classify(text, use_llm)
     cat = result["category"]
     lang = patient["language"]
