@@ -7,6 +7,9 @@ At the counter the pharmacist confirms the prescription and enrols the patient i
 The patient hears their dose schedule in Telugu, Kannada or Hindi, gets short two-way voice calls on any basic phone,
 and presses 1 when a refill is due so the pharmacy keeps the medicine ready. The owner sees how many refills Vaido brought back.
 
+**Try it:** https://dawa-saathi-1.onrender.com (open **Demo mode** → *Start / reset demo* → step 1). It is a shared
+demo with made-up data on a free server: the first load can take about a minute.
+
 > **Vaido does not give medical advice. It repeats what your doctor and pharmacist decided.**
 > Calls ring an on-screen phone by default. Real calls (Twilio) are optional and only ever dial numbers on an
 > allowlist of people who agreed to be called: see [`docs/real_calls.md`](docs/real_calls.md).
