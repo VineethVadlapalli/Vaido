@@ -3,6 +3,7 @@
 Works with no secrets: without SARVAM_API_KEY the voice endpoints answer 503
 {"error": "key_not_set"} and the browser falls back to the Web Speech API.
 """
+import asyncio
 import os
 import time
 from datetime import date
@@ -34,6 +35,9 @@ async def sign_in_gate(request: Request, call_next):
     refused, tenant = vaido_auth.gate(request)
     if refused is not None:
         return refused
+    if (request.method in ("POST", "PUT", "DELETE") and not request.url.path.startswith("/api/twilio/")
+            and await asyncio.to_thread(vaido_backup.superseded)):
+        return JSONResponse({"error": "updating"}, status_code=503)   # a new version took over: save there
     token = vaido_api.TENANT.set(tenant)
     try:
         response = await call_next(request)

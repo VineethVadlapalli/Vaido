@@ -30,6 +30,7 @@ const App = (() => {
       state.account = null;                       // the session ended: back to the sign-in page
       go('login');
     }
+    if (res.status === 503 && data.error === 'updating') toast('Vaido is updating. Please try again in a minute.', 6000);
     if (!res.ok) { const e = new Error(data.error || `HTTP ${res.status}`); e.status = res.status; e.data = data; throw e; }
     return data;
   }

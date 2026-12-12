@@ -410,6 +410,9 @@ def start_ticker() -> None:
         while True:
             time.sleep(TICK_EVERY_S)
             try:
+                from . import vaido_backup
+                if vaido_backup.superseded():
+                    continue                                   # the new server places the calls now
                 for tenant in [None, *vaido_api.db.tenant_ids()]:   # every pharmacy's own due calls
                     vaido_api.in_tenant(tenant, vaido_calls.tick)
             except Exception as e:  # noqa: BLE001 - keep ticking; the next tick retries

@@ -191,3 +191,41 @@ def test_calling_back_reveals_the_number_and_logs_it(world):
     log = t.one("SELECT * FROM number_reveals")
     assert log["alert_id"] == aid and log["revealed_by"] == "+91 ••••• •0101"
     assert pharmacy("Ganesh Medicals", "9000000202").post(f"/api/alerts/{aid}/numbers").status_code == 404
+
+
+def test_a_deploy_hands_over_without_losing_a_sign_up(world, monkeypatch):
+    """Render runs the old server until the new one is up. A sign-up on the old server in that minute must survive."""
+    store = FakeStorage()
+    monkeypatch.setattr(vaido_backup.httpx, "request", store)
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "sb_secret_test")
+    monkeypatch.setenv("RENDER", "true")
+    monkeypatch.setattr(vaido_backup, "CHECK_EVERY_S", 0)
+    vaido_backup._last.clear()
+    vaido_backup._owner.update(superseded=False, checked=0.0)
+    old = vaido_backup.BOOT
+    vaido_backup.restore()
+    pharmacy("Sri Lakshmi Medicals", "9000000101")
+    vaido_backup.backup()                                                 # the old server's last regular save
+    pharmacy("Ganesh Medicals", "9000000202")                             # signs up after it: not uploaded yet
+
+    # the new server starts: claims the backup and waits. Meanwhile the old one notices, refuses writes, hands over.
+    new = "newserver0000000"
+    m = json.loads(store.objects["manifest.json"])
+    store.objects["manifest.json"] = json.dumps({**m, "boot": new, "waiting": True, "at": 0}).encode()
+    c = TestClient(main.app)
+    assert c.post("/api/auth/signup", json={"pharmacy_name": "Late Medicals", "owner_name": "R",
+                                            "mobile": "9000000303", "password": "secret-1"}).json()["error"] == "updating"
+    h = json.loads(store.objects["manifest.json"])
+    assert h["boot"] == new and h["handed_over"] == old
+    assert vaido_backup.backup() == 0                                     # never uploads again after the hand-over
+
+    for f in list(world.rglob("*.db")):                                   # the new server's empty disk
+        f.unlink()
+    vaido_backup._last.clear()
+    vaido_backup._owner.update(superseded=False, checked=0.0)
+    monkeypatch.setattr(vaido_backup, "BOOT", new)
+    store.objects["manifest.json"] = json.dumps({**h, "handed_over": None, "waiting": False, "at": 0}).encode()
+    vaido_backup.restore()
+    vaido_api.db = vaido_api.Tenants(VaidoDB(world / "dawa.db"), world / "tenants")
+    assert c.post("/api/auth/login", json={"mobile": "9000000202", "password": "secret-1"}).status_code == 200

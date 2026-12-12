@@ -10,7 +10,8 @@ App.register('login', {
     let mode = 'in';
     const ERR = { wrong_login: 'Mobile number or password is wrong', mobile_taken: 'This mobile already has a Vaido pharmacy: sign in instead',
       bad_phone: 'Please type a 10-digit Indian mobile number', bad_name: 'Pharmacy name: letters, numbers and simple punctuation only',
-      too_many_tries: 'Too many tries. Please wait 15 minutes', signups_full: 'Sign-ups are full right now' };
+      too_many_tries: 'Too many tries. Please wait 15 minutes',
+      updating: 'Vaido is updating. Please try again in a minute', signups_full: 'Sign-ups are full right now' };
 
     function draw() {
       const up = mode === 'up';

@@ -8,3 +8,4 @@ os.environ["SARVAM_API_KEY"] = ""
 os.environ["GEMINI_API_KEY"] = ""
 os.environ["VAIDO_SAMPLE_STORES"] = "1"   # most tests use the sample chain
 os.environ["VAIDO_AUTH"] = "off"   # most tests use one shared database, no sign-in; test_vaido_auth turns it on
+os.environ["BACKUP_HANDOVER_WAIT_S"] = "1"
