@@ -1165,3 +1165,19 @@ body[data-screen="admin"] .muted { color: var(--v-muted); }
 .ad-reset { white-space: nowrap; text-align: right; }
 .ad-reset-f { display: inline-flex; gap: 6px; align-items: center; }
 .ad-reset-f input { width: 170px; padding: 6px 10px; border: 1px solid var(--v-line); border-radius: 8px; font: inherit; }
+
+/* Counter on phones and tablets: the next step stays in view above the bottom menu */
+.ct-dock { display: none; }
+@media (max-width: 1040px) {
+  .ct-dock:not([hidden]):not(:empty) { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px; background: #fff; border-top: 1px solid var(--v-line); box-shadow: 0 -6px 18px rgba(16,24,40,.08); }
+  .ct-dock .cd-need { flex: 1; min-width: 0; font-size: 13px; line-height: 1.35; color: var(--v-muted); }
+  .ct-dock .cd-need b { display: block; font-size: 14px; color: var(--v-ink); }
+  .ct-dock .btn { flex: none; min-height: 48px; }
+  body.vaido #root { padding-bottom: 90px; }
+}
+@media (max-width: 860px) {
+  .ct-dock:not([hidden]):not(:empty) { bottom: calc(68px + env(safe-area-inset-bottom)); }
+  body.vaido #root { padding-bottom: 170px; }
+  .toast { bottom: 160px; }
+}

@@ -168,6 +168,7 @@ App.register('counter', {
       </div>
       <h2 class="section-title recent-title">Enrolled at ${esc(store.town)}</h2>
       <div id="recent"></div>
+      <div class="ct-dock" id="ctDock" aria-live="polite"></div>
       <datalist id="medNames">${MEDS.map(m => `<option value="${esc(m.name)}">`).join('')}</datalist>`;
     const $ = s => root.querySelector(s);
     const main = $('#ctMain');
@@ -328,9 +329,18 @@ App.register('counter', {
     }
     $('#quick').addEventListener('submit', async e => {
       e.preventDefault();
-      await fillFrom($('#quickText').value);
+      const text = $('#quickText').value;
       $('#quickText').value = '';
+      await fillFrom(text);
     });
+    // On a phone it is easy to type a line and move on without tapping Add: add it when the box is left.
+    $('#quickText').addEventListener('blur', () => setTimeout(() => {
+      const box = $('#quickText');
+      if (!box || !box.value.trim() || document.activeElement === box) return;
+      const text = box.value;
+      box.value = '';
+      fillFrom(text);
+    }, 250));
     root.querySelectorAll('[data-ex]').forEach(b => b.addEventListener('click', () => fillFrom(b.dataset.ex)));
     $('#say').addEventListener('click', async () => {
       Voice.unlock();
@@ -505,10 +515,27 @@ App.register('counter', {
       if (!familyOk()) m.push('family name and mobile');
       return m;
     }
+    // Phones: the summary sits far below the form, so a bar above the bottom menu always shows the next step.
+    function drawDock(m, noCalls) {
+      const dock = $('#ctDock');
+      if (!dock) return;
+      if (S.done) { dock.innerHTML = ''; dock.hidden = true; return; }
+      dock.hidden = false;
+      const where = m.length ? (/medicine|line/.test(m[0]) ? '#h1rx' : /family|name|mobile|language/.test(m[0]) ? '#patientCard' : '#sumCard') : null;
+      dock.innerHTML = m.length
+        ? `<span class="cd-need"><b>Still needed</b>${esc(m.join(', '))}</span><button class="btn secondary" type="button" id="dockGo">Show me</button>`
+        : `<span class="cd-need"><b>Ready</b>${noCalls ? 'No call consent: Vaido will not call' : 'Calls will be scheduled'}</span>
+           <button class="btn primary" type="button" id="dockEnrol" ${S.busy ? 'disabled' : ''}>${S.busy ? 'Enrolling…' : `${I('check', 18)} ${noCalls ? 'Enrol without calls' : 'Enrol patient'}`}</button>`;
+      dock.querySelector('#dockGo')?.addEventListener('click', () => {
+        const el = $(where);
+        (el?.closest('section') || el)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+      dock.querySelector('#dockEnrol')?.addEventListener('click', enrol);
+    }
     function drawEnrol() {
       const box = $('#enrolBox');
       if (!box) return;
-      if (S.done) return drawSuccess();
+      if (S.done) { drawDock([], false); return drawSuccess(); }
       const conf = confirmedRows().length;
       const nAgreed = Object.values(S.purposes).filter(Boolean).length;
       const items = [
@@ -528,6 +555,7 @@ App.register('counter', {
           ${S.busy ? 'Enrolling…' : noCalls ? 'Enrol without calls' : `${I('check', 20)} Enrol patient`}</button>
         <p class="sum-need">${m.length ? 'Still needed: ' + esc(m.join(', ')) : noCalls ? 'No call consent, so Vaido will not call.' : 'Ready. One tap enrols and schedules the calls.'}</p>`;
       box.querySelector('#enrol').addEventListener('click', enrol);
+      drawDock(m, noCalls);
     }
     function drawSuccess() {
       const d = S.done;
@@ -551,6 +579,7 @@ App.register('counter', {
         try { localStorage.setItem('vaido.patient', String(S.pid)); } catch (e) { /* private mode */ }
         location.hash = '#vphone';
       });
+      if (window.innerWidth <= 1040) $('#sumCard').scrollIntoView({ behavior: 'smooth', block: 'center' });   // phones: show it worked
     }
 
     async function enrol() {
