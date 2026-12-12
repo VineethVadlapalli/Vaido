@@ -44,7 +44,7 @@ App.register('inbox', {
       const p = R.preview;
       return `
         <div class="rp" data-rp>
-          <label class="rp-l" for="rpText">Your message to ${esc(a.patient_name)}, in any language. Vaido says it in ${esc(LANG[a.language] || a.language)}.</label>
+          <label class="rp-l" for="rpText">Your message to ${esc(a.patient_name)}, in any language: type it, tap the mic, or dictate it with Wispr Flow. Vaido says it in ${esc(LANG[a.language] || a.language)}.</label>
           <div class="rp-row">
             <input id="rpText" class="v-input" maxlength="300" value="${esc(R.text)}" placeholder="Please come to the shop tomorrow morning. I will check your BP." ${R.busy ? 'disabled' : ''}>
             <button class="btn quiet sm" data-act="rp-mic" aria-label="Say the message" ${R.busy ? 'disabled' : ''}>${I('mic', 18)}</button>
