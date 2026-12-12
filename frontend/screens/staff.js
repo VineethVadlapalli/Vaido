@@ -165,8 +165,8 @@ const Staff = (() => {
     }
   }
   bar.setAttribute('role', 'group');
-  bar.setAttribute('aria-label', 'Demo time controls');
-  bar.innerHTML = `<span class="cb-label">${I('clock', 18)}<span>Demo time</span></span>
+  bar.setAttribute('aria-label', 'Time controls');
+  bar.innerHTML = `<span class="cb-label">${I('clock', 18)}</span>
     <span class="cb-time"><b class="cb-now"></b><span class="cb-off"></span></span>
     <span class="cb-btns">
       <button data-c="now" title="Back to real time">${I('refresh', 16)}</button>

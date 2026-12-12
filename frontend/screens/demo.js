@@ -51,8 +51,6 @@ App.register('demo', {
         <div class="ds-head">
           <div><h1 class="ds-title">${I('clapper', 22)} Demo script</h1>
             <p>The finale story in order, one click per step. Uses demo data only.</p>
-            <label class="ds-tc"><input type="checkbox" id="dsTime" ${(() => { try { return localStorage.getItem('vaido.timectl') === '1'; } catch (e) { return false; } })() ? 'checked' : ''}>
-              <span>Show the time controls on this device <small>(for testing on your own: jump to the next call without waiting; the steps here move time by themselves)</small></span></label>
             <p class="hint flush ds-public" hidden>This is a shared public demo with made-up data: other people may be using it right now. Press <b>Start / reset demo</b> to begin from step 1.</p></div>
           <div class="ds-actions">
             <button class="btn secondary sm" id="dsStart">${I('refresh', 16)} Start / reset demo</button>
@@ -78,11 +76,6 @@ App.register('demo', {
       </section>`;
     const $ = s => root.querySelector(s);
     api('/api/config').then(c => { if (c && c.public_demo && $('.ds-public')) $('.ds-public').hidden = false; }).catch(() => {});
-    $('#dsTime').addEventListener('change', e => {
-      try { if (e.target.checked) localStorage.setItem('vaido.timectl', '1'); else localStorage.removeItem('vaido.timectl'); } catch (x) { /* ok */ }
-      document.querySelector('#clockbar').hidden = !e.target.checked;
-      if (e.target.checked) Staff.loadClock();
-    });
 
     // ---------------------------------------------------------------- panes
     let current = null;
