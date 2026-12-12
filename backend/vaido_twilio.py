@@ -34,7 +34,7 @@ import httpx
 from fastapi import APIRouter, Request
 from fastapi.responses import Response
 
-from . import i18n, sarvam_client as sarvam, vaido_api, vaido_calls
+from . import i18n, privacy, sarvam_client as sarvam, vaido_api, vaido_calls
 
 router = APIRouter()
 
@@ -76,11 +76,14 @@ def call_code(call_id) -> str:
     """A per-call secret in each webhook address, made from the auth token, so only Twilio can know it.
     Twilio's trial does not sign its requests; then this code is what proves a request came from Twilio."""
     token = creds()[1]
-    return hmac.new(token.encode(), f"vaido-call-{call_id}".encode(), hashlib.sha256).hexdigest()[:32] if token else ""
+    tenant = vaido_api.TENANT.get()        # the pharmacy is part of the code: one pharmacy's code opens no other's call
+    msg = f"vaido-call-{call_id}" if not tenant else f"vaido-call-{tenant}-{call_id}"
+    return hmac.new(token.encode(), msg.encode(), hashlib.sha256).hexdigest()[:32] if token else ""
 
 
 def hook(call_id, step: str) -> str:
-    return f"{base_url()}/api/twilio/{call_id}/{step}?t={call_code(call_id)}"
+    tenant = vaido_api.TENANT.get()
+    return f"{base_url()}/api/twilio/{call_id}/{step}?t={call_code(call_id)}" + (f"&p={tenant}" if tenant else "")
 
 
 def base_url() -> str:
@@ -140,7 +143,7 @@ class TwilioCallProvider(vaido_calls.CallProvider):
     def ring(self, call: dict, patient: dict, store: dict) -> None:
         vaido_calls.SimulatedCallProvider().ring(call, patient, store)   # the row is 'ringing' either way
         fam = vaido_calls.listener(call, patient)
-        number = (fam or patient).get("phone")
+        number = privacy.real_phone(fam or patient)                     # decrypted only here, to dial
         if not enabled() or not allowed(number):
             return                                                       # on screen only
         if not take_quota(number):
@@ -407,7 +410,8 @@ def start_ticker() -> None:
         while True:
             time.sleep(TICK_EVERY_S)
             try:
-                vaido_calls.tick()
+                for tenant in [None, *vaido_api.db.tenant_ids()]:   # every pharmacy's own due calls
+                    vaido_api.in_tenant(tenant, vaido_calls.tick)
             except Exception as e:  # noqa: BLE001 - keep ticking; the next tick retries
                 note_error(f"tick_{type(e).__name__}")
 

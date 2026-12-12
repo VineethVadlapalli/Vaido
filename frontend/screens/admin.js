@@ -21,14 +21,21 @@ App.register('admin', {
     const kpi = (icon, label, value, sub, tone = '') => `<div class="card kpi ${tone}"><span class="kpi-ic">${I(icon, 18)}</span>
         <small>${esc(label)}</small><b>${value}</b><span>${sub}</span></div>`;
 
-    const stores = d.pharmacies.flatMap(p => p.stores.map(s => ({ ...s, pharmacy: p.name || 'Not named yet', owner: p.owner_name })));
+    const stores = d.pharmacies.flatMap(p => (p.stores.length ? p.stores : [{ town: '(no store yet)', pharmacist_name: '', patients: 0,
+      open_alerts: 0, pickups: 0, calls_answered: 0, calls_missed: 0 }]).map(s => ({ ...s, pharmacy: p.name || 'Not named yet',
+      owner: p.owner_name, sample: p.sample, login: p.login, last: p.last_login })));
+    const pf = d.platform, bk = pf.backup || {};
+    const backupLine = !pf.logins ? 'logins off' : !bk.on ? '<span class="badge danger">off: data is lost on restart</span>'
+      : bk.last_error ? `<span class="badge danger">problem</span> <small class="muted">${esc(bk.last_error)}</small>`
+      : bk.last_backup_at ? `every ${bk.every_s} s · last ${when(bk.last_backup_at)}` : 'on, nothing to send yet';
     const pt = d.patients, c = d.calls;
     const answered = (c.answered || 0) + (c.completed || 0);
     const reached = answered + (c.no_answer || 0);
 
     root.innerHTML = `
       <div class="page-head"><div><h1>Admin</h1>
-        <p>For the Vaido team: the pharmacy side and the patient side together. Phone numbers are masked; only first names show.</p></div></div>
+        <p>For the Vaido team: every pharmacy and every patient together. Each pharmacy's data is kept in its own private
+          database; numbers are stored encrypted and shown masked; only first names show.</p></div></div>
       <div class="kpis">
         ${kpi('store', 'Pharmacies', d.pharmacies.filter(p => p.name || p.stores.length).length, `${stores.length} store${stores.length === 1 ? '' : 's'}`)}
         ${kpi('users', 'Patients enrolled', pt.enrolled, pt.made_up ? `${pt.made_up} made-up sample patients` : 'all real enrolments')}
@@ -40,7 +47,8 @@ App.register('admin', {
         <span class="aside">every store, every pharmacy</span></div>
         ${stores.length ? `<table class="table"><thead><tr><th>Pharmacy</th><th>Store</th><th>Pharmacist</th><th class="num">Patients</th>
           <th class="num">Open alerts</th><th class="num">Pickups</th><th class="num">Answered</th><th class="num">No answer</th></tr></thead>
-          <tbody>${stores.map(s => `<tr><td><b>${esc(s.pharmacy)}</b>${s.owner ? `<br><small class="muted">${esc(s.owner)}</small>` : ''}</td>
+          <tbody>${stores.map(s => `<tr><td><b>${esc(s.pharmacy)}</b>${s.sample ? ' <span class="badge neutral">demo sandbox</span>' : ''}
+            ${s.owner || s.login ? `<br><small class="muted">${esc([s.owner, s.login].filter(Boolean).join(' · '))}${s.last ? ` · last sign-in ${when(s.last)}` : ''}</small>` : ''}</td>
             <td>${esc(s.town)}</td><td>${esc(s.pharmacist_name)}</td><td class="num">${s.patients}</td>
             <td class="num">${s.open_alerts ? `<b>${s.open_alerts}</b>` : 0}</td><td class="num">${s.pickups}</td>
             <td class="num">${s.calls_answered}</td><td class="num">${s.calls_missed}</td></tr>`).join('')}</tbody></table>`
@@ -66,6 +74,9 @@ App.register('admin', {
             <li><span>Rang a real phone</span><b>${c.real_phone}</b></li>
             <li><span>AI models on</span><b>${esc(d.platform.models.join(' + ') || 'rules only')}</b></li>
             <li><span>Real phone line</span><b>${d.platform.real_calls ? 'ready' : 'off'}</b></li>
+            <li><span>Pharmacy accounts</span><b>${d.accounts != null ? d.accounts : '–'}</b></li>
+            <li><span>Data backup (Supabase)</span><b>${backupLine}</b></li>
+            <li><span>Phone number key</span><b>${pf.data_key === 'environment' ? 'set on the server' : '<span class="badge danger">set VAIDO_DATA_KEY</span>'}</b></li>
           </ul>
           ${d.open_alerts.length ? `<p class="hint">Open alerts</p><div class="chips">${d.open_alerts.map(a =>
             `<span class="badge accent">${esc(ALERT[a.type] || a.type)} ${a.n}</span>`).join('')}</div>` : ''}</div>

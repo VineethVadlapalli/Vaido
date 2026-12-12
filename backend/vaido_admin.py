@@ -10,7 +10,7 @@ import re
 
 from fastapi import APIRouter
 
-from . import llm, vaido_api, vaido_twilio
+from . import llm, privacy, vaido_api, vaido_auth, vaido_backup, vaido_twilio
 from .vaido_api import iso
 
 router = APIRouter()
@@ -31,6 +31,55 @@ def first_name(name: str) -> str:
 
 @router.get("/api/admin/overview")
 def overview():
+    """Every pharmacy's own database, added up. With logins off, the one shared database."""
+    if not vaido_auth.enabled():
+        return {**one_pharmacy(), **platform()}
+    accounts = {a["tenant"]: a for a in vaido_auth.pharmacy_accounts()}
+    parts = []
+    for tenant in vaido_api.db.tenant_ids():
+        part = vaido_api.in_tenant(tenant, one_pharmacy)
+        a = accounts.get(tenant) or {}
+        for ph in part["pharmacies"]:
+            ph.update({"sample": tenant == "demo", "login": a.get("login_masked", ""), "signed_up": a.get("created_at"),
+                       "last_login": a.get("last_login_at")})
+        parts.append(part)
+    return {**merge(parts), **platform(), "accounts": len([a for a in accounts.values() if a["role"] == "pharmacy"])}
+
+
+def merge(parts: list[dict]) -> dict:
+    out = {"now": iso(vaido_api.clock_now()), "pharmacies": [], "recent_calls": [], "open_alerts": {},
+           "patients": {"enrolled": 0, "made_up": 0, "consent_active": 0, "consent_withdrawn": 0, "with_family": 0,
+                        "languages": {}}, "calls": {}}
+    for p in parts:
+        out["pharmacies"] += p["pharmacies"]
+        out["recent_calls"] += p["recent_calls"]
+        for k, v in p["patients"].items():
+            if k == "languages":
+                for row in v:
+                    out["patients"]["languages"][row["language"]] = out["patients"]["languages"].get(row["language"], 0) + row["n"]
+            else:
+                out["patients"][k] += v
+        for k, v in p["calls"].items():
+            out["calls"][k] = out["calls"].get(k, 0) + v
+        for row in p["open_alerts"]:
+            out["open_alerts"][row["type"]] = out["open_alerts"].get(row["type"], 0) + row["n"]
+    out["patients"]["languages"] = [{"language": k, "n": v} for k, v in
+                                    sorted(out["patients"]["languages"].items(), key=lambda x: -x[1])]
+    out["open_alerts"] = [{"type": k, "n": v} for k, v in sorted(out["open_alerts"].items(), key=lambda x: -x[1])]
+    out["recent_calls"] = sorted(out["recent_calls"], key=lambda r: r["at"], reverse=True)[:15]
+    out["calls"].setdefault("upcoming", 0)
+    out["calls"].setdefault("real_phone", 0)
+    return out
+
+
+def platform() -> dict:
+    tw = vaido_twilio.tw_health()
+    return {"platform": {"models": llm.providers(), "real_calls": tw["ready"], "real_calls_placed": tw["calls_placed"],
+                         "real_call_error": tw["last_error"], "logins": vaido_auth.enabled(),
+                         "backup": vaido_backup.public_status(), "data_key": privacy.key_source()}}
+
+
+def one_pharmacy():
     now = iso(vaido_api.clock_now())
     pharmacies = db().all("SELECT id, name, owner_name FROM pharmacies ORDER BY id")
     for ph in pharmacies:
@@ -69,12 +118,9 @@ def overview():
         WHERE c.status != 'scheduled' AND c.scheduled_at <= ? ORDER BY c.scheduled_at DESC, c.id DESC LIMIT 15""",
         (now,))
     recent = [{"id": r["id"], "type": r["type"], "status": r["status"], "at": r["scheduled_at"], "key": r["keypress"],
-               "real_phone": r["provider"] == "twilio", "patient": first_name(r["name"]), "phone": masked(r["phone"]),
+               "real_phone": r["provider"] == "twilio", "patient": first_name(r["name"]), "phone": r["phone"] if privacy.is_masked(r["phone"]) else masked(r["phone"]),
                "language": r["language"], "made_up": r["is_demo"] > 0, "store": r["town"], "pharmacy": r["pharmacy"]}
               for r in recent]
     alerts = db().all("SELECT type, COUNT(*) AS n FROM alerts WHERE status != 'resolved' GROUP BY type ORDER BY n DESC")
-    tw = vaido_twilio.tw_health()
     return {"now": now, "pharmacies": pharmacies, "patients": patients, "calls": calls, "recent_calls": recent,
-            "open_alerts": alerts,
-            "platform": {"models": llm.providers(), "real_calls": tw["ready"], "real_calls_placed": tw["calls_placed"],
-                         "real_call_error": tw["last_error"]}}
+            "open_alerts": alerts}

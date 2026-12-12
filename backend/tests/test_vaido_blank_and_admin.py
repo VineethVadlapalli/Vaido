@@ -53,6 +53,6 @@ def test_admin_sees_both_sides_with_numbers_masked():
     assert pt["enrolled"] > 0 and pt["consent_active"] + pt["consent_withdrawn"] > 0 and pt["with_family"] >= 1
     assert {"upcoming", "real_phone"} <= set(d["calls"]) and "models" in d["platform"]
     for c in d["recent_calls"]:
-        assert c["phone"].startswith("•") and " " not in c["patient"]
+        assert "•" in c["phone"] and " " not in c["patient"]
     raw = client.get("/api/admin/overview").text
     assert "9848022338" not in raw and "+919" not in raw

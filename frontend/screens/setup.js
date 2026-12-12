@@ -26,12 +26,13 @@ App.register('setup', {
     function draw() {
       const cur = Staff.store() || ph.stores[0] || {};
       const none = !ph.stores.length;
+      const acct = Staff.account();
       const link = `${location.origin}${location.pathname}?view=pharmacy#counter`;
       root.innerHTML = `
         <div class="page-head"><div><h1>Your pharmacy</h1>
           <p>${none ? 'Start here: type' : 'Type'} your shop's name, place and pharmacist. Patients hear these names at the start of every call.
             Type, or dictate with Wispr Flow into any box.</p>
-          <p class="su-mem">${I('check', 14)} This browser remembers them, and puts them back if the server restarts.</p></div></div>
+          ${(App.state.config || {}).logins ? '' : `<p class="su-mem">${I('check', 14)} This browser remembers them, and puts them back if the server restarts.</p>`}</div></div>
         ${pub ? `<p class="su-notice">This link is a shared demo: a change here applies to everyone using it.</p>` : ''}
         <section class="card"><div class="card-h"><span class="ri-sm">${I('store', 18)}</span><h2>Pharmacy</h2></div>
           <form class="card-b su-row su-ph" id="suPh">
@@ -51,10 +52,11 @@ App.register('setup', {
                  <p class="hint">Another branch? It appears in the store picker at the bottom of the menu.</p>`}
           </div>
         </section>
-        ${none ? '' : `<section class="card su-share"><div class="card-h"><span class="ri-sm">${I('users', 18)}</span><h2>Link for your pharmacists</h2></div>
-          <div class="card-b"><p class="hint flush">Shows only the pharmacy screens (Counter, Alerts, Pickups, Shop owner, Your pharmacy, Help):
-            no patient phone simulator, no demo tools.</p>
-            <div class="su-link"><input class="v-input" id="suLink" readonly value="${esc(link)}" aria-label="Pharmacist link">
+        ${none ? '' : `<section class="card su-share"><div class="card-h"><span class="ri-sm">${I('users', 18)}</span><h2>Use Vaido on another phone or computer</h2></div>
+          <div class="card-b"><p class="hint flush">${acct && acct.role === 'pharmacy'
+            ? `Open this link and sign in with <b>${esc(acct.login)}</b> and your password. Only your pharmacy's screens and data.`
+            : 'This link shows only the pharmacy screens (Counter, Alerts, Pickups, Shop owner, Your pharmacy, Help).'}</p>
+            <div class="su-link"><input class="v-input" id="suLink" readonly value="${esc(acct && acct.role === 'pharmacy' ? location.origin + '/' : link)}" aria-label="Link">
               <button class="btn secondary sm" type="button" id="suCopy">${I('check', 16)} Copy</button></div></div></section>`}
         <p class="hint su-foot">The owner is the person who runs the business and pays for Vaido. In a small shop it is often the
           pharmacist; in a chain, the owner sees every store on the <a href="#owner">Shop owner</a> screen.</p>`;

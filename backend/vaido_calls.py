@@ -16,10 +16,10 @@ import threading
 from abc import ABC, abstractmethod
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
-from . import i18n, limits, llm, vaido_api, vaido_reply
+from . import i18n, limits, llm, privacy, vaido_api, vaido_reply
 from .vaido_api import clock_now, err, iso
 
 router = APIRouter()
@@ -617,3 +617,20 @@ def alert_resolve(alert_id: int, body: ResolveIn):
         n = c.execute("UPDATE alerts SET status = 'resolved', resolved_at = ?, resolved_by = ? WHERE id = ?",
                       (iso(clock_now()), body.resolved_by or "pharmacist", alert_id)).rowcount
     return {"ok": True} if n else err("alert_not_found", 404)
+
+
+@router.post("/api/alerts/{alert_id}/numbers")
+def reveal_numbers(alert_id: int, request: Request):
+    """Numbers are masked everywhere. To call a patient back, the pharmacist asks for this alert's numbers;
+    every time is logged (who, which alert, when) in the pharmacy's own database."""
+    a = db().one("SELECT * FROM alerts WHERE id = ?", (alert_id,))
+    if not a:
+        return err("alert_not_found", 404)
+    p = db().one("SELECT * FROM patients WHERE id = ?", (a["patient_id"],))
+    f = db().one("SELECT * FROM family_contacts WHERE patient_id = ? ORDER BY id DESC LIMIT 1", (a["patient_id"],))
+    acct = getattr(request.state, "account", None) or {}
+    with db().conn() as c:
+        c.execute("INSERT INTO number_reveals(alert_id, patient_id, revealed_by, at) VALUES (?, ?, ?, ?)",
+                  (alert_id, a["patient_id"], acct.get("login_masked") or acct.get("role") or "", iso(clock_now())))
+    return {"patient": privacy.real_phone(p), "family": privacy.real_phone(f) if f else None,
+            "family_name": f["name"] if f else None}

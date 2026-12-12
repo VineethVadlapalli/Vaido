@@ -14,15 +14,34 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import i18n, intents, limits, llm, outage, pharmacy, sarvam_client as sarvam, schedule, seed_demo, vaido_api, vaido_calls, vaido_courses, vaido_depth, vaido_family, vaido_helpline, vaido_briefing, vaido_owner, vaido_refills, vaido_support, vaido_admin, vaido_twilio, vaido_voicenote
+from . import i18n, intents, limits, llm, outage, pharmacy, sarvam_client as sarvam, schedule, seed_demo, vaido_api, vaido_calls, vaido_courses, vaido_depth, vaido_family, vaido_helpline, vaido_briefing, vaido_owner, vaido_refills, vaido_support, vaido_admin, vaido_auth, vaido_backup, vaido_twilio, vaido_voicenote
 from .store import Store, today
 
 ROOT = Path(__file__).resolve().parent.parent
 FRONTEND = ROOT / "frontend"
 
 app = FastAPI(title="Vaido", docs_url="/api/docs", openapi_url="/api/openapi.json")
+vaido_backup.restore()            # the free host starts with an empty disk: bring the databases back first
 store = Store()
 vdb = vaido_api.init(store.path)
+app.include_router(vaido_auth.router)
+
+
+@app.middleware("http")
+async def sign_in_gate(request: Request, call_next):
+    """Every /api route needs a signed-in account (except sign-in itself, health, config and Twilio's webhooks),
+    and works on that account's own pharmacy database."""
+    refused, tenant = vaido_auth.gate(request)
+    if refused is not None:
+        return refused
+    token = vaido_api.TENANT.set(tenant)
+    try:
+        response = await call_next(request)
+        if request.method in ("POST", "PUT", "DELETE") and tenant:
+            vaido_api.db.protect_phones()     # safety net: no number stays readable, whatever wrote it
+        return response
+    finally:
+        vaido_api.TENANT.reset(token)
 app.include_router(vaido_api.router)
 app.include_router(vaido_calls.router)
 app.include_router(vaido_refills.router)
@@ -37,11 +56,18 @@ app.include_router(vaido_twilio.router)
 app.include_router(vaido_admin.router)
 
 
+@app.on_event("shutdown")
+def last_backup() -> None:
+    """The host stops the server (deploy, restart, idle sleep): upload the last changes first."""
+    vaido_backup.backup()
+
+
 @app.on_event("startup")
 def autoseed_demo() -> None:
     """With real calls on (CALL_PROVIDER=twilio), start the scheduler that rings due calls.
     Sample data is opt-in: a new install starts blank. Only DEMO_AUTOSEED=sample loads the made-up pharmacy at start."""
     vaido_twilio.start_ticker()
+    vaido_backup.start()
     if os.environ.get("DEMO_AUTOSEED") != "sample":
         return
     try:
@@ -156,7 +182,8 @@ class TtsIn(BaseModel):
 @app.get("/api/health")
 def health():
     return {"ok": True, "app": "vaido", "sarvam": sarvam_enabled(), "sarvam_status": sarvam_status(),
-            "models": llm.providers(), "version": os.environ.get("RENDER_GIT_COMMIT", "local")[:7]}
+            "models": llm.providers(), "version": os.environ.get("RENDER_GIT_COMMIT", "local")[:7],
+            "logins": vaido_auth.enabled(), "backup": vaido_backup.public_status()}
 
 
 @app.get("/api/config")
@@ -170,6 +197,7 @@ def config():
         "patient": schedule.load()["patient"],
         "medical_advice_line": vaido_api.MEDICAL_ADVICE_LINE,
         "public_demo": os.environ.get("PUBLIC_DEMO") == "1",
+        "logins": vaido_auth.enabled(),
     }
 
 

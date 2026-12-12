@@ -113,7 +113,7 @@ def test_bad_phone_rejected_and_phone_normalised():
     r = client.post("/api/patients", json={"store_id": 1, "name": "X", "phone": "12345", "language": "te"})
     assert r.status_code == 422 and r.json()["error"] == "bad_phone"
     r = client.post("/api/patients", json={"store_id": 1, "name": "X", "phone": "+91 98480 22338", "language": "te"})
-    assert r.json()["phone"] == "+919848022338"
+    assert r.json()["phone"] == "+91 ••••• •2338"   # stored and shown masked; the full number only encrypted
 
 
 def test_photo_upload_saved_with_prescription():

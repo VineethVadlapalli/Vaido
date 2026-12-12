@@ -19,7 +19,7 @@ from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter
 
-from . import vaido_api, vaido_meds
+from . import privacy, vaido_api, vaido_meds
 from .vaido_api import at, clock_now, days_per_pack, iso
 
 router = APIRouter()
@@ -110,9 +110,9 @@ def reset() -> None:
 
 
 def add_patient(c, p: dict, is_demo: int, enrolled: datetime | None, seconds: float | None) -> int:
-    return c.execute("INSERT INTO patients(store_id, name, phone, language, age_band, has_smartphone, enrolled_at, "
-                     "enrol_seconds, is_demo, sim_until) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                     (p["store"], p["name"], p["phone"], p["language"], p.get("age_band", ""),
+    return c.execute("INSERT INTO patients(store_id, name, phone, phone_enc, phone_hash, language, age_band, "
+                     "has_smartphone, enrolled_at, enrol_seconds, is_demo, sim_until) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                     (p["store"], p["name"], *privacy.protect(p["phone"]), p["language"], p.get("age_band", ""),
                       int(p.get("has_smartphone", 0)), iso(enrolled) if enrolled else None, seconds, is_demo,
                       iso(enrolled) if enrolled and is_demo == 2 else None)).lastrowid
 
@@ -162,8 +162,8 @@ def seed(count: int = DEFAULT_COUNT) -> dict:
         # Lakshmamma arrives at the counter today: a known customer (phone + son on file), not enrolled yet.
         lid = add_patient(c, LAKSHMAMMA, 1, None, None)
         f = LAKSHMAMMA["family"]
-        c.execute("INSERT INTO family_contacts(patient_id, name, relation, phone, language) VALUES (?, ?, ?, ?, ?)",
-                  (lid, f["name"], f["relation"], f["phone"], f["language"]))
+        c.execute("INSERT INTO family_contacts(patient_id, name, relation, phone, phone_enc, phone_hash, language) "
+                  "VALUES (?, ?, ?, ?, ?, ?, ?)", (lid, f["name"], f["relation"], *privacy.protect(f["phone"]), f["language"]))
         # Ramesh: enrolled 3 days ago on a 5-day course (the script re-bases him to the demo clock at step 6).
         rid = add_patient(c, RAMESH, 1, now - timedelta(days=3), 17.0)
         add_consent(c, rid, "kn", now - timedelta(days=3), {"reminders": True, "refill_calls": True,
@@ -346,7 +346,7 @@ def rebase_ramesh(now: datetime | None = None) -> dict | None:
     """Put Ramesh on day 4 of his 5-day amoxicillin course at the current demo time: days 1-3 answered,
     tonight's call is the antibiotic last-days call. Returns the call to ring."""
     now = now or clock_now()
-    p = db().one("SELECT * FROM patients WHERE phone = ? AND is_demo = 1", (RAMESH["phone"],))
+    p = db().one("SELECT * FROM patients WHERE phone_hash = ? AND is_demo = 1", (privacy.phone_hash(RAMESH["phone"]),))
     if not p:
         return None
     day4 = now.date() if at(now.date(), "20:30") > now else now.date() + timedelta(days=1)
@@ -379,7 +379,7 @@ def rebase_ramesh(now: datetime | None = None) -> dict | None:
 def hold_story_calls() -> None:
     """Start of the scripted demo: Ramesh's future calls wait until his step, so clock jumps before it do not
     ring (and miss) them."""
-    p = db().one("SELECT id FROM patients WHERE phone = ? AND is_demo = 1", (RAMESH["phone"],))
+    p = db().one("SELECT id FROM patients WHERE phone_hash = ? AND is_demo = 1", (privacy.phone_hash(RAMESH["phone"]),))
     if p:
         with db().conn() as c:
             c.execute("UPDATE calls SET status = 'skipped' WHERE patient_id = ? AND status IN ('scheduled', 'ringing')",
@@ -399,13 +399,13 @@ def demo_seed(count: int = DEFAULT_COUNT):
 @router.get("/api/demo/story")
 def demo_story():
     """What the Demo script needs: who Lakshmamma is and what the pharmacist types for her."""
-    lak = db().one("SELECT * FROM patients WHERE phone = ? AND is_demo = 1", (LAKSHMAMMA["phone"],))
-    ram = db().one("SELECT id FROM patients WHERE phone = ? AND is_demo = 1", (RAMESH["phone"],))
+    lak = db().one("SELECT * FROM patients WHERE phone_hash = ? AND is_demo = 1", (privacy.phone_hash(LAKSHMAMMA["phone"]),))
+    ram = db().one("SELECT id FROM patients WHERE phone_hash = ? AND is_demo = 1", (privacy.phone_hash(RAMESH["phone"]),))
     fam = db().one("SELECT * FROM family_contacts WHERE patient_id = ?", (lak["id"],)) if lak else None
     return {"seeded": bool(lak), "lakshmamma": {**{k: lak[k] for k in ("id", "name", "language", "age_band", "store_id")},
-                                                "phone": lak["phone"][3:], "enrolled": bool(lak["enrolled_at"]),
+                                                "phone": LAKSHMAMMA["phone"][3:], "enrolled": bool(lak["enrolled_at"]),
                                                 "family": fam and {k: fam[k] for k in ("name", "relation", "language")}
-                                                | {"phone": fam["phone"][3:]}} if lak else None,
+                                                | {"phone": LAKSHMAMMA["family"]["phone"][3:]}} if lak else None,
             "lakshmamma_rx": LAKSHMAMMA_RX, "ramesh_id": ram["id"] if ram else None}
 
 

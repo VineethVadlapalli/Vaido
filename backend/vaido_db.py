@@ -203,6 +203,13 @@ CREATE TABLE IF NOT EXISTS support_questions (
     ticket_id INTEGER REFERENCES tickets(id),
     created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS number_reveals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    alert_id INTEGER,
+    patient_id INTEGER,
+    revealed_by TEXT NOT NULL DEFAULT '',
+    at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS clock (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     offset_minutes INTEGER NOT NULL DEFAULT 0
@@ -249,13 +256,25 @@ class VaidoDB:
         self.ensure_columns("stores", {"delivers": "INTEGER NOT NULL DEFAULT 1"})
         # Real calls: 'twilio' when this call rang the patient's own phone (an allowlisted number)
         self.ensure_columns("calls", {"provider": "TEXT"})
+        # Privacy: numbers are stored masked; the full number only encrypted, plus a keyed hash for lookups
+        self.ensure_columns("patients", {"phone_enc": "TEXT", "phone_hash": "TEXT"})
+        self.ensure_columns("family_contacts", {"phone_enc": "TEXT", "phone_hash": "TEXT"})
+        with self.conn() as c:
+            c.execute("CREATE INDEX IF NOT EXISTS ix_patients_phone_hash ON patients(phone_hash)")
+        self.protect_phones()
         self.seed_base()
+
+    def protect_phones(self) -> int:
+        from .privacy import protect_rows
+        with self.conn() as c:
+            return protect_rows(c)
 
     @contextmanager
     def conn(self):
         c = sqlite3.connect(self.path)
         c.row_factory = sqlite3.Row
         c.execute("PRAGMA foreign_keys = ON")
+        c.execute("PRAGMA secure_delete = ON")   # overwritten or deleted rows leave no readable copy in the file
         try:
             yield c
             c.commit()

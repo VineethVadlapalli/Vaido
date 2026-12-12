@@ -5,7 +5,7 @@ from datetime import date, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from backend import i18n, vaido_api
+from backend import i18n, privacy, vaido_api
 from backend.main import app
 
 client = TestClient(app)
@@ -102,7 +102,7 @@ def test_family_keys_repeat_ask_for_a_call_and_stop_family_alerts():
     r2 = client.post(f"/api/calls/{call['id']}/key", json={"key": "2"}).json()
     assert r2["say"][0] == "Pharmacist Suresh Babu will call you." and r2["then"] == "end"
     al = vaido_api.db.one("SELECT * FROM alerts WHERE patient_id = ? AND type = 'call_pharmacist'", (pid,))
-    assert "Suresh (son)" in al["transcript"] and "9123456780" in al["transcript"]
+    assert "Suresh (son)" in al["transcript"] and "•6780" in al["transcript"] and "9123456780" not in al["transcript"]
 
 
 def test_family_member_pressing_9_stops_only_family_alerts():
@@ -212,7 +212,7 @@ def test_family_picker_lists_patients_with_a_family_contact():
 def test_reenrol_keeps_the_family_contact_row():
     pid = enrol()
     miss_two_calls(pid)
-    phone = vaido_api.db.one("SELECT phone FROM patients WHERE id = ?", (pid,))["phone"]
+    phone = privacy.real_phone(vaido_api.db.one("SELECT * FROM patients WHERE id = ?", (pid,)))   # the number she gives again
     r = client.post("/api/patients", json={"store_id": 3, "name": "Lakshmamma", "phone": phone, "language": "en",
                                            "family": {"name": "Ravi", "relation": "grandson", "phone": "9123400000"}})
     assert r.status_code == 200 and r.json()["existing"]

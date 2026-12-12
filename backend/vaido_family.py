@@ -20,7 +20,7 @@ from datetime import date, timedelta
 
 from fastapi import APIRouter
 
-from . import i18n, vaido_api
+from . import i18n, privacy, vaido_api
 from .vaido_api import clock_now, err, iso
 
 router = APIRouter()
@@ -84,7 +84,7 @@ def family_hook(patient_id: int, reason: str, key: str | None = None) -> dict | 
                         "created_at) VALUES (?, ?, ?, ?, ?, ?)",
                         (patient_id, contact["id"], reason, key, call_id, iso(now))).lastrowid
     from .vaido_calls import patient_ctx
-    whatsapp.send(contact["phone"], notice_text(patient_ctx(patient_id), reason, contact["language"]))
+    whatsapp.send(privacy.real_phone(contact), notice_text(patient_ctx(patient_id), reason, contact["language"]))
     return {"id": nid, "reason": reason, "call_id": call_id}
 
 

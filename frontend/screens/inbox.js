@@ -86,7 +86,7 @@ App.register('inbox', {
             <div class="al-who">${esc(a.patient_name)}
               <span class="badge ${tone}">${esc(a.label)}</span>
               ${a.family_count ? '<span class="badge neutral">Family plan</span>' : ''}${a.family_told ? `<span class="badge brand">${I('users', 14)} Family told</span>` : ''}</div>
-            <div class="al-meta">${esc(a.phone)}, ${esc(LANG[a.language] || a.language)}, ${esc(when(a.created_at))}${a.keypress ? `. Pressed ${esc(a.keypress)} on the ${esc(CALL[a.call_type] || a.call_type || '')} call` : ''}</div>
+            <div class="al-meta"><span class="al-num">${esc(a.phone)} <button type="button" class="linklike" data-act="show-number">Show number</button></span>, ${esc(LANG[a.language] || a.language)}, ${esc(when(a.created_at))}${a.keypress ? `. Pressed ${esc(a.keypress)} on the ${esc(CALL[a.call_type] || a.call_type || '')} call` : ''}</div>
             ${a.transcript ? `<div class="al-quote"><small>${a.from_family || ['missed_doses', 'no_answer_twice'].includes(a.type) ? 'Details' : 'Patient said'}</small>${esc(a.transcript)}</div>` : ''}
             ${messageLine(a)}
             ${replyPanel(a)}
@@ -131,6 +131,15 @@ App.register('inbox', {
       if (!b) return;
       const id = b.closest('[data-id]').dataset.id;
       const act = b.dataset.act;
+      if (act === 'show-number') {          // numbers are masked; showing one to call back is logged
+        b.disabled = true;
+        try {
+          const n = await App.api(`/api/alerts/${id}/numbers`, { method: 'POST' });
+          const tel = x => `<a href="tel:${App.esc(x)}">${App.esc(x)}</a>`;
+          b.closest('.al-num').innerHTML = `${tel(n.patient)}${n.family ? ` · ${App.esc(n.family_name || 'Family')}: ${tel(n.family)}` : ''}`;
+        } catch (err) { b.disabled = false; App.toast('Could not show the number'); }
+        return;
+      }
       if (act === 'reply') {
         const card = b.closest('[data-id]');
         R = { id: +id, name: card.querySelector('.al-who').firstChild.textContent.trim(), text: '', preview: null, busy: false, error: null };

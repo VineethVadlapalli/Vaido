@@ -28,30 +28,61 @@ const Staff = (() => {
       { id: 'intended', icon: 'shield', label: 'Intended use' },
     ]],
   ];
-  // The pharmacist link (?view=pharmacy) shows only the pharmacy's own screens: no patient phone simulator,
-  // no Vaido team pages, no demo tools. The pharmacist sees patient and family details on the Counter, not the patient UI.
-  const PHARMACY_ONLY = new URLSearchParams(location.search).get('view') === 'pharmacy';
-  if (PHARMACY_ONLY) SECTIONS.splice(1);
-  const ROLES = SECTIONS.flatMap(([, items]) => items);
+  // Who is signed in decides the menu. A real pharmacy sees only its own pharmacy screens: no patient phone simulator,
+  // no Vaido team pages, no demo tools (the pharmacist sees patient details on the Counter, not the patient's UI).
+  // The demo sandbox sees everything but Admin; the Vaido team sees everything. With logins off, everything.
+  // ?view=pharmacy still forces the pharmacy-only menu.
+  const FORCED = new URLSearchParams(location.search).get('view') === 'pharmacy';
+  let account = null;
+  let ROLES = [];
+  const pharmacyOnly = () => FORCED || (account && account.role === 'pharmacy');
+  function sectionsFor() {
+    if (pharmacyOnly()) return SECTIONS.slice(0, 1);
+    if (account && account.role === 'demo') {
+      return SECTIONS.map(([t, items]) => [t, items.filter(r => r.id !== 'admin')]);
+    }
+    return SECTIONS;
+  }
   const rb = document.querySelector('#rolebar');
-  rb.innerHTML = `
-    <a class="rb-brand" href="#home" aria-label="Vaido home">${Icon.logo(36)}<span><b>Vaido</b><small>Refills that come back</small></span></a>
-    ${SECTIONS.map(([title, items]) => `
+  function drawBar() {
+    const secs = sectionsFor();
+    ROLES = secs.flatMap(([, items]) => items);
+    const who = account && account.auth ? `<div class="rb-who">${I('user', 16)}<span><b>${App.esc(account.pharmacy_name || 'Vaido')}</b>
+        <small>${App.esc(account.role === 'demo' ? 'Demo: made-up data' : account.role === 'admin' ? 'Vaido team' : account.login)}</small></span>
+        <button type="button" class="rb-out" id="signOut">Sign out</button></div>` : '';
+    rb.innerHTML = `
+    <a class="rb-brand" href="#${pharmacyOnly() ? 'counter' : 'home'}" aria-label="Vaido home">${Icon.logo(36)}<span><b>Vaido</b><small>Refills that come back</small></span></a>
+    ${secs.map(([title, items]) => `
       <div class="rb-sec">${title}</div>
       <div class="rb-nav">${items.map(r => `<a href="#${r.id}" data-role="${r.id}">${I(r.icon, 18)}<span>${r.label}</span>${
         r.count ? `<span class="${r.count}"></span>` : r.note ? `<small>${r.note}</small>` : ''}</a>`).join('')}</div>`).join('')}
     <div class="rb-foot">
       <label class="rb-store" title="Which store's counter is this?">${I('store', 18)}
         <select id="storePick" aria-label="Store"></select><span class="chev">${I('chevronDown', 16)}</span></label>
+      ${who}
       <p class="rb-note">${I('shield', 14)}<span>Vaido repeats what the doctor and pharmacist decided. It never gives medical advice.</span></p>
     </div>`;
-  // Role links to patient-side screens count as the unlocking tap and pick a default language.
-  rb.querySelectorAll('[data-role]').forEach(a => a.addEventListener('click', e => {
-    const r = ROLES.find(x => x.id === a.dataset.role);
-    if (!r || !r.lang) return;
-    e.preventDefault();
-    App.startAs(r.id, r.lang);
-  }));
+    // Role links to patient-side screens count as the unlocking tap and pick a default language.
+    rb.querySelectorAll('[data-role]').forEach(a => a.addEventListener('click', e => {
+      const r = ROLES.find(x => x.id === a.dataset.role);
+      if (!r || !r.lang) return;
+      e.preventDefault();
+      App.startAs(r.id, r.lang);
+    }));
+    const out = rb.querySelector('#signOut');
+    if (out) out.addEventListener('click', async () => {
+      try { await App.api('/api/auth/logout', { method: 'POST' }); } catch (e) { /* signed out anyway */ }
+      try { localStorage.removeItem('vaido.store'); } catch (e) { /* ok */ }
+      location.hash = 'login';
+      location.reload();
+    });
+  }
+  function setAccount(a) {
+    account = a;
+    cached = null;
+    drawBar();
+  }
+  drawBar();
   // The free host wipes its disk on every restart. The browser that typed the shop's names keeps a copy and puts them
   // back the first time it sees the demo's names again, so the counter and every call say this shop's name.
   const SAVED = 'vaido.pharmacy.saved';
@@ -59,6 +90,7 @@ const Staff = (() => {
   let checkedAt = 0;
   const savedNames = () => { try { return JSON.parse(localStorage.getItem(SAVED) || 'null'); } catch (e) { return null; } };
   function remember(ph) {
+    if ((App.state.config || {}).logins) return;
     try {
       if (ph.demo_names) localStorage.removeItem(SAVED);
       else localStorage.setItem(SAVED, JSON.stringify({ name: ph.name, owner_name: ph.owner_name || '',
@@ -79,7 +111,7 @@ const Staff = (() => {
   }
 
   async function pharmacy(force = false) {
-    const mine = savedNames();
+    const mine = (App.state.config || {}).logins ? null : savedNames();   // with logins the server keeps the names
     if (!cached || force || (mine && Date.now() - checkedAt > RECHECK_MS)) {
       cached = await App.api('/api/pharmacy');
       checkedAt = Date.now();
@@ -145,6 +177,7 @@ const Staff = (() => {
   async function refreshInboxCount() {
     try {
       if (!cached) await pharmacy();
+      if (!storeId()) return;                      // no store yet: nothing to count
       const [d, p, sd] = await Promise.all([App.api(`/api/inbox?store_id=${storeId()}`),
         App.api(`/api/refills/counts?store_id=${storeId()}`), App.api('/api/support/stats').catch(() => null)]);
       setInboxCount(d.counts.open + d.counts.called);
@@ -196,7 +229,7 @@ const Staff = (() => {
   setInterval(() => { if (!bar.hidden) loadClock(); }, 30000);
 
   // Screens that work on one store's data: before the first store exists, they point to Your pharmacy instead.
-  const NEEDS_STORE = new Set(['counter', 'inbox', 'pickups', 'owner', 'vphone', 'pharmacist']);
+  const NEEDS_STORE = new Set(['counter', 'inbox', 'pickups', 'owner', 'vphone']);
   async function setupFirst(name, root) {
     if (!NEEDS_STORE.has(name)) return false;
     const ph = await pharmacy();
@@ -204,10 +237,11 @@ const Staff = (() => {
     root.innerHTML = `<div class="card empty su-first">${I('store', 28)}<b>Set up your pharmacy first</b>
       Type your pharmacy's name and your store. Patients hear these names at the start of every call.
       <a class="btn primary" href="#setup">${I('edit', 16)} Your pharmacy</a>
-      ${PHARMACY_ONLY ? '' : '<span class="hint">Or try the made-up sample pharmacy: <a href="#demo">Demo mode</a> → Start / reset demo.</span>'}</div>`;
+      ${pharmacyOnly() ? '' : '<span class="hint">Or try the made-up sample pharmacy: <a href="#demo">Demo mode</a> → Start / reset demo.</span>'}</div>`;
     return true;
   }
-  const allowed = name => !PHARMACY_ONLY || ROLES.some(r => r.id === name) || name === 'pharmacist';
+  const allowed = name => name === 'login' || ROLES.some(r => r.id === name)
+    || (!pharmacyOnly() && !(account && account.role === 'demo' && name === 'admin'));
 
-  return { PHARMACY_ONLY, setupFirst, allowed, pharmacy, reload, remember, storeId, store, pharmTabs, setInboxCount, setPickupCount, refreshInboxCount, loadClock, moveClock, drawDemoFlag };
+  return { pharmacyOnly, setAccount, account: () => account, setupFirst, allowed, pharmacy, reload, remember, storeId, store, pharmTabs, setInboxCount, setPickupCount, refreshInboxCount, loadClock, moveClock, drawDemoFlag };
 })();

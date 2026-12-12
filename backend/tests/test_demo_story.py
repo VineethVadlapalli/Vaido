@@ -4,7 +4,7 @@ from datetime import timedelta
 
 from fastapi.testclient import TestClient
 
-from backend import seed_demo, vaido_api, vaido_calls, vaido_owner
+from backend import privacy, seed_demo, vaido_api, vaido_calls, vaido_owner
 from backend.cache_demo_audio import run_story
 from backend.main import app
 
@@ -50,7 +50,8 @@ def test_story_patients_and_bill_phones():
     assert db.one("SELECT m.name FROM medicines m JOIN prescriptions r ON r.id = m.prescription_id "
                   "WHERE r.patient_id = ?", (sunita["id"],))["name"] == "Levothyroxine"
     for phone in ("+919440011223", "+919000012345"):  # sample bill lines match a real enrolled patient
-        assert db.one("SELECT 1 AS x FROM patients WHERE phone = ? AND enrolled_at IS NOT NULL", (phone,))
+        assert db.one("SELECT 1 AS x FROM patients WHERE phone_hash = ? AND enrolled_at IS NOT NULL",
+                      (privacy.phone_hash(phone),))
     # Ramesh waits at Start: no call of his rings while earlier steps jump the clock
     assert not db.one("SELECT COUNT(*) AS n FROM calls WHERE patient_id = ? AND status = 'scheduled'",
                       (s["ramesh_id"],))["n"]

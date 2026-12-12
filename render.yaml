@@ -13,6 +13,15 @@ services:
         sync: false
       - key: GEMINI_API_KEY      # optional: Google Gemini picks a category when Sarvam's model fails
         sync: false
+      # Logins and keeping data (see docs/finale_runbook.md). Without the Supabase pair, data is lost on every restart.
+      - key: SUPABASE_URL           # https://<project>.supabase.co
+        sync: false
+      - key: SUPABASE_SECRET_KEY    # the project's secret key (sb_secret_...): server only
+        sync: false
+      - key: VAIDO_DATA_KEY         # encrypts phone numbers; never change it once data exists
+        generateValue: true
+      - key: VAIDO_ADMIN_PASSWORD   # the Vaido team's Admin sign-in ("admin" + this)
+        sync: false
       - key: SARVAM_DAILY_CAP
         value: "1000"
       - key: RATE_PER_IP_PER_MIN

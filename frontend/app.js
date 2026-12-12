@@ -26,6 +26,10 @@ const App = (() => {
     else if (body !== undefined) { opts.body = JSON.stringify(body); opts.headers['content-type'] = 'application/json'; }
     const res = await fetch(path, opts);
     const data = await res.json().catch(() => ({}));
+    if (res.status === 401 && data.error === 'login_required' && state.account && state.screen !== 'login') {
+      state.account = null;                       // the session ended: back to the sign-in page
+      go('login');
+    }
     if (!res.ok) { const e = new Error(data.error || `HTTP ${res.status}`); e.status = res.status; e.data = data; throw e; }
     return data;
   }
@@ -240,10 +244,15 @@ const App = (() => {
 
   async function render(name) {
     if (!screens[name]) name = HOME;
-    const pharmacyOnly = typeof Staff !== 'undefined' && Staff.PHARMACY_ONLY;
-    if (pharmacyOnly && !Staff.allowed(name)) {                     // the pharmacist link stays on pharmacy screens
-      name = 'counter';
-      history.replaceState(null, '', '#counter');
+    const hasStaff = typeof Staff !== 'undefined';
+    if (state.config.logins && !state.account && name !== 'login') {   // signed out: the sign-in page first
+      state.afterLogin = name;
+      name = 'login';
+    }
+    const pharmacyOnly = hasStaff && Staff.pharmacyOnly();
+    if (hasStaff && name !== 'login' && !Staff.allowed(name)) {       // each account stays on its own screens
+      name = state.account && state.account.role === 'admin' ? 'admin' : 'counter';
+      history.replaceState(null, '', '#' + name);
     }
     const staff = !!screens[name].staff;               // Vaido role screens: no patient language gate
     if (!staff) {
@@ -268,8 +277,8 @@ const App = (() => {
     document.body.classList.toggle('shell', shell);
     document.body.classList.toggle('patient', shell && !def.staff);   // Round 2 patient app, skinned to match
     document.querySelectorAll('#rolebar [data-role]').forEach(a => a.classList.toggle('on', a.dataset.role === (def.role || ({ checkin: 'meds', ask: 'meds', week: 'meds', phone: 'meds', pharmacist: 'counter' }[name]) || name)));
-    $('#clockbar').hidden = !def.staff || name === 'home' || pharmacyOnly;
-    if (def.staff && name !== 'home' && typeof Staff !== 'undefined') { Staff.loadClock(); Staff.refreshInboxCount(); }
+    $('#clockbar').hidden = !def.staff || name === 'home' || pharmacyOnly || !!def.fullscreen;
+    if (def.staff && name !== 'home' && !def.fullscreen && hasStaff) { Staff.loadClock(); Staff.refreshInboxCount(); }
     renderFooter();
     document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.screen === name));
     const root = $('#root');
@@ -291,6 +300,11 @@ const App = (() => {
     renderChrome();
   }
 
+  function signedIn(me) {
+    state.account = me;
+    if (typeof Staff !== 'undefined') Staff.setAccount(me);
+  }
+
   async function boot() {
     try {
       state.config = await api('/api/config');
@@ -299,6 +313,9 @@ const App = (() => {
       return;
     }
     Voice.configure({ sarvam: state.config.sarvam_enabled, status: state.config.sarvam_status });
+    if (state.config.logins) {                    // who is signed in (none: the sign-in page opens first)
+      try { signedIn(await api('/api/auth/me')); } catch (e) { state.account = null; }
+    }
     let prev = 'idle';
     Voice.onState(s => {
       document.body.dataset.voice = s;
@@ -326,7 +343,7 @@ const App = (() => {
 
   return {
     state, screens, api, t, phrase, startAs, renderFooter, refreshConfig, esc, toast, speak, understand, converse, listenAndUnderstand,
-    setLang, langCode, go, render, boot, pill, avatar, slotIcon, foodTag, btn, setCaption, setHeard, alive, chime, ting,
+    setLang, langCode, go, render, boot, signedIn, pill, avatar, slotIcon, foodTag, btn, setCaption, setHeard, alive, chime, ting,
     register(name, def) { screens[name] = def; },
   };
 })();

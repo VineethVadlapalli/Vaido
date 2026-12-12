@@ -83,6 +83,7 @@ App.register('demo', {
       current = name;
       try { localStorage.setItem('vaido.demoLeft', name); } catch (e) { /* ok */ }
       root.querySelectorAll('[data-left]').forEach(b => b.classList.toggle('on', b.dataset.left === name));
+      if (await Staff.setupFirst(name, $('#demoLeft'))) return;   // no store yet: say so instead of breaking
       await App.screens[name].render($('#demoLeft'), epoch);
     }
     root.querySelectorAll('[data-left]').forEach(b => b.addEventListener('click', () => left(b.dataset.left)));

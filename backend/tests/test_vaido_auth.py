@@ -1,0 +1,193 @@
+"""Logins and privacy, with logins ON: each pharmacy sees only its own data, numbers are never readable in the
+database files, the Vaido team's admin page needs the team password, and the backup round-trips through Storage."""
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from backend import main, privacy, vaido_api, vaido_auth, vaido_backup
+from backend.vaido_db import VaidoDB
+
+
+@pytest.fixture
+def world(monkeypatch, tmp_path):
+    monkeypatch.setenv("VAIDO_AUTH", "on")
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "dawa.db"))
+    monkeypatch.setenv("VAIDO_DATA_KEY", "test-key-not-secret")
+    monkeypatch.setenv("VAIDO_ADMIN_PASSWORD", "team-pass-123")
+    monkeypatch.delenv("VAIDO_SAMPLE_STORES")
+    monkeypatch.setattr(vaido_api, "db", vaido_api.Tenants(VaidoDB(tmp_path / "dawa.db"), tmp_path / "tenants"))
+    vaido_auth._fails.clear()
+    return tmp_path
+
+
+def pharmacy(name, mobile):
+    c = TestClient(main.app)
+    r = c.post("/api/auth/signup", json={"pharmacy_name": name, "owner_name": "Owner", "mobile": mobile,
+                                         "password": "secret-1"})
+    assert r.status_code == 200, r.text
+    assert c.post("/api/stores", json={"town": "Gudur", "pharmacist_name": "Asha", "phone": ""}).status_code == 200
+    return c
+
+
+def enrol(c, mobile):
+    sid = c.get("/api/pharmacy").json()["stores"][0]["id"]
+    r = c.post("/api/patients", json={"store_id": sid, "name": "Test Patient", "phone": mobile, "language": "te",
+                                      "family": {"name": "Son", "relation": "son", "phone": "9000000002"}})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_everything_needs_a_sign_in(world):
+    c = TestClient(main.app)
+    assert c.get("/api/pharmacy").status_code == 401
+    assert c.get("/api/auth/me").status_code == 401
+    assert c.get("/api/health").status_code == 200 and c.get("/api/config").json()["logins"] is True
+
+
+def test_two_pharmacies_never_see_each_others_patients(world):
+    a, b = pharmacy("Sri Lakshmi Medicals", "9000000101"), pharmacy("Ganesh Medicals", "9000000202")
+    enrol(a, "9000000301")
+    assert a.get("/api/pharmacy").json()["name"] == "Sri Lakshmi Medicals"
+    assert b.get("/api/pharmacy").json()["name"] == "Ganesh Medicals"
+    sid_a = a.get("/api/pharmacy").json()["stores"][0]["id"]
+    sid_b = b.get("/api/pharmacy").json()["stores"][0]["id"]
+    rows_a = vaido_api.db.get("p1").all("SELECT * FROM patients")
+    assert len(rows_a) == 1 and vaido_api.db.get("p2").all("SELECT * FROM patients") == []
+    assert b.get(f"/api/patients?store_id={sid_b}").json()["patients"] == []
+    assert (world / "tenants" / "p1" / "vaido.db").exists() and (world / "tenants" / "p2" / "vaido.db").exists()
+
+
+def test_numbers_are_masked_and_encrypted_in_every_database_file(world):
+    a = pharmacy("Sri Lakshmi Medicals", "9000000101")
+    out = enrol(a, "9848012345")
+    assert out["phone"] == "+91 ••••• •2345"
+    row = vaido_api.db.get("p1").one("SELECT * FROM patients")
+    assert row["phone"] == "+91 ••••• •2345" and privacy.real_phone(row) == "+919848012345"
+    for f in world.rglob("*.db"):
+        raw = f.read_bytes()
+        for n in (b"9848012345", b"9000000002", b"9000000101"):
+            assert n not in raw, f"{n} readable in {f.name}"
+
+
+def test_sign_in_again_and_wrong_password(world):
+    pharmacy("Sri Lakshmi Medicals", "9000000101")
+    c = TestClient(main.app)
+    assert c.post("/api/auth/login", json={"mobile": "90000 00101", "password": "nope"}).status_code == 401
+    r = c.post("/api/auth/login", json={"mobile": "90000 00101", "password": "secret-1"})
+    assert r.status_code == 200 and r.json()["role"] == "pharmacy" and r.json()["login"] == "+91 ••••• •0101"
+    assert c.get("/api/pharmacy").json()["name"] == "Sri Lakshmi Medicals"
+    assert TestClient(main.app).post("/api/auth/signup", json={"pharmacy_name": "Copy", "mobile": "9000000101",
+                                                                "password": "secret-2"}).json()["error"] == "mobile_taken"
+    c.post("/api/auth/logout")
+    assert c.get("/api/pharmacy").status_code == 401
+
+
+def test_guessing_is_slowed_down(world):
+    c = TestClient(main.app)
+    for _ in range(8):
+        c.post("/api/auth/login", json={"mobile": "9000000999", "password": "x"})
+    assert c.post("/api/auth/login", json={"mobile": "9000000999", "password": "x"}).status_code == 429
+
+
+def test_admin_needs_the_team_password_and_sees_every_pharmacy_masked(world):
+    a = pharmacy("Sri Lakshmi Medicals", "9000000101")
+    enrol(a, "9848012345")
+    assert a.get("/api/admin/overview").status_code == 403                       # a pharmacy is not the team
+    t = TestClient(main.app)
+    assert t.post("/api/auth/login", json={"mobile": "admin", "password": "wrong"}).status_code == 401
+    assert t.post("/api/auth/login", json={"mobile": "admin", "password": "team-pass-123"}).json()["role"] == "admin"
+    d = t.get("/api/admin/overview")
+    assert d.status_code == 200 and "9848012345" not in d.text and "9000000101" not in d.text
+    names = [p["name"] for p in d.json()["pharmacies"]]
+    assert "Sri Lakshmi Medicals" in names and d.json()["accounts"] == 1
+    assert d.json()["platform"]["data_key"] == "environment"
+
+
+def test_a_real_pharmacy_cannot_use_demo_tools(world):
+    a = pharmacy("Sri Lakshmi Medicals", "9000000101")
+    assert a.post("/api/demo/seed").status_code == 403
+    assert a.post("/api/clock", json={"action": "days", "days": 1}).status_code == 403
+    d = TestClient(main.app)
+    assert d.post("/api/auth/demo").json()["role"] == "demo"                  # first visit loads the sample
+    assert len(vaido_api.db.get("demo").all("SELECT id FROM patients")) > 50
+    assert d.post("/api/demo/seed?count=10").status_code == 200
+    assert len(d.get("/api/pharmacy").json()["stores"]) == 3          # the sandbox's sample chain
+    assert a.get("/api/pharmacy").json()["name"] == "Sri Lakshmi Medicals" and len(a.get("/api/pharmacy").json()["stores"]) == 1
+
+
+def test_twilio_codes_belong_to_one_pharmacy(world, monkeypatch):
+    monkeypatch.setenv("TWILIO_AUTH_TOKEN", "tok")
+    from backend import vaido_twilio
+    code_p1 = vaido_api.in_tenant("p1", vaido_twilio.call_code, 5)
+    code_p2 = vaido_api.in_tenant("p2", vaido_twilio.call_code, 5)
+    assert code_p1 != code_p2
+    assert vaido_api.in_tenant("p1", vaido_twilio.hook, 5, "answer").endswith(f"?t={code_p1}&p=p1")
+    c = TestClient(main.app)
+    assert c.post(f"/api/twilio/5/answer?t={code_p1}&p=p2").status_code == 403    # p1's code does not open p2's call
+    assert c.post(f"/api/twilio/5/answer?t={code_p1}&p=p1").status_code == 200    # (no such call: it hangs up)
+
+
+class FakeStorage:
+    def __init__(self):
+        self.objects = {}
+
+    def __call__(self, method, url, headers, timeout, content=None, json=None):
+        assert headers["apikey"] == "sb_secret_test"
+        path = url.split("/storage/v1/", 1)[1]
+
+        class R:
+            def __init__(self, code, body=b""):
+                self.status_code, self.content = code, body
+                self.text = body.decode(errors="ignore") if isinstance(body, bytes) else str(body)
+
+            def json(self):
+                return __import__("json").loads(self.content)
+        if path == "bucket":
+            return R(200, b"{}")
+        if method == "POST" and path.startswith("object/vaido-data/"):
+            self.objects[path.split("object/vaido-data/", 1)[1]] = content
+            return R(200, b"{}")
+        if method == "GET" and path.startswith("object/authenticated/vaido-data/"):
+            name = path.split("object/authenticated/vaido-data/", 1)[1]
+            return R(200, self.objects[name]) if name in self.objects else R(400, b'{"error":"not_found","message":"Object not found"}')
+        return R(404, b"")
+
+
+def test_backup_uploads_changes_and_restores_them_on_a_wiped_disk(world, monkeypatch):
+    store = FakeStorage()
+    monkeypatch.setattr(vaido_backup.httpx, "request", store)
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "sb_secret_test")
+    monkeypatch.setenv("RENDER", "true")
+    vaido_backup._last.clear()
+    assert vaido_backup.restore() == 0                                   # first run: nothing there yet
+    a = pharmacy("Sri Lakshmi Medicals", "9000000101")
+    enrol(a, "9848012345")
+    assert vaido_backup.backup() >= 2 and vaido_backup.backup() == 0      # only what changed is sent again
+    files = json.loads(store.objects["manifest.json"])["files"]
+    assert "accounts.db" in files and "tenants/p1/vaido.db" in files
+    for f in list(world.rglob("*.db")):                                  # the host wipes its disk
+        f.unlink()
+    vaido_backup._last.clear()
+    assert vaido_backup.restore() == len(files)
+    vaido_api.db = vaido_api.Tenants(VaidoDB(world / "dawa.db"), world / "tenants")
+    c = TestClient(main.app)
+    assert c.post("/api/auth/login", json={"mobile": "9000000101", "password": "secret-1"}).status_code == 200
+    assert vaido_api.db.get("p1").one("SELECT phone FROM patients")["phone"] == "+91 ••••• •2345"
+    assert vaido_backup.public_status()["last_error"] is None
+
+
+def test_calling_back_reveals_the_number_and_logs_it(world):
+    a = pharmacy("Sri Lakshmi Medicals", "9000000101")
+    pid = enrol(a, "9848012345")["id"]
+    t = vaido_api.db.get("p1")
+    with t.conn() as c:
+        sid = c.execute("SELECT store_id FROM patients WHERE id = ?", (pid,)).fetchone()[0]
+        aid = c.execute("INSERT INTO alerts(store_id, patient_id, type, created_at) VALUES (?, ?, 'call_pharmacist', "
+                        "'2026-12-12T10:00:00+05:30')", (sid, pid)).lastrowid
+    r = a.post(f"/api/alerts/{aid}/numbers").json()
+    assert r["patient"] == "+919848012345" and r["family"] == "+919000000002"
+    log = t.one("SELECT * FROM number_reveals")
+    assert log["alert_id"] == aid and log["revealed_by"] == "+91 ••••• •0101"
+    assert pharmacy("Ganesh Medicals", "9000000202").post(f"/api/alerts/{aid}/numbers").status_code == 404

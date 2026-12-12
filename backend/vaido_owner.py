@@ -17,7 +17,7 @@ from datetime import date, datetime, timedelta
 from fastapi import APIRouter, File, Form, UploadFile
 from pydantic import BaseModel, Field
 
-from . import vaido_api, vaido_meds
+from . import privacy, vaido_api, vaido_meds
 from .vaido_api import clock_now, err, iso
 
 router = APIRouter()
@@ -204,7 +204,7 @@ def import_rows(rows: list[dict], store_id: int | None) -> dict:
         if not phone:
             miss("bad_phone")
             continue
-        sql, args = "SELECT id FROM patients WHERE phone = ? AND enrolled_at IS NOT NULL", [phone]
+        sql, args = "SELECT id FROM patients WHERE phone_hash = ? AND enrolled_at IS NOT NULL", [privacy.phone_hash(phone)]
         if store_id:
             sql += " AND store_id = ?"
             args.append(store_id)

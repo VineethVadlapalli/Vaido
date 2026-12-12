@@ -9,6 +9,7 @@ import re
 import sqlite3
 import threading
 import uuid
+from contextvars import ContextVar
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Literal
@@ -18,11 +19,11 @@ from fastapi import APIRouter, File, Form, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
-from . import i18n, vaido_meds, vaido_voice
+from . import i18n, privacy, vaido_meds, vaido_voice
 from .vaido_db import SEED_PHARMACY, SEED_STORES, VaidoDB, loads
 
 router = APIRouter()
-db: VaidoDB | None = None
+db = None   # Tenants (see init)
 
 IST = ZoneInfo("Asia/Kolkata")
 MEDICAL_ADVICE_LINE = "Vaido does not give medical advice. It repeats what your doctor and pharmacist decided."
@@ -38,10 +39,56 @@ LOST_AFTER_DAYS = 5       # not collected by run-out + 5 days: the refill is cou
 MAX_PHOTO_BYTES = 8 * 1024 * 1024
 
 
-def init(path: str | Path) -> VaidoDB:
+# Each pharmacy has its own private database file. The signed-in account picks it for the request (vaido_auth);
+# with no account (tests, logins off) the one shared database at DB_PATH is used, as before.
+TENANT: ContextVar[str | None] = ContextVar("vaido_tenant", default=None)
+TENANT_ID = re.compile(r"^(demo|p\d{1,9})$")
+
+
+class Tenants:
+    """Looks like a VaidoDB; every call goes to the current pharmacy's own database."""
+
+    def __init__(self, default: VaidoDB, root: Path):
+        self.default, self.root, self._open, self._lock = default, root, {}, threading.Lock()
+
+    def get(self, tenant: str | None) -> VaidoDB:
+        if not tenant:
+            return self.default
+        if not TENANT_ID.match(tenant):
+            raise ValueError("bad tenant")
+        with self._lock:
+            if tenant not in self._open:
+                folder = self.root / tenant
+                folder.mkdir(parents=True, exist_ok=True)
+                self._open[tenant] = VaidoDB(folder / "vaido.db")
+            return self._open[tenant]
+
+    def current(self) -> VaidoDB:
+        return self.get(TENANT.get())
+
+    def tenant_ids(self) -> list[str]:
+        if not self.root.exists():
+            return []
+        return sorted(d.name for d in self.root.iterdir() if TENANT_ID.match(d.name) and (d / "vaido.db").exists())
+
+    def __getattr__(self, name):
+        return getattr(self.current(), name)
+
+
+def init(path: str | Path) -> Tenants:
     global db
-    db = VaidoDB(path)
+    path = Path(path)
+    db = Tenants(VaidoDB(path), path.parent / "tenants")
     return db
+
+
+def in_tenant(tenant: str | None, fn, *args, **kw):
+    """Run fn with that pharmacy's database (for the call scheduler and the admin view, which see every pharmacy)."""
+    token = TENANT.set(tenant)
+    try:
+        return fn(*args, **kw)
+    finally:
+        TENANT.reset(token)
 
 
 def err(code: str, http_status: int = 422, /, **extra) -> JSONResponse:
@@ -441,26 +488,28 @@ def create_patient(body: PatientIn):
         fam_phone = norm_phone(body.family.phone)
         if not fam_phone:
             return err("bad_phone", field="family.phone")
-    existing = db.one("SELECT id FROM patients WHERE store_id = ? AND phone = ?", (body.store_id, phone))
+    existing = db.one("SELECT id FROM patients WHERE store_id = ? AND phone_hash = ?",
+                      (body.store_id, privacy.phone_hash(phone)))
     with db.conn() as c:
         if existing:
             pid = existing["id"]
             c.execute("UPDATE patients SET name=?, language=?, age_band=?, has_smartphone=? WHERE id=?",
                       (body.name, body.language, body.age_band, int(body.has_smartphone), pid))
         else:
-            pid = c.execute("INSERT INTO patients(store_id, name, phone, language, age_band, has_smartphone) "
-                            "VALUES (?, ?, ?, ?, ?, ?)",
-                            (body.store_id, body.name, phone, body.language, body.age_band,
+            pid = c.execute("INSERT INTO patients(store_id, name, phone, phone_enc, phone_hash, language, age_band, "
+                            "has_smartphone) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                            (body.store_id, body.name, *privacy.protect(phone), body.language, body.age_band,
                              int(body.has_smartphone))).lastrowid
         if body.family:
-            f = (body.family.name.strip(), body.family.relation, fam_phone, body.family.language)
+            f = (body.family.name.strip(), body.family.relation, *privacy.protect(fam_phone), body.family.language)
             old = c.execute("SELECT id FROM family_contacts WHERE patient_id = ? ORDER BY id DESC LIMIT 1", (pid,)).fetchone()
             if old:  # keep the row: past family-alert calls point at it
-                c.execute("UPDATE family_contacts SET name=?, relation=?, phone=?, language=? WHERE id=?", (*f, old["id"]))
+                c.execute("UPDATE family_contacts SET name=?, relation=?, phone=?, phone_enc=?, phone_hash=?, language=? "
+                          "WHERE id=?", (*f, old["id"]))
             else:
-                c.execute("INSERT INTO family_contacts(patient_id, name, relation, phone, language) VALUES (?, ?, ?, ?, ?)",
-                          (pid, *f))
-    return {"id": pid, "phone": phone, "existing": bool(existing)}
+                c.execute("INSERT INTO family_contacts(patient_id, name, relation, phone, phone_enc, phone_hash, language) "
+                          "VALUES (?, ?, ?, ?, ?, ?, ?)", (pid, *f))
+    return {"id": pid, "phone": privacy.mask(phone), "existing": bool(existing)}
 
 
 def active_consent(patient_id: int) -> dict | None:
