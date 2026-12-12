@@ -7,6 +7,13 @@ Two copies of Vaido run tomorrow. They are separate servers: what you enter on o
 | **Laptop** (`sh scripts/finale_local.sh` → http://localhost:8090) | Your own demo at the table, and mentors who try it on your laptop | Never sleeps, nobody else's clicks, mic works, no venue Wi-Fi needed except for Sarvam |
 | **Live link** (https://dawa-saathi-1.onrender.com, QR on the table card) | Mentors who try it on their own phone | Shared by everyone who opens it |
 
+## From the hosts' FAQ (12 Dec)
+- Doors 7:30 AM to 8 PM, Scaler campus, Electronic City (Wipro, Gate 6). The earlier mail said check-in 8:15 to 8:30: arrive by 7:30.
+- Round 3 continues Round 2: keep building Vaido. The final deliverables are announced in the opening keynote.
+- Hosted or local are both fine. Own API keys are fine; no voice API credits are given, so Sarvam usage is on your account.
+- Wispr Flow Pro (12 months) is ready by the start. Only registered team members can present.
+- Wi-Fi, food and parking are provided. The cloakroom is limited: keep the laptop with you.
+
 ## Before you leave home
 - Laptop and charger, phone charged, **headphones with a mic** (speech recognition in a noisy hall needs it).
 - Print `vaido_mentor_card.pdf` (in `Documents/testing/vaido_finale/`), or keep it open on a second screen: http://localhost:8090/card.html
