@@ -195,8 +195,13 @@ def signature_ok(request: Request, params: dict) -> bool:
 
 
 async def verified_form(request: Request) -> dict | None:
-    params = {k: str(v) for k, v in (await request.form()).items()}
-    return params if signature_ok(request, params) else None
+    params = {k: str(v) for k, v in (await request.form()).items()} if request.method == "POST" else {}
+    ok = signature_ok(request, params)
+    # For the presenter: did Twilio reach us at all, and did its signature check out? (no numbers, no secrets)
+    status["last_webhook"] = {"at": datetime.now(ZoneInfo("Asia/Kolkata")).isoformat(timespec="seconds"),
+                              "step": request.url.path.rsplit("/", 1)[-1], "method": request.method, "signed_ok": ok,
+                              "has_signature": bool(request.headers.get("x-twilio-signature"))}
+    return params if ok else None
 
 
 def twiml(*parts: str) -> Response:
@@ -245,10 +250,18 @@ def goodbye(lang: str) -> str:
     return speak([(i18n.v("say_goodbye", lang), lang)]) + "<Hangup/>"
 
 
-@router.post("/api/twilio/{call_id}/answer")
+@router.api_route("/api/twilio/{call_id}/answer", methods=["GET", "POST"])
 async def tw_answer(call_id: int, request: Request):
+    started = time.time()
     if await verified_form(request) is None:
         return forbidden()
+    try:
+        return _answer(call_id)
+    finally:
+        status["last_answer_ms"] = int((time.time() - started) * 1000)   # Twilio gives up after about 15 s
+
+
+def _answer(call_id: int) -> Response:
     r = vaido_calls.answer(call_id)
     if not isinstance(r, dict):                       # this call was already closed (e.g. a newer one is due)
         return twiml("<Hangup/>")
