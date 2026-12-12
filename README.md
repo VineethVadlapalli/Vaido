@@ -11,6 +11,22 @@ and presses 1 when a refill is due so the pharmacy keeps the medicine ready. The
 > Calls ring an on-screen phone by default. Real calls (Twilio) are optional and only ever dial numbers on an
 > allowlist of people who agreed to be called: see [`docs/real_calls.md`](docs/real_calls.md).
 
+## Why I built this
+
+My mother lives in Bengaluru; I live in Gurgaon. After a hospital stay, she had tablets every morning, afternoon
+and night. At first my brother or I helped her pick the right tablet at the right time. When none of us was there,
+no one could tell her which one to take, and from Gurgaon I still can't tell whether she is taking the right ones.
+A colleague said the same: the doctor writes it, we take it, without really understanding it. I can't read a
+prescription either, and I lose track after four tablets.
+
+Today's workaround is a family member on the phone. The one person who already knows her medicines and sees her
+every month is her pharmacist, so Vaido gives the pharmacist a voice that reaches her every day, in her language,
+on any phone.
+
+**Built with Wispr Flow.** We used Wispr Flow while building Vaido, and inside the product it is how the pharmacist
+talks to Vaido: dictating a prescription into the counter's voice bar, or a reply in the Alerts screen that the
+patient hears in her own language.
+
 ## Run it
 
 ```bash
