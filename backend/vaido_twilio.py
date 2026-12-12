@@ -154,16 +154,25 @@ def place(call: dict, number: str) -> None:
             "Url": f"{base}/api/twilio/{cid}/answer", "Method": "POST",
             "StatusCallback": f"{base}/api/twilio/{cid}/status", "StatusCallbackMethod": "POST",
             "Timeout": str(RING_SECONDS), "TimeLimit": str(vaido_calls.max_seconds(call["type"]))}
-    r = httpx.post(f"{API}/Accounts/{sid}/Calls.json", data=data, auth=(sid, token), timeout=10)
-    if r.status_code >= 300:
+    # A trial account refuses some optional parameters ("trial accounts have limited parameter access"). Then retry
+    # with fewer: every call script ends in <Hangup/> anyway, so calls stay short without Twilio's own time limit.
+    optional = [(), ("TimeLimit", "Timeout"), ("TimeLimit", "Timeout", "StatusCallback", "StatusCallbackMethod")]
+    for drop in optional:
+        sent = {k: v for k, v in data.items() if k not in drop}
+        r = httpx.post(f"{API}/Accounts/{sid}/Calls.json", data=sent, auth=(sid, token), timeout=10)
+        if r.status_code < 300:
+            status["dropped_for_trial"] = list(drop)
+            return
         try:
             body = r.json()
         except ValueError:
             body = {}
         code, message = body.get("code"), masked(body.get("message") or getattr(r, "text", "")[:180])
-        print(f"[vaido] Twilio refused the call: {r.status_code} {code} {message}")
-        head = f"{r.status_code}_{code}" if code else str(r.status_code)
-        raise TwilioError(f"{head}: {message}" if message else head)
+        print(f"[vaido] Twilio refused the call: {r.status_code} {code} {message} (without {list(drop)})")
+        if "limited parameter access" not in message:
+            break
+    head = f"{r.status_code}_{code}" if code else str(r.status_code)
+    raise TwilioError(f"{head}: {message}" if message else head)
 
 
 # ------------------------------------------------------------------ webhooks

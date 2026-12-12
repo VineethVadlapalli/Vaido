@@ -220,3 +220,29 @@ def test_pasted_settings_are_forgiven_and_twilio_errors_are_explained_without_nu
     with pytest.raises(vaido_twilio.TwilioError) as e:
         vaido_twilio.place({"id": 1, "type": "welcome"}, "9848022338")
     assert str(e.value).startswith("400_21219: The number <number> is unverified") and "98480" not in str(e.value)
+
+
+def test_a_trial_account_that_refuses_options_gets_a_simpler_call(monkeypatch):
+    monkeypatch.setenv("TWILIO_ACCOUNT_SID", "ACtest")
+    monkeypatch.setenv("TWILIO_AUTH_TOKEN", "tok")
+    monkeypatch.setenv("TWILIO_FROM_NUMBER", "+15550100199")
+    monkeypatch.setenv("RENDER_EXTERNAL_URL", "https://example.test")
+    sent = []
+
+    def post(url, data, auth, timeout):
+        sent.append(dict(data))
+        if "TimeLimit" in data:
+            return FakeResp(400, {"message": "Invalid or disallowed parameters provided - trial accounts have "
+                                             "limited parameter access, upgrade your account"})
+        return FakeResp(201, {"sid": "CA1"})
+    monkeypatch.setattr(vaido_twilio.httpx, "post", post)
+    vaido_twilio.place({"id": 7, "type": "welcome"}, "9000000001")
+    assert len(sent) == 2 and "TimeLimit" not in sent[1] and sent[1]["Url"].endswith("/api/twilio/7/answer")
+    assert vaido_twilio.status["dropped_for_trial"] == ["TimeLimit", "Timeout"]
+
+    # any other refusal is not retried
+    sent.clear()
+    monkeypatch.setattr(vaido_twilio.httpx, "post", lambda url, data, auth, timeout: (sent.append(1), FakeResp(400, {"code": 21219, "message": "unverified"}))[1])
+    with pytest.raises(vaido_twilio.TwilioError):
+        vaido_twilio.place({"id": 8, "type": "welcome"}, "9000000001")
+    assert len(sent) == 1
