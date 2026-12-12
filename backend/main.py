@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import i18n, intents, limits, pharmacy, sarvam_client as sarvam, schedule, seed_demo, vaido_api, vaido_calls, vaido_courses, vaido_family, vaido_helpline, vaido_briefing, vaido_owner, vaido_refills, vaido_twilio, vaido_voicenote
+from . import i18n, intents, limits, pharmacy, sarvam_client as sarvam, schedule, seed_demo, vaido_api, vaido_calls, vaido_courses, vaido_family, vaido_helpline, vaido_briefing, vaido_owner, vaido_refills, vaido_support, vaido_twilio, vaido_voicenote
 from .store import Store, today
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -32,6 +32,7 @@ app.include_router(vaido_owner.router)
 app.include_router(seed_demo.router)
 app.include_router(vaido_helpline.router)
 app.include_router(vaido_voicenote.router)
+app.include_router(vaido_support.router)
 app.include_router(vaido_twilio.router)
 
 

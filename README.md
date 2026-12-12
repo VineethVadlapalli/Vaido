@@ -75,7 +75,7 @@ autopilot only answers and presses the keys a patient would.
 
 The ~120 other patients are **simulated**: their calls, refills (kept and lost) and alerts are written when the
 demo clock moves, so the dashboard keeps changing as days pass. They never ring the demo phone.
-Extras worth showing: **Your pharmacy** (type a real shop's name, place and pharmacist; every call then says them), Shop owner → **Import the sample** (billing CSV), Counter → **QR** → *Try a sample strip*,
+Extras worth showing: **Help** (Vaido support: an AI agent answers from the written guide, by chat or a call; anything it can't answer becomes a ticket on the Vaido team's **Support desk**; on the helpline, patients can ask "who is calling?" or "is this free?"), **Your pharmacy** (type a real shop's name, place and pharmacist; every call then says them), Shop owner → **Import the sample** (billing CSV), Counter → **QR** → *Try a sample strip*,
 Shop owner → **Coming next**, **Intended use**, footer **A / A+ / A++**.
 
 ### With no internet
@@ -110,6 +110,7 @@ Shop owner → **Coming next**, **Intended use**, footer **A / A+ / A++**.
 | `backend/vaido_calls.py` | Call engine: ringing, keypresses, voice replies, pharmacist inbox |
 | `backend/vaido_refills.py`, `vaido_courses.py`, `vaido_family.py` | Refills and pickups, antibiotic courses, family alerts |
 | `backend/vaido_owner.py` | Owner dashboard, stock forecast, billing import, strip QR parsing |
+| `backend/vaido_support.py` | Vaido support: the written guide, the AI agent (a model may only pick an article), tickets for the Vaido team |
 | `backend/vaido_voice.py` | Hands-free counter: spoken lines → draft, commands, read-back, voice consent |
 | `backend/vaido_helpline.py` | Missed-call helpline (Ask Vaido), the store's delivery switch, translated replies |
 | `backend/vaido_voicenote.py`, `vaido_briefing.py` | Family voice note (pharmacist-approved); owner's spoken closing briefing and payback |
@@ -117,7 +118,7 @@ Shop owner → **Coming next**, **Intended use**, footer **A / A+ / A++**.
 | `backend/seed_demo.py` | Demo pharmacy + the simulated patients |
 | `backend/cache_demo_audio.py` | Offline audio for the demo story (also its end-to-end test) |
 | `backend/i18n.py` | Every patient-facing sentence in te / kn / hi / en |
-| `frontend/screens/` | Counter, Alerts, Pickups, Shop owner, Your pharmacy, Patient phone, Family, Demo, Intended use |
+| `frontend/screens/` | Counter, Alerts, Pickups, Shop owner, Your pharmacy, Help, Patient phone, Family, Support desk, Demo, Intended use |
 
 ## Round 2: Dawa Saathi patient app
 

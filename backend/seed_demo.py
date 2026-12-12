@@ -33,7 +33,7 @@ COURSE_COMPLETERS = 0.82      # simulated antibiotic patients who answer (and ta
 PROBLEM_SHARE = 0.06          # answered dose checks where the patient pressed 2
 REFILL_KEPT_IF_ANSWERED = 0.88
 REFILL_KEPT_IF_MISSED = 0.45
-VAIDO_TABLES = ("billing_rows", "family_notices", "family_voice_notes", "pharmacist_messages", "alerts", "refill_orders", "calls",
+VAIDO_TABLES = ("support_questions", "tickets", "billing_rows", "family_notices", "family_voice_notes", "pharmacist_messages", "alerts", "refill_orders", "calls",
                 "courses", "medicines", "prescriptions", "consents", "family_contacts", "patients")
 
 # Story patients. Phones match backend/data/sample_bill_export.csv where a bill line should match.

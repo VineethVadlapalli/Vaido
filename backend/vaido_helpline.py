@@ -153,7 +153,66 @@ NOT_JUST_SCHEDULE = [
     "zyada", "jyada", "saath", "bhool",
     "ಜಾಸ್ತಿ", "ಹೆಚ್ಚು", "ಎರಡು", "ಮರೆತ", "ಜೊತೆ", "ಬೇರೆ", "ತಪ್ಪಾಗಿ", "ಬದಲು",
 ]
-INTENT_LABELS = {"problem": "a problem or symptom: sent to the pharmacist", "stop_calls": "stop the calls: told to press 9",
+# Product questions the support agent answers on the helpline (vaido_support). Checked after a symptom and after
+# "stop the calls", and only when nothing in the sentence is about medicines, the pharmacist, a refill or delivery:
+# then the old order decides, which sends anything unclear to the pharmacist.
+SUPPORT_WORDS = {
+    "sup_who": ["who is calling", "who is this", "who are you", "what is this call", "why are you calling",
+                "why do you call", "is this real", "fraud", "fake call", "scam",
+                "ఎవరు మాట్లాడుతున్నారు", "ఎవరు ఫోన్ చేస్తున్నారు", "మీరు ఎవరు", "ఈ కాల్ ఏమిటి", "ఎందుకు కాల్ చేస్తున్నారు", "మోసం",
+                "कौन बोल रहा", "कौन बोल रही", "आप कौन", "ये कॉल क्या", "यह कॉल क्या", "क्यों कॉल", "फ्रॉड", "फ़्रॉड",
+                "धोखा", "kaun bol", "aap kaun",
+                "ಯಾರು ಮಾತನಾಡುತ್ತಿದ್ದೀರಿ", "ನೀವು ಯಾರು", "ಈ ಕರೆ ಏನು", "ಯಾಕೆ ಕರೆ ಮಾಡುತ್ತಿದ್ದೀರಿ", "ಮೋಸ"],
+    "sup_cost": ["is this free", "is it free", "free call", "call free", "calls free", "free of charge", "for free", "do i have to pay", "do i pay", "will you charge",
+                 "charge me", "cost of the call", "cost of these calls",
+                 "ఉచితమా", "ఉచితం", "డబ్బులు కట్టాలా", "డబ్బులు కట్టాలి", "ఛార్జ్",
+                 "पैसे लगेंगे", "पैसे लगते", "फ्री है", "फ़्री है", "मुफ्त", "मुफ़्त", "चार्ज", "paise lagenge", "free hai",
+                 "ಉಚಿತ", "ಹಣ ಕೊಡಬೇಕಾ", "ಹಣ ಕಟ್ಟಬೇಕಾ", "ಚಾರ್ಜ್"],
+    "sup_privacy": ["who will hear", "who can hear", "who will know", "will you tell", "my information", "my details",
+                    "private", "secret",
+                    "ఎవరికి చెబుతారు", "ఎవరు వింటారు", "రహస్యం", "నా వివరాలు",
+                    "किसको बताओगे", "किसे बताएँगे", "कौन सुनेगा", "मेरी जानकारी", "kisko bataoge",
+                    "ಯಾರಿಗೆ ಹೇಳುತ್ತೀರಿ", "ಯಾರು ಕೇಳುತ್ತಾರೆ", "ನನ್ನ ಮಾಹಿತಿ", "ರಹಸ್ಯ"],
+    "sup_call_time": ["call me in the morning", "call me in the evening", "call me at night", "call me later",
+                      "call me after", "call in the evening", "call in the morning", "call at night", "different time",
+                      "another time", "call time", "time of the call", "evening call", "morning call",
+                      "సాయంత్రం కాల్", "ఉదయం కాల్", "రాత్రి కాల్", "తర్వాత కాల్", "కాల్ సమయం", "వేరే సమయం",
+                      "शाम को कॉल", "सुबह कॉल", "रात को कॉल", "बाद में कॉल", "कॉल का समय", "दूसरे समय",
+                      "sham ko call", "baad mein call",
+                      "ಸಂಜೆ ಕರೆ", "ಬೆಳಿಗ್ಗೆ ಕರೆ", "ರಾತ್ರಿ ಕರೆ", "ನಂತರ ಕರೆ", "ಕರೆ ಸಮಯ", "ಬೇರೆ ಸಮಯ"],
+    "sup_language": ["in hindi", "in telugu", "in kannada", "in english", "other language", "another language",
+                     "different language", "language",
+                     "తెలుగులో", "హిందీలో", "కన్నడలో", "ఇంగ్లీష్‌లో", "ఇంగ్లీషులో", "భాష",
+                     "हिंदी में", "हिन्दी में", "तेलुगु में", "कन्नड़ में", "अंग्रेज़ी में", "अंग्रेजी में", "इंग्लिश में",
+                     "भाषा", "hindi mein", "bhasha",
+                     "ಕನ್ನಡದಲ್ಲಿ", "ಹಿಂದಿಯಲ್ಲಿ", "ತೆಲುಗಿನಲ್ಲಿ", "ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿ", "ಭಾಷೆ"],
+}
+SUPPORT_ORDER = ["sup_call_time", "sup_language", "sup_who", "sup_cost", "sup_privacy"]
+SUPPORT_TICKETS = {"sup_call_time": "call_time", "sup_language": "call_language"}
+MEDICINE_WORDS = ["tablet", "medicine", "medicin", " dose", "pill", "capsule", "syrup", "injection", "insulin", " take ",
+                  "taking", "మాత్ర", "మందు", "ఇంజెక్షన్", "టాబ్లెట్", "टैबलेट", "गोली", "दवा", "दवाई", "इंजेक्शन",
+                  "dawai", "dawa", "goli", "ಮಾತ್ರೆ", "ಔಷಧ", "ಇಂಜೆಕ್ಷನ್"]
+SUPPORT_GUARD = (MEDICINE_WORDS + NOT_JUST_SCHEDULE + INTENT_WORDS["refill"] + INTENT_WORDS["delivery"]
+                 + [w for w in INTENT_WORDS["change"] if w not in (" stop ", "change")]
+                 + ["pharmacist", "doctor", "ఫార్మసిస్ట్", "డాక్టర్", "फ़ार्मासिस्ट", "फार्मासिस्ट", "डॉक्टर", "ಫಾರ್ಮಸಿಸ್ಟ್",
+                    "ಡಾಕ್ಟರ್"])
+
+
+def support_intent(t: str) -> str | None:
+    """t is _norm(text). A product question, or None (then the usual order decides)."""
+    if any(w in t for w in SUPPORT_GUARD):
+        return None
+    for name in SUPPORT_ORDER:
+        if any(w in t for w in SUPPORT_WORDS[name]):
+            return name
+    return None
+
+
+INTENT_LABELS = {"sup_who": "who is calling: answered", "sup_cost": "are the calls free: answered",
+                 "sup_privacy": "who hears this: answered",
+                 "sup_call_time": "change the call time: ticket for the Vaido team",
+                 "sup_language": "change the call language: ticket for the Vaido team",
+                 "problem": "a problem or symptom: sent to the pharmacist", "stop_calls": "stop the calls: told to press 9",
                  "change": "a question about changing medicines: sent to the pharmacist",
                  "pharmacist": "talk to the pharmacist", "delivery": "send the medicines home",
                  "refill": "keep the medicines ready", "schedule": "hear my medicines",
@@ -169,6 +228,11 @@ def intent(text: str, use_llm: bool = False) -> dict:
     t = _norm(text)
     if vaido_reply.keyword_category(text) == "side_effect_or_problem":
         return {"intent": "problem", "source": "keywords"}
+    if any(w in t for w in INTENT_WORDS["stop_calls"]):
+        return {"intent": "stop_calls", "source": "keywords"}
+    sup = support_intent(t)
+    if sup:
+        return {"intent": sup, "source": "keywords"}
     for name in INTENT_ORDER:
         if any(w in t for w in INTENT_WORDS[name]):
             if name == "schedule" and any(w in t for w in NOT_JUST_SCHEDULE):
@@ -206,6 +270,20 @@ def ask(call_id: int, body: AskIn):
             say, alert_id = to_pharmacist(call, patient, "question_for_pharmacist", text)
     elif name == "stop_calls":
         say, then = [i18n.v("say_stop_by_key", lang)], "menu"
+    elif name in SUPPORT_WORDS:
+        from . import vaido_support
+        then = "menu"
+        with db().conn() as c:
+            if name in SUPPORT_TICKETS:
+                tid = vaido_support.raise_ticket(c, "patient_helpline", text, SUPPORT_TICKETS[name], patient["store_id"],
+                                                 patient["id"], patient["name"])
+                vaido_support.log_question(c, "patient_helpline", text, name, False, "keywords", patient["store_id"],
+                                           patient["id"], tid)
+                say = [i18n.v("sup_noted", lang)]
+            else:
+                vaido_support.log_question(c, "patient_helpline", text, name, True, "keywords", patient["store_id"],
+                                           patient["id"])
+                say = [i18n.v(name, lang, pharmacy=patient["pharmacy_name"], pharmacist=patient["pharmacist_name"])]
     elif name == "refill":
         say = refill_all(call, patient, delivery=False)
     elif name == "delivery":

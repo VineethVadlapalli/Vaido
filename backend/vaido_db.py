@@ -177,6 +177,31 @@ CREATE TABLE IF NOT EXISTS billing_rows (
     bill_date TEXT,
     created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS tickets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    channel TEXT NOT NULL CHECK (channel IN ('pharmacist_chat', 'pharmacist_call', 'patient_helpline')),
+    store_id INTEGER REFERENCES stores(id),
+    patient_id INTEGER REFERENCES patients(id),
+    asked_by TEXT NOT NULL DEFAULT '',
+    question TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'in_progress', 'resolved')),
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS support_questions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    channel TEXT NOT NULL,
+    store_id INTEGER REFERENCES stores(id),
+    patient_id INTEGER REFERENCES patients(id),
+    text TEXT NOT NULL,
+    article TEXT,
+    answered INTEGER NOT NULL DEFAULT 0,
+    source TEXT NOT NULL DEFAULT 'keywords',
+    ticket_id INTEGER REFERENCES tickets(id),
+    created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS clock (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     offset_minutes INTEGER NOT NULL DEFAULT 0

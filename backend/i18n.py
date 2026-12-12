@@ -541,6 +541,31 @@ VAIDO = {
         "hi": "{pharmacy} से घर पर डिलीवरी की सुविधा नहीं है.",
         "kn": "{pharmacy} ಇಂದ ಮನೆಗೆ ತಲುಪಿಸುವ ಸೌಲಭ್ಯ ಇಲ್ಲ.",
     },
+    # Support answers on the helpline (vaido_support): product questions only, never about medicines
+    "sup_who": {
+        "en": "This is an automated call from {pharmacy}, for your pharmacist {pharmacist}. We call only because you agreed at the counter, to remind you about your medicines and refills.",
+        "te": "ఇది {pharmacy} నుండి ఆటోమేటిక్ కాల్, మీ ఫార్మసిస్ట్ {pharmacist} తరపున. మీరు కౌంటర్ వద్ద ఒప్పుకున్నందుకే, మీ మందులు మరియు రీఫిల్ గురించి గుర్తు చేయడానికి కాల్ చేస్తాము.",
+        "hi": "यह {pharmacy} की तरफ़ से एक ऑटोमैटिक कॉल है, आपके फ़ार्मासिस्ट {pharmacist} की ओर से. आपने काउंटर पर अनुमति दी थी, इसलिए हम आपकी दवाइयों और रीफ़िल की याद दिलाने के लिए कॉल करते हैं.",
+        "kn": "ಇದು {pharmacy} ಇಂದ ಸ್ವಯಂಚಾಲಿತ ಕರೆ, ನಿಮ್ಮ ಫಾರ್ಮಸಿಸ್ಟ್ {pharmacist} ಅವರ ಪರವಾಗಿ. ನೀವು ಕೌಂಟರ್‌ನಲ್ಲಿ ಒಪ್ಪಿದ್ದರಿಂದಲೇ, ನಿಮ್ಮ ಮಾತ್ರೆಗಳು ಮತ್ತು ರೀಫಿಲ್ ಬಗ್ಗೆ ನೆನಪಿಸಲು ಕರೆ ಮಾಡುತ್ತೇವೆ.",
+    },
+    "sup_cost": {
+        "en": "These calls are free for you; {pharmacy} pays for them. Your medicines are billed at the pharmacy as usual.",
+        "te": "ఈ కాల్స్ మీకు ఉచితం; వాటి ఖర్చు {pharmacy} వారు భరిస్తారు. మీ మందుల బిల్లు ఎప్పటిలాగే ఫార్మసీలోనే.",
+        "hi": "ये कॉल आपके लिए मुफ़्त हैं; इनका ख़र्च {pharmacy} उठाती है. आपकी दवाइयों का बिल पहले की तरह फ़ार्मेसी में ही बनेगा.",
+        "kn": "ಈ ಕರೆಗಳು ನಿಮಗೆ ಉಚಿತ; ಅವುಗಳ ವೆಚ್ಚವನ್ನು {pharmacy} ಅವರು ಭರಿಸುತ್ತಾರೆ. ನಿಮ್ಮ ಮಾತ್ರೆಗಳ ಬಿಲ್ ಎಂದಿನಂತೆ ಫಾರ್ಮಸಿಯಲ್ಲೇ.",
+    },
+    "sup_privacy": {
+        "en": "What you say on these calls goes only to your pharmacist. Your family hears only what you agreed to share.",
+        "te": "ఈ కాల్స్‌లో మీరు చెప్పేది మీ ఫార్మసిస్ట్‌కు మాత్రమే వెళ్తుంది. మీరు ఒప్పుకున్నది మాత్రమే మీ కుటుంబానికి తెలియజేస్తాము.",
+        "hi": "इन कॉल पर आप जो कहते हैं, वह सिर्फ़ आपके फ़ार्मासिस्ट तक जाता है. आपके परिवार को हम सिर्फ़ वही बताते हैं जिसकी आपने अनुमति दी है.",
+        "kn": "ಈ ಕರೆಗಳಲ್ಲಿ ನೀವು ಹೇಳುವುದು ನಿಮ್ಮ ಫಾರ್ಮಸಿಸ್ಟ್‌ಗೆ ಮಾತ್ರ ಹೋಗುತ್ತದೆ. ನೀವು ಒಪ್ಪಿದ್ದನ್ನು ಮಾತ್ರ ನಿಮ್ಮ ಕುಟುಂಬಕ್ಕೆ ತಿಳಿಸುತ್ತೇವೆ.",
+    },
+    "sup_noted": {
+        "en": "I've noted your request. We'll confirm the change with you.",
+        "te": "మీ అభ్యర్థనను నమోదు చేశాను. మార్పు గురించి మీకు తెలియజేస్తాము.",
+        "hi": "मैंने आपकी बात दर्ज कर ली है. बदलाव के बारे में हम आपको बताएँगे.",
+        "kn": "ನಿಮ್ಮ ವಿನಂತಿಯನ್ನು ದಾಖಲಿಸಿದ್ದೇನೆ. ಬದಲಾವಣೆಯ ಬಗ್ಗೆ ನಿಮಗೆ ತಿಳಿಸುತ್ತೇವೆ.",
+    },
     "say_stop_by_key": {
         "en": "To stop these calls, press 9.",
         "te": "ఈ కాల్స్ ఆపాలంటే 9 నొక్కండి.",

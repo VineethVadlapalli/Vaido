@@ -12,10 +12,14 @@ const Staff = (() => {
       { id: 'pickups', icon: 'store', label: 'Pickups', count: 'pk-count' },
       { id: 'owner', icon: 'chart', label: 'Shop owner' },
       { id: 'setup', icon: 'edit', label: 'Your pharmacy' },
+      { id: 'help', icon: 'message', label: 'Help' },
     ]],
     ['Patient side', [
       { id: 'vphone', icon: 'phone', label: 'Patient phone' },
       { id: 'family', icon: 'family', label: 'Family', lang: 'en' },
+    ]],
+    ['Vaido team', [
+      { id: 'support', icon: 'box', label: 'Support desk', count: 'sd-count' },
     ]],
     ['Present', [
       { id: 'demo', icon: 'clapper', label: 'Demo mode' },
@@ -134,10 +138,11 @@ const Staff = (() => {
   async function refreshInboxCount() {
     try {
       if (!cached) await pharmacy();
-      const [d, p] = await Promise.all([App.api(`/api/inbox?store_id=${storeId()}`),
-        App.api(`/api/refills/counts?store_id=${storeId()}`)]);
+      const [d, p, sd] = await Promise.all([App.api(`/api/inbox?store_id=${storeId()}`),
+        App.api(`/api/refills/counts?store_id=${storeId()}`), App.api('/api/support/stats').catch(() => null)]);
       setInboxCount(d.counts.open + d.counts.called);
       setPickupCount(p.requested + p.ready);
+      if (sd) document.querySelectorAll('.sd-count').forEach(el => { el.innerHTML = sd.open ? `<b class="count">${sd.open}</b>` : ''; });
     } catch (e) { /* not critical */ }
   }
 
