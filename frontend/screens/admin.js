@@ -55,6 +55,14 @@ App.register('admin', {
           : `<div class="card-b"><p class="hint flush">No pharmacy has set up a store yet.</p></div>`}
       </section>
 
+      ${(d.logins || []).length ? `<section class="card table-card"><div class="card-h"><span class="ri-sm">${I('key', 18)}</span><h2>Pharmacy sign-ins</h2>
+        <span class="aside">forgot the password? set a new one and tell them</span></div>
+        <table class="table"><thead><tr><th>Pharmacy</th><th>Mobile</th><th>Signed up</th><th>Last sign-in</th><th></th></tr></thead>
+        <tbody>${d.logins.map(a => `<tr><td><b>${esc(a.pharmacy_name)}</b>${a.owner_name ? `<br><small class="muted">${esc(a.owner_name)}</small>` : ''}</td>
+          <td>${esc(a.login_masked)}</td><td>${a.created_at ? when(a.created_at) : '–'}</td><td>${a.last_login_at ? when(a.last_login_at) : 'never'}</td>
+          <td class="ad-reset" data-id="${a.id}"><button class="btn secondary sm" data-act="reset">${I('key', 16)} Reset password</button></td></tr>`).join('')}</tbody></table>
+      </section>` : ''}
+
       <div class="ad-two">
         <section class="card"><div class="card-h"><span class="ri-sm">${I('users', 18)}</span><h2>Patient side</h2></div>
           <div class="card-b"><ul class="ad-list">
@@ -96,5 +104,27 @@ App.register('admin', {
           }).join('')}</tbody></table>`
           : `<div class="card-b"><p class="hint flush">No calls yet.</p></div>`}
       </section>`;
+
+    // Reset password: type a new one, save, then tell the pharmacy. Their old sessions end.
+    root.querySelectorAll('.ad-reset').forEach(cell => {
+      const show = () => {
+        cell.innerHTML = `<form class="ad-reset-f"><input type="text" minlength="6" maxlength="100" required placeholder="New password (6+)"
+          autocomplete="off"><button class="btn primary sm" type="submit">Save</button><button class="btn ghost sm" type="button" data-act="cancel">Cancel</button></form>`;
+        const f = cell.querySelector('form');
+        f.querySelector('input').focus();
+        f.querySelector('[data-act="cancel"]').addEventListener('click', reset);
+        f.addEventListener('submit', async ev => {
+          ev.preventDefault();
+          const pw = f.querySelector('input').value;
+          try {
+            await api(`/api/admin/accounts/${cell.dataset.id}/password`, { method: 'POST', body: { password: pw } });
+            cell.innerHTML = `<span class="badge brand">New password saved</span> <small class="muted">tell them: <b>${esc(pw)}</b></small>`;
+          } catch (e) { App.toast(e.message === 'updating' ? 'Vaido is updating. Try again in a minute.' : 'Could not save. Use 6 or more characters.'); }
+        });
+      };
+      const reset = () => { cell.innerHTML = `<button class="btn secondary sm" data-act="reset">${I('key', 16)} Reset password</button>`;
+        cell.querySelector('button').addEventListener('click', show); };
+      cell.querySelector('[data-act="reset"]').addEventListener('click', show);
+    });
   },
 });

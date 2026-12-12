@@ -297,6 +297,20 @@ def me(request: Request):
     return {**public_view(a), "auth": True}
 
 
+def reset_password(account_id: int, password: str) -> bool:
+    """Admin sets a new password for a pharmacy that forgot theirs. Signs that pharmacy out everywhere."""
+    with conn() as c:
+        row = c.execute("SELECT login_hash FROM accounts WHERE id = ? AND role = 'pharmacy'", (account_id,)).fetchone()
+        if not row:
+            return False
+        c.execute("UPDATE accounts SET password_hash = ? WHERE id = ?", (hash_password(password), account_id))
+        c.execute("DELETE FROM sessions WHERE account_id = ?", (account_id,))
+    with _flock:
+        _fails.pop("login:" + row[0], None)            # the old wrong tries no longer lock them out
+    audit(account_id, "password_reset_by_admin")
+    return True
+
+
 def pharmacy_accounts() -> list[dict]:
     with conn() as c:
         return [dict(r) for r in c.execute(

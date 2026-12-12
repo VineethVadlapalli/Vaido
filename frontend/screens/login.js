@@ -28,7 +28,7 @@ App.register('login', {
               <label class="v-field">Pharmacy name<input name="pharmacy_name" required minlength="2" maxlength="60" placeholder="e.g. Sri Lakshmi Medicals" autocomplete="organization"></label>
               <label class="v-field">Owner's name<input name="owner_name" maxlength="60" placeholder="Who runs the business" autocomplete="name"></label>` : ''}
               <label class="v-field">${up ? 'Mobile number' : 'Mobile number'}<input name="mobile" required maxlength="20" inputmode="tel" placeholder="98480 22338" autocomplete="username"></label>
-              <label class="v-field">Password<input name="password" type="password" required minlength="${up ? 6 : 1}" maxlength="100" placeholder="${up ? 'At least 6 characters' : ''}" autocomplete="${up ? 'new-password' : 'current-password'}"></label>
+              <label class="v-field">Password<span class="lg-pw"><input name="password" type="password" required minlength="${up ? 6 : 1}" maxlength="100" placeholder="${up ? 'At least 6 characters' : ''}" autocomplete="${up ? 'new-password' : 'current-password'}"><button type="button" class="lg-eye" id="lgEye" aria-label="Show password" title="Show password">${I('eye', 20)}</button></span></label>
               <button class="btn primary lg-go" type="submit">${up ? `${I('plus', 18)} Create my pharmacy` : `${I('check', 18)} Sign in`}</button>
               ${up ? `<p class="hint flush">Your pharmacy gets its own private space. Patients' numbers are stored encrypted and shown masked.</p>` : ''}
             </form>
@@ -42,6 +42,15 @@ App.register('login', {
         </section>`;
       root.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { mode = b.dataset.mode; draw(); }));
       root.querySelector('#lgForm').addEventListener('submit', submit);
+      const eye = root.querySelector('#lgEye'), pwIn = root.querySelector('input[name="password"]');
+      eye.addEventListener('click', () => {
+        const showing = pwIn.type === 'text';
+        pwIn.type = showing ? 'password' : 'text';
+        eye.innerHTML = I(showing ? 'eye' : 'eyeOff', 20);
+        eye.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+        eye.title = eye.getAttribute('aria-label');
+        pwIn.focus();
+      });
       root.querySelector('#lgDemo').addEventListener('click', () => go('/api/auth/demo', undefined, root.querySelector('#lgDemo')));
       const first = root.querySelector('#lgForm input');
       if (first) first.focus();

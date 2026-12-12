@@ -229,3 +229,21 @@ def test_a_deploy_hands_over_without_losing_a_sign_up(world, monkeypatch):
     vaido_backup.restore()
     vaido_api.db = vaido_api.Tenants(VaidoDB(world / "dawa.db"), world / "tenants")
     assert c.post("/api/auth/login", json={"mobile": "9000000202", "password": "secret-1"}).status_code == 200
+
+
+def test_admin_resets_a_forgotten_password(world):
+    ph = pharmacy("Sri Lakshmi Medicals", "9000000101")
+    team = TestClient(main.app)
+    assert team.post("/api/auth/login", json={"mobile": "admin", "password": "team-pass-123"}).status_code == 200
+    logins = team.get("/api/admin/overview").json()["logins"]
+    aid = next(a["id"] for a in logins if a["pharmacy_name"] == "Sri Lakshmi Medicals")
+    assert "password_hash" not in logins[0] and logins[0]["login_masked"] == "+91 ••••• •0101"
+    other = pharmacy("Ganesh Medicals", "9000000202")                     # a pharmacy can never reset anyone's password
+    assert other.post(f"/api/admin/accounts/{aid}/password", json={"password": "hacked-1"}).status_code == 403
+    assert team.post(f"/api/admin/accounts/{aid}/password", json={"password": "abc"}).status_code == 422
+    assert team.post(f"/api/admin/accounts/{aid}/password", json={"password": "new-pass-7"}).json()["ok"]
+    assert ph.get("/api/auth/me").status_code == 401                      # signed out everywhere
+    c = TestClient(main.app)
+    assert c.post("/api/auth/login", json={"mobile": "9000000101", "password": "secret-1"}).status_code == 401
+    assert c.post("/api/auth/login", json={"mobile": "9000000101", "password": "new-pass-7"}).status_code == 200
+    assert team.post("/api/admin/accounts/99999/password", json={"password": "new-pass-7"}).status_code == 404

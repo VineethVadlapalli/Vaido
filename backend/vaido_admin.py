@@ -9,6 +9,8 @@ from __future__ import annotations
 import re
 
 from fastapi import APIRouter
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 
 from . import llm, privacy, vaido_api, vaido_auth, vaido_backup, vaido_twilio
 from .vaido_api import iso
@@ -43,7 +45,21 @@ def overview():
             ph.update({"sample": tenant == "demo", "login": a.get("login_masked", ""), "signed_up": a.get("created_at"),
                        "last_login": a.get("last_login_at")})
         parts.append(part)
-    return {**merge(parts), **platform(), "accounts": len([a for a in accounts.values() if a["role"] == "pharmacy"])}
+    logins = [{k: a[k] for k in ("id", "pharmacy_name", "owner_name", "login_masked", "created_at", "last_login_at")}
+              for a in accounts.values() if a["role"] == "pharmacy"]
+    return {**merge(parts), **platform(), "accounts": len(logins), "logins": logins}
+
+
+class NewPassword(BaseModel):
+    password: str = Field(min_length=6, max_length=100)
+
+
+@router.post("/api/admin/accounts/{account_id}/password")
+def set_password(account_id: int, body: NewPassword):
+    """Only the Vaido team (the gate allows /api/admin/ to admin alone)."""
+    if not vaido_auth.enabled() or not vaido_auth.reset_password(account_id, body.password):
+        return JSONResponse({"error": "not_found"}, status_code=404)
+    return {"ok": True}
 
 
 def merge(parts: list[dict]) -> dict:
