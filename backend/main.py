@@ -32,6 +32,20 @@ app.include_router(vaido_owner.router)
 app.include_router(seed_demo.router)
 app.include_router(vaido_helpline.router)
 app.include_router(vaido_voicenote.router)
+
+
+@app.on_event("startup")
+def autoseed_demo() -> None:
+    """On a fresh public deploy (DEMO_AUTOSEED=1) seed the made-up demo pharmacy, so the link works on first visit."""
+    if os.environ.get("DEMO_AUTOSEED") != "1":
+        return
+    try:
+        with vdb.conn() as c:
+            empty = c.execute("SELECT COUNT(*) FROM patients").fetchone()[0] == 0
+        if empty:
+            seed_demo.seed()
+    except Exception as e:  # noqa: BLE001 - the app must still start; Start / reset demo seeds by hand
+        print(f"autoseed skipped: {type(e).__name__}: {e}")
 app.include_router(vaido_briefing.router)
 print(f"[vaido] started: db={store.path} sarvam_key={'set' if os.environ.get('SARVAM_API_KEY', '').strip() else 'not set'}",
       flush=True)
@@ -142,6 +156,7 @@ def config():
         "slots": schedule.all_slots(),
         "patient": schedule.load()["patient"],
         "medical_advice_line": vaido_api.MEDICAL_ADVICE_LINE,
+        "public_demo": os.environ.get("PUBLIC_DEMO") == "1",
     }
 
 

@@ -50,7 +50,8 @@ App.register('demo', {
       <section class="card ds" aria-label="Demo script">
         <div class="ds-head">
           <div><h1 class="ds-title">${I('clapper', 22)} Demo script</h1>
-            <p>The finale story in order, one click per step. Uses demo data only.</p></div>
+            <p>The finale story in order, one click per step. Uses demo data only.</p>
+            <p class="hint flush ds-public" hidden>This is a shared public demo with made-up data: other people may be using it right now. Press <b>Start / reset demo</b> to begin from step 1.</p></div>
           <div class="ds-actions">
             <button class="btn secondary sm" id="dsStart">${I('refresh', 16)} Start / reset demo</button>
             <button class="btn primary" id="dsNext"></button>
@@ -74,6 +75,7 @@ App.register('demo', {
         <div class="demo-right"><p class="phone-title">${I('phone', 18)} <span id="phoneWho">Patient's basic phone</span></p><div id="demoPhone"></div></div>
       </section>`;
     const $ = s => root.querySelector(s);
+    api('/api/config').then(c => { if (c && c.public_demo && $('.ds-public')) $('.ds-public').hidden = false; }).catch(() => {});
 
     // ---------------------------------------------------------------- panes
     let current = null;
