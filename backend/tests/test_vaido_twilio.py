@@ -238,7 +238,7 @@ def test_a_trial_account_that_refuses_options_gets_a_simpler_call(monkeypatch):
     monkeypatch.setattr(vaido_twilio.httpx, "post", post)
     vaido_twilio.place({"id": 7, "type": "welcome"}, "9000000001")
     assert len(sent) == 2 and "TimeLimit" not in sent[1] and sent[1]["Url"].endswith("/api/twilio/7/answer")
-    assert vaido_twilio.status["dropped_for_trial"] == ["TimeLimit", "Timeout"]
+    assert vaido_twilio.status["call_mode"] == "no time limits"
 
     # any other refusal is not retried
     sent.clear()
@@ -246,3 +246,24 @@ def test_a_trial_account_that_refuses_options_gets_a_simpler_call(monkeypatch):
     with pytest.raises(vaido_twilio.TwilioError):
         vaido_twilio.place({"id": 8, "type": "welcome"}, "9000000001")
     assert len(sent) == 1
+
+
+def test_a_trial_that_refuses_every_url_option_gets_an_inline_script_that_fetches_vaidos(monkeypatch):
+    monkeypatch.setenv("TWILIO_ACCOUNT_SID", "ACtest")
+    monkeypatch.setenv("TWILIO_AUTH_TOKEN", "tok")
+    monkeypatch.setenv("TWILIO_FROM_NUMBER", "+15550100199")
+    monkeypatch.setenv("RENDER_EXTERNAL_URL", "https://example.test")
+    sent = []
+
+    def post(url, data, auth, timeout):
+        sent.append(dict(data))
+        if "Url" in data:
+            return FakeResp(400, {"message": "Invalid or disallowed parameters provided - trial accounts have "
+                                             "limited parameter access"})
+        return FakeResp(201, {"sid": "CA1"})
+    monkeypatch.setattr(vaido_twilio.httpx, "post", post)
+    vaido_twilio.place({"id": 9, "type": "welcome"}, "9000000001")
+    last = sent[-1]
+    assert len(sent) == 5 and set(last) == {"To", "From", "Twiml"}
+    assert last["Twiml"] == '<Response><Redirect method="POST">https://example.test/api/twilio/9/answer</Redirect></Response>'
+    assert vaido_twilio.status["call_mode"] == "inline script"
