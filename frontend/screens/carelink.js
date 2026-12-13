@@ -7,7 +7,9 @@ App.register('carelink', {
     const { esc, api, toast } = App;
     const I = Icon.svg;
     let d;
-    try { d = await api('/api/carelink/view'); } catch (e) { App.go('login'); return; }
+    const docAcc = App.state.account && App.state.account.doctor;
+    const q = docAcc ? `?a=${encodeURIComponent(sessionStorage.getItem('vaido.docaccess') || '')}` : '';
+    try { d = await api('/api/carelink/view' + q); } catch (e) { App.go(docAcc ? 'doctors' : 'login'); return; }
     if (!App.alive(epoch)) return;
     const doctor = d.role === 'doctor';
     const p = d.patient;
@@ -26,7 +28,8 @@ App.register('carelink', {
     root.innerHTML = `
       <section class="cl">
         <header class="cl-top"><span class="cl-brand">${Icon.logo(36)}<b>Vaido Care</b></span>
-          <button class="btn ghost sm" id="out">Sign out</button></header>
+          <span>${docAcc ? `<button class="btn ghost sm" id="mine">${I('arrowLeft', 16)} My patients</button>` : ''}
+          <button class="btn ghost sm" id="out">Sign out</button></span></header>
         <p class="cl-who">${doctor ? 'Doctor view' : 'Family view'} · shared by ${esc(d.pharmacy || p.store)} with ${esc(p.name)}'s consent</p>
         <h1>${esc(p.name)}</h1>
         <p class="muted">${esc(LANG[p.language] || p.language)} · ${esc(p.store)} pharmacy, pharmacist ${esc(p.pharmacist)}${d.doctor ? ` · Doctor: ${esc(d.doctor)}` : ''}</p>
@@ -75,10 +78,11 @@ App.register('carelink', {
       try { await api('/api/auth/logout', { method: 'POST' }); } catch (e) { /* signed out anyway */ }
       App.signedIn(null); App.state.account = null; App.go('login');
     });
+    root.querySelector('#mine')?.addEventListener('click', () => App.go('doctors'));
     root.querySelector('#noteForm')?.addEventListener('submit', async e => {
       e.preventDefault();
       const text = new FormData(e.target).get('text').trim();
-      try { await api('/api/carelink/note', { method: 'POST', body: { text } }); toast('Note sent to the pharmacist'); App.go('carelink'); }
+      try { await api('/api/carelink/note' + q, { method: 'POST', body: { text } }); toast('Note sent to the pharmacist'); App.go('carelink'); }
       catch (err) { toast('Could not send the note. Please try again.'); }
     });
   },

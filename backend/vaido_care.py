@@ -228,7 +228,8 @@ def give_access(body: AccessIn, request: Request):
                         (tenant(), body.patient_id, body.role, vaido_api.clean_name(body.name), lh, privacy.mask(mobile),
                          vaido_auth.code_hash(lh, code), staff.get("login_masked", ""), iso(clock_now()))).lastrowid
     vaido_auth.audit(staff.get("id"), f"care_access_{body.role}", f"patient {body.patient_id}, access {aid}")
-    return {"ok": True, "id": aid, "code": code, "mobile": privacy.mask(mobile)}
+    has_account = body.role == "doctor" and bool(vaido_auth.one("SELECT id FROM doctors WHERE login_hash = ?", (lh,)))
+    return {"ok": True, "id": aid, "code": code, "mobile": privacy.mask(mobile), "doctor_account": has_account}
 
 
 @router.get("/api/care/access")

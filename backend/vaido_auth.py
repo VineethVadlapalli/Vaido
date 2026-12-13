@@ -72,6 +72,26 @@ CREATE TABLE IF NOT EXISTS care_sessions (
     access_id INTEGER NOT NULL REFERENCES care_access(id),
     expires_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS doctors (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    login_hash TEXT NOT NULL UNIQUE,
+    login_masked TEXT NOT NULL DEFAULT '',
+    password_hash TEXT NOT NULL,
+    reg_no TEXT NOT NULL,
+    council TEXT NOT NULL DEFAULT '',
+    specialty TEXT NOT NULL DEFAULT '',
+    clinic TEXT NOT NULL DEFAULT '',
+    city TEXT NOT NULL DEFAULT '',
+    verified_at TEXT,
+    created_at TEXT NOT NULL,
+    last_login_at TEXT
+);
+CREATE TABLE IF NOT EXISTS doctor_sessions (
+    token_hash TEXT PRIMARY KEY,
+    doctor_id INTEGER NOT NULL REFERENCES doctors(id),
+    expires_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS audit (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     at TEXT NOT NULL,
@@ -305,9 +325,14 @@ def logout(request: Request):
     if care:
         with conn() as c:
             c.execute("DELETE FROM care_sessions WHERE token_hash = ?", (hashlib.sha256(care.encode()).hexdigest(),))
+    doc = request.cookies.get(DOC_COOKIE)
+    if doc:
+        with conn() as c:
+            c.execute("DELETE FROM doctor_sessions WHERE token_hash = ?", (hashlib.sha256(doc.encode()).hexdigest(),))
     r = JSONResponse({"ok": True})
     r.delete_cookie(COOKIE, path="/")
     r.delete_cookie(CARE_COOKIE, path="/")
+    r.delete_cookie(DOC_COOKIE, path="/")
     return r
 
 
@@ -320,6 +345,9 @@ def me(request: Request):
         c = care_account_for(request)
         if c:
             return care_view(c)
+        d = doctor_for(request)
+        if d:
+            return doctor_view(d)
         return err("login_required", 401)
     return {**public_view(a), "auth": True}
 
@@ -341,6 +369,35 @@ def care_account_for(request: Request) -> dict | None:
     return one("SELECT a.* FROM care_sessions s JOIN care_access a ON a.id = s.access_id WHERE s.token_hash = ? "
                "AND s.expires_at > ? AND a.revoked_at IS NULL",
                (hashlib.sha256(token.encode()).hexdigest(), now().isoformat()))
+
+
+DOC_COOKIE = "vaido_doc"
+
+
+def doctor_for(request: Request) -> dict | None:
+    token = request.cookies.get(DOC_COOKIE)
+    if not token:
+        return None
+    return one("SELECT d.* FROM doctor_sessions s JOIN doctors d ON d.id = s.doctor_id WHERE s.token_hash = ? "
+               "AND s.expires_at > ?", (hashlib.sha256(token.encode()).hexdigest(), now().isoformat()))
+
+
+def doctor_view(d: dict) -> dict:
+    return {"role": "doctor", "doctor": True, "auth": True, "pharmacy_name": d["name"], "owner_name": "",
+            "login": d["login_masked"], "reg_no": d["reg_no"], "council": d["council"], "specialty": d["specialty"],
+            "clinic": d["clinic"], "city": d["city"], "verified": bool(d["verified_at"])}
+
+
+def start_doctor_session(doctor_id: int, request: Request, response: JSONResponse) -> JSONResponse:
+    token = secrets.token_urlsafe(32)
+    t = now()
+    with conn() as c:
+        c.execute("INSERT INTO doctor_sessions(token_hash, doctor_id, expires_at) VALUES (?, ?, ?)",
+                  (hashlib.sha256(token.encode()).hexdigest(), doctor_id, (t + timedelta(days=SESSION_DAYS)).isoformat()))
+        c.execute("UPDATE doctors SET last_login_at = ? WHERE id = ?", (t.isoformat(), doctor_id))
+    https = request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+    response.set_cookie(DOC_COOKIE, token, max_age=SESSION_DAYS * 86400, httponly=True, samesite="lax", secure=https, path="/")
+    return response
 
 
 def care_view(c: dict) -> dict:
@@ -414,10 +471,23 @@ def gate(request: Request) -> tuple[JSONResponse | None, str | None]:
         return None, t if t and vaido_api.TENANT_ID.match(t) else None
     if p.startswith("/api/carelink/"):                 # a family member's or doctor's one patient, nothing else
         c = care_account_for(request)
+        if not c:                                      # a signed-in doctor opens one patient shared with them
+            d, a = doctor_for(request), request.query_params.get("a", "")
+            if d and a.isdigit():
+                c = one("SELECT * FROM care_access WHERE id = ? AND login_hash = ? AND role = 'doctor' "
+                        "AND revoked_at IS NULL", (int(a), d["login_hash"]))
+                if c:
+                    c = {**c, "name": d["name"]}
         if not c:
             return err("login_required", 401), None
         request.state.care = c
         return None, c["tenant"] or None
+    if p.startswith("/api/doctor/"):                   # a doctor's own list, across pharmacies
+        d = doctor_for(request)
+        if not d:
+            return err("login_required", 401), None
+        request.state.doctor = d
+        return None, None
     if p.startswith(PUBLIC):
         return None, None
     a = account_for(request)

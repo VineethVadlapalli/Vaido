@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import i18n, intents, limits, llm, outage, pharmacy, sarvam_client as sarvam, schedule, seed_demo, vaido_api, vaido_calls, vaido_courses, vaido_depth, vaido_family, vaido_helpline, vaido_briefing, vaido_owner, vaido_refills, vaido_support, vaido_admin, vaido_auth, vaido_care, vaido_backup, vaido_twilio, vaido_voicenote
+from . import i18n, intents, limits, llm, outage, pharmacy, sarvam_client as sarvam, schedule, seed_demo, vaido_api, vaido_calls, vaido_courses, vaido_depth, vaido_family, vaido_helpline, vaido_briefing, vaido_owner, vaido_refills, vaido_support, vaido_admin, vaido_auth, vaido_care, vaido_doctors, vaido_backup, vaido_twilio, vaido_voicenote
 from .store import Store, today
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -59,6 +59,7 @@ app.include_router(vaido_support.router)
 app.include_router(vaido_twilio.router)
 app.include_router(vaido_admin.router)
 app.include_router(vaido_care.router)
+app.include_router(vaido_doctors.router)
 
 
 @app.on_event("shutdown")

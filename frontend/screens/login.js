@@ -13,7 +13,9 @@ App.register('login', {
       too_many_tries: 'Too many tries. Please wait 15 minutes',
       updating: 'Vaido is updating. Please try again in a minute', wrong_code: 'Mobile number or code is wrong. Ask the pharmacy for a new code.', signups_full: 'Sign-ups are full right now' };
 
+    let docJoin = false;
     function draw() {
+      if (mode === 'doc') return drawDoctor();
       const up = mode === 'up';
       root.innerHTML = `
         <section class="lg">
@@ -22,6 +24,7 @@ App.register('login', {
             <div class="lg-tabs" role="tablist">
               <button type="button" role="tab" class="${up ? '' : 'on'}" data-mode="in" aria-selected="${!up}">Sign in</button>
               <button type="button" role="tab" class="${up ? 'on' : ''}" data-mode="up" aria-selected="${up}">New pharmacy</button>
+              <button type="button" role="tab" data-mode="doc" aria-selected="false">Doctor</button>
             </div>
             <form id="lgForm" class="lg-form" autocomplete="on">
               ${up ? `
@@ -69,6 +72,47 @@ App.register('login', {
       if (first) first.focus();
     }
 
+    // Doctors join with their medical registration number. Patients appear in their list only when a pharmacy shares
+    // a patient with their mobile number, after the patient agreed.
+    function drawDoctor() {
+      root.innerHTML = `
+        <section class="lg">
+          <div class="lg-brand">${Icon.logo(52)}<div><b>Vaido for doctors</b><small>Your patients' history between visits</small></div></div>
+          <div class="card lg-card">
+            <div class="lg-tabs" role="tablist">
+              <button type="button" role="tab" data-mode="in" aria-selected="false">Sign in</button>
+              <button type="button" role="tab" data-mode="up" aria-selected="false">New pharmacy</button>
+              <button type="button" role="tab" class="on" data-mode="doc" aria-selected="true">Doctor</button>
+            </div>
+            <form id="docForm" class="lg-form" autocomplete="on">
+              ${docJoin ? `
+              <label class="v-field">Your name<input name="name" required minlength="2" maxlength="60" placeholder="Dr. Srinivas Rao" autocomplete="name"></label>
+              <label class="v-field">Medical registration number<input name="reg_no" required minlength="3" maxlength="30" placeholder="As on your council certificate"></label>
+              <label class="v-field">Medical council<input name="council" required minlength="2" maxlength="60" placeholder="e.g. Telangana State Medical Council"></label>
+              <label class="v-field">Speciality<input name="specialty" maxlength="60" placeholder="e.g. General medicine, Diabetology"></label>
+              <label class="v-field">Clinic or hospital<input name="clinic" maxlength="80" autocomplete="organization"></label>
+              <label class="v-field">City<input name="city" maxlength="60" autocomplete="address-level2"></label>` : ''}
+              <label class="v-field">Mobile number<input name="mobile" required maxlength="20" inputmode="tel" autocomplete="username"></label>
+              <label class="v-field">Password<input name="password" type="password" required minlength="${docJoin ? 6 : 1}" maxlength="100" autocomplete="${docJoin ? 'new-password' : 'current-password'}"></label>
+              <button class="btn primary lg-go" type="submit">${docJoin ? `${I('plus', 18)} Join as a doctor` : `${I('check', 18)} Sign in`}</button>
+              <p class="hint flush">${docJoin ? 'The Vaido team checks your registration number before your profile shows as verified.'
+                : 'New to Vaido? <a href="#" id="docJoin">Join as a doctor</a>'}</p>
+              ${docJoin ? '<p class="hint flush"><a href="#" id="docIn">I already have an account</a></p>' : ''}
+            </form>
+            <p class="hint">You see a patient only after her pharmacy shares her with your mobile number, with her consent.</p>
+          </div>
+        </section>`;
+      root.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { mode = b.dataset.mode; draw(); }));
+      root.querySelector('#docJoin')?.addEventListener('click', e => { e.preventDefault(); docJoin = true; draw(); });
+      root.querySelector('#docIn')?.addEventListener('click', e => { e.preventDefault(); docJoin = false; draw(); });
+      root.querySelector('#docForm').addEventListener('submit', e => {
+        e.preventDefault();
+        go(docJoin ? '/api/auth/doctor-signup' : '/api/auth/doctor-login', Object.fromEntries(new FormData(e.target).entries()),
+          e.target.querySelector('button[type=submit]'));
+      });
+      root.querySelector('#docForm input').focus();
+    }
+
     async function submit(e) {
       e.preventDefault();
       const body = Object.fromEntries(new FormData(e.target).entries());
@@ -81,7 +125,7 @@ App.register('login', {
         const me = await api(path, { method: 'POST', body: body || {} });
         App.signedIn({ ...me, auth: true });
         try { localStorage.removeItem('vaido.store'); } catch (x) { /* ok */ }
-        const next = me.care ? 'carelink' : me.role === 'admin' ? 'admin' : me.role === 'demo' ? 'demo'
+        const next = me.doctor ? 'doctors' : me.care ? 'carelink' : me.role === 'admin' ? 'admin' : me.role === 'demo' ? 'demo'
           : mode === 'up' ? 'setup' : (App.state.afterLogin && App.state.afterLogin !== 'login' ? App.state.afterLogin : 'counter');
         App.state.afterLogin = null;
         if (mode === 'up') toast('Your pharmacy is ready. Now add your store.');

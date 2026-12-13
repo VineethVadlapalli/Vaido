@@ -290,3 +290,38 @@ def test_family_and_doctor_see_only_their_patient_and_the_doctor_writes_back(wor
     assert ph.delete(f"/api/care/access/{aid}").json()["ok"]
     assert fam.get("/api/carelink/view").status_code == 401                                   # access taken back
     assert pharmacy("Ganesh Medicals", "9000000202").delete(f"/api/care/access/{aid}").json()["ok"] is False
+
+
+def test_doctor_joins_and_sees_only_patients_shared_with_them_across_pharmacies(world):
+    a, b = pharmacy("Sri Lakshmi Medicals", "9000000101"), pharmacy("Ganesh Medicals", "9000000202")
+    pa, pb = enrolled(a, "9848012345"), enrolled(b, "9848054321")
+    doc = TestClient(main.app)
+    join = {"name": "Dr. Rao", "mobile": "9000000666", "password": "secret-1", "reg_no": "ap 12345", "council": "AP Medical Council",
+            "specialty": "General medicine", "clinic": "Rao Clinic", "city": "Nellore"}
+    me = doc.post("/api/auth/doctor-signup", json=join).json()
+    assert me["doctor"] and me["reg_no"] == "AP 12345" and me["verified"] is False
+    assert TestClient(main.app).post("/api/auth/doctor-signup", json=join).status_code == 409
+    assert doc.get("/api/doctor/patients").json()["patients"] == []                       # nothing shared yet
+    assert doc.get("/api/pharmacy").status_code == 401 and doc.get(f"/api/patients/{pa}/care").status_code == 401
+
+    share = lambda ph, pid: ph.post("/api/care/access", json={"patient_id": pid, "role": "doctor", "name": "Dr. Rao",
+                                                              "mobile": "9000000666", "patient_agreed": True}).json()
+    assert share(a, pa)["doctor_account"] is True
+    share(b, pb)
+    mine = doc.get("/api/doctor/patients").json()["patients"]
+    assert {p["pharmacy"] for p in mine} == {"Sri Lakshmi Medicals", "Ganesh Medicals"}
+    first = next(p for p in mine if p["pharmacy"] == "Sri Lakshmi Medicals")
+    v = doc.get(f"/api/carelink/view?a={first['access_id']}").json()
+    assert v["patient"]["id"] == pa and v["role"] == "doctor" and v["viewer"] == "Dr. Rao"
+    assert doc.post(f"/api/carelink/note?a={first['access_id']}", json={"text": "Review in 4 weeks."}).json()["ok"]
+    assert a.get(f"/api/patients/{pa}/care").json()["doctor_notes"][0]["text"] == "Review in 4 weeks."
+
+    other = TestClient(main.app)                                                           # another doctor: nothing
+    other.post("/api/auth/doctor-signup", json={**join, "mobile": "9000000777", "name": "Dr. Other"})
+    assert other.get(f"/api/carelink/view?a={first['access_id']}").status_code == 401
+    assert other.get("/api/doctor/patients").json()["patients"] == []
+    doc.post("/api/auth/logout")
+    assert doc.get("/api/doctor/patients").status_code == 401
+    relog = TestClient(main.app)
+    assert relog.post("/api/auth/doctor-login", json={"mobile": "9000000666", "password": "wrong"}).status_code == 401
+    assert relog.post("/api/auth/doctor-login", json={"mobile": "9000000666", "password": "secret-1"}).json()["doctor"]

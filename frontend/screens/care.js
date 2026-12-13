@@ -154,7 +154,9 @@ App.register('care', {
         try {
           const r = await api('/api/care/access', { method: 'POST', body: { patient_id: pid, role, name: f.get('name').trim(),
             mobile: f.get('mobile'), patient_agreed: !!f.get('agreed') } });
-          root.querySelector('#accCode').innerHTML = `<div class="notice"><b>Code for ${esc(f.get('name'))}: </b>
+          root.querySelector('#accCode').innerHTML = r.doctor_account ? `<div class="notice"><b>${esc(f.get('name'))} has a Vaido
+            doctor account.</b><p class="hint flush">${esc(p.name)} now appears in their patient list. No code needed.</p></div>`
+            : `<div class="notice"><b>Code for ${esc(f.get('name'))}: </b>
             <span class="ca-code">${r.code}</span><p class="hint flush">Tell them: open ${esc(location.host)}, tap
             <b>Family member or doctor?</b>, type their mobile (${esc(r.mobile)}) and this code. It is shown only once.</p></div>`;
           e.target.reset(); drawAccess();

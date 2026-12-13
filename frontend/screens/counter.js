@@ -98,6 +98,8 @@ App.register('counter', {
           <span>${!S.t0 ? 'Starts at your first tap. Target 20 s.' : over ? 'Past 20 s. Accuracy comes first.' : 'Target 20 s.'}</span></div>`;
     }
 
+    // For now the pharmacist dictates with Wispr Flow only; Vaido's own mic is hidden (set true to bring it back).
+    const VAIDO_MIC = false;
     // ---------------------------------------------------------------- layout
     root.innerHTML = `
       ${Staff.pharmTabs('counter')}
@@ -107,7 +109,7 @@ App.register('counter', {
       </div></div>
       <section class="card vbar" id="vbar" aria-label="Hands-free counter">
         <div class="vb-top">
-          <button type="button" class="vb-mic" id="vbMic" aria-pressed="false">${I('mic', 30)}</button>
+          <button type="button" class="vb-mic" id="vbMic" aria-pressed="false" ${VAIDO_MIC ? '' : 'style="display:none"'}>${I('mic', 30)}</button>
           <div class="vb-body">
             <div class="vb-title"><b id="vbState">Hands-free counter</b><span id="vbHint"></span></div>
             <form class="vb-form" id="vbForm">
@@ -115,7 +117,7 @@ App.register('counter', {
                 placeholder="Dictate here with Wispr Flow, or type, then pause">
             </form>
           </div>
-          <div class="vb-ears" role="group" aria-label="Who listens">
+          <div class="vb-ears" role="group" aria-label="Who listens" ${VAIDO_MIC ? '' : 'style="display:none"'}>
             <span class="lbl">Listening with</span>
             <div class="seg-mini">
               <button type="button" data-ears="vaido">Vaido mic</button>
@@ -136,7 +138,7 @@ App.register('counter', {
               <form class="add-bar" id="quick">
                 ${I('pill', 20)}
                 <input id="quickText" autocomplete="off" aria-label="Type a medicine line" placeholder="${PLACEHOLDER}">
-                <button type="button" class="icon-btn" id="say" title="Say it" aria-label="Say it">${I('mic', 20)}</button>
+                <button type="button" class="icon-btn" id="say" title="Say it" aria-label="Say it" ${VAIDO_MIC ? '' : 'style="display:none"'}>${I('mic', 20)}</button>
                 <label class="icon-btn" title="Prescription photo" aria-label="Prescription photo">${I('camera', 20)}
                   <input type="file" accept="image/*" capture="environment" id="photo"></label>
                 <button type="button" class="icon-btn" id="qr" title="Scan the strip QR (reads the label)" aria-label="Scan the strip QR">${I('qr', 20)}</button>
@@ -652,7 +654,7 @@ App.register('counter', {
     // One loop: listen -> /api/counter/voice -> fill drafts / run a command -> say the read-back -> listen again.
     // Vaido never listens while it speaks (each turn awaits the last), and nothing is confirmed without "confirm".
     const V = { on: false, busy: false, expect: 'any', undo: [],
-      ears: (() => { try { return localStorage.getItem('vaido.ears') || 'vaido'; } catch (e) { return 'vaido'; } })() };
+      ears: !VAIDO_MIC ? 'flow' : (() => { try { return localStorage.getItem('vaido.ears') || 'vaido'; } catch (e) { return 'vaido'; } })() };
     const wait = ms => new Promise(r => setTimeout(r, ms));
     const vbText = $('#vbText');
     const WHO = { you: 'Pharmacist', vaido: 'Vaido', patient: 'Patient', 'vaido-patient': 'Vaido to the patient' };

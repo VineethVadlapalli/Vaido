@@ -252,7 +252,7 @@ const App = (() => {
     }
     const pharmacyOnly = hasStaff && Staff.pharmacyOnly();
     if (hasStaff && name !== 'login' && !Staff.allowed(name)) {       // each account stays on its own screens
-      name = state.account && state.account.care ? 'carelink' : state.account && state.account.role === 'admin' ? 'admin' : 'counter';
+      name = state.account && state.account.doctor ? 'doctors' : state.account && state.account.care ? 'carelink' : state.account && state.account.role === 'admin' ? 'admin' : 'counter';
       history.replaceState(null, '', '#' + name);
     }
     const staff = !!screens[name].staff;               // Vaido role screens: no patient language gate
