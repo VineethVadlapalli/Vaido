@@ -176,7 +176,8 @@ def patient_360(patient_id: int):
         "doctor": (rx or {}).get("doctor_name") or "",
         "medicines": [{"name": vaido_api.spoken_name(m), "dose": dose_words(m), "food": m.get("food_timing") or "",
                        "long_term": bool(m["is_chronic"]), "antibiotic": bool(m["is_antibiotic"]),
-                       "days": m.get("duration_days"), "runs_out": m.get("supply_until")} for m in meds],
+                       "days": m.get("duration_days"), "runs_out": m.get("supply_until"),
+                       "slots": {"morning": m["morning"], "afternoon": m["afternoon"], "night": m["night"]}} for m in meds],
         "diet": diet and {"eat": [EAT[i]["en"] for i in diet["eat"] if i in EAT],
                           "avoid": [AVOID[i]["en"] for i in diet["avoid"] if i in AVOID], "note": diet["note"]},
         "family": [{"name": f["name"], "relation": f["relation"]} for f in fam],
@@ -257,9 +258,10 @@ def carelink_view(request: Request):
     d = patient_360(a["patient_id"])
     if not isinstance(d, dict):
         return JSONResponse({"error": "patient_not_found"}, status_code=404)
-    pharmacy = db().one("SELECT ph.name FROM patients p JOIN stores s ON s.id = p.store_id JOIN pharmacies ph "
+    pharmacy = db().one("SELECT ph.name, s.phone FROM patients p JOIN stores s ON s.id = p.store_id JOIN pharmacies ph "
                         "ON ph.id = s.pharmacy_id WHERE p.id = ?", (a["patient_id"],))
-    return {**d, "role": a["role"], "viewer": a["name"], "pharmacy": pharmacy["name"] if pharmacy else ""}
+    return {**d, "role": a["role"], "viewer": a["name"], "pharmacy": pharmacy["name"] if pharmacy else "",
+            "pharmacy_phone": pharmacy["phone"] if pharmacy else "", "now": iso(clock_now())}
 
 
 class NoteIn(BaseModel):
