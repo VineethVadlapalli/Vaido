@@ -9,6 +9,8 @@ App.register('admin', {
     const I = Icon.svg;
     let d;
     try { d = await api('/api/admin/overview'); } catch (e) { root.innerHTML = '<div class="result bad">Could not load the admin view.</div>'; return; }
+    let doctors = [];
+    try { ({ doctors } = await api('/api/admin/doctors')); } catch (e) { /* older server */ }
     if (!App.alive(epoch)) return;
     const LANG = { te: 'Telugu', kn: 'Kannada', hi: 'Hindi', en: 'English' };
     const TYPE = { welcome: 'Welcome', dose_check: 'Dose check', refill_due: 'Refill due', antibiotic_last_days: 'Antibiotic',
@@ -63,6 +65,14 @@ App.register('admin', {
           <td class="ad-reset" data-id="${a.id}"><button class="btn secondary sm" data-act="reset">${I('key', 16)} Reset password</button></td></tr>`).join('')}</tbody></table>
       </section>` : ''}
 
+      ${doctors.length ? `<section class="card table-card"><div class="card-h"><span class="ri-sm">${I('shield', 18)}</span><h2>Doctors</h2>
+        <span class="aside">check the registration number on the medical council's register, then verify</span></div>
+        <table class="table"><thead><tr><th>Doctor</th><th>Registration</th><th>Mobile</th><th>Joined</th><th></th></tr></thead>
+        <tbody>${doctors.map(x => `<tr><td><b>${esc(x.name)}</b><br><small class="muted">${esc([x.specialty, x.clinic, x.city].filter(Boolean).join(' · '))}</small></td>
+          <td>${esc(x.reg_no)}<br><small class="muted">${esc(x.council)}</small></td><td>${esc(x.login_masked)}</td><td>${when(x.created_at)}</td>
+          <td>${x.verified_at ? '<span class="badge brand">Verified</span>' : `<button class="btn secondary sm" data-verify="${x.id}">${I('check', 16)} Verify</button>`}</td></tr>`).join('')}</tbody></table>
+      </section>` : ''}
+
       <div class="ad-two">
         <section class="card"><div class="card-h"><span class="ri-sm">${I('users', 18)}</span><h2>Patient side</h2></div>
           <div class="card-b"><ul class="ad-list">
@@ -106,6 +116,12 @@ App.register('admin', {
       </section>`;
 
     // Reset password: type a new one, save, then tell the pharmacy. Their old sessions end.
+    root.querySelectorAll('[data-verify]').forEach(b => b.addEventListener('click', async () => {
+      if (!confirm('Did you check this registration number on the medical council register?')) return;
+      b.disabled = true;
+      try { await api(`/api/admin/doctors/${b.dataset.verify}/verify`, { method: 'POST' }); b.outerHTML = '<span class="badge brand">Verified</span>'; }
+      catch (e) { b.disabled = false; App.toast('Could not verify'); }
+    }));
     root.querySelectorAll('.ad-reset').forEach(cell => {
       const show = () => {
         cell.innerHTML = `<form class="ad-reset-f"><input type="text" minlength="6" maxlength="100" required placeholder="New password (6+)"

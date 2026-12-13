@@ -1300,3 +1300,32 @@ body[data-screen="admin"] .muted { color: var(--v-muted); }
 .fa-tabs i { position: absolute; top: 6px; right: calc(50% - 22px); min-width: 18px; height: 18px; border-radius: 9px; background: var(--v-accent); color: #fff; font-size: 11px; font-style: normal; display: grid; place-items: center; }
 body[data-screen="carelink"] #footer, body[data-screen="carelink"] .app-footer { padding-bottom: 96px; }
 .fa main.fa-body { padding: 0; margin-left: 0; margin-right: 0; max-width: none; }
+
+/* Doctor's patient page */
+.dv { max-width: 980px; }
+.dv-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dv-wide { grid-column: 1 / -1; }
+@media (max-width: 860px) { .dv-grid { grid-template-columns: 1fr; } }
+.dv-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.dv-stats span { display: flex; flex-direction: column; padding: 10px; border-radius: 14px; background: var(--v-canvas, #F4F7F7); font-size: 13px; color: var(--v-muted); }
+.dv-stats b { font-size: 26px; color: var(--v-ink); line-height: 1.1; }
+.dv-stats .good b { color: var(--v-brand-ink); }
+.dv-stats .warn { background: var(--v-accent-soft); } .dv-stats .warn b { color: var(--v-accent-ink); }
+.dv-dots { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.dv-dots i { width: 18px; height: 18px; border-radius: 50%; background: var(--v-line); }
+.dv-dots i.ok { background: var(--v-brand); } .dv-dots i.bad { background: var(--v-accent); } .dv-dots i.miss { background: #fff; border: 2px solid var(--v-line-2); }
+.dv-weeks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.dv-weeks span { display: flex; flex-direction: column; align-items: center; min-width: 64px; padding: 8px 6px; border-radius: 12px; font-size: 12px; color: var(--v-muted); background: var(--v-canvas, #F4F7F7); }
+.dv-weeks b { font-size: 14px; color: var(--v-ink); }
+.dv-weeks .better { background: var(--v-brand-tint); } .dv-weeks .better b { color: var(--v-brand-ink); }
+.dv-weeks .worse { background: var(--v-accent-soft); } .dv-weeks .worse b { color: var(--v-accent-ink); }
+.dv-alert { border-color: var(--v-accent-line); }
+.dv-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
+.dv-list li { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; font-size: 15px; }
+.dv-med { display: grid; grid-template-columns: 1.2fr 1fr; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--v-line); }
+.dv-med:last-of-type { border-bottom: 0; }
+.dv-med .fa-slots { margin-top: 0; }
+.dv-med p { margin: 2px 0 0; font-size: 14px; }
+@media (max-width: 600px) { .dv-med { grid-template-columns: 1fr; } }
+.dv .fa-top > span { display: flex; gap: 8px; }
+.fa-ask { background: var(--v-accent-soft); border-color: var(--v-accent-line); }

@@ -53,6 +53,7 @@ App.register('carelink', {
           return { at: c.scheduled_at, icon: c.status === 'no_answer' ? 'phoneOff' : 'phone', title: TYPE[c.type] || 'Call', text: what, tone: c.keypress === '2' ? 'danger' : tone };
         }),
         ...d.checkins.map(x => ({ at: x.at, icon: 'smile', title: 'Weekly check-in', text: `Feeling ${FEEL[x.feeling][0].toLowerCase()}`, tone: FEEL[x.feeling][1] })),
+        ...(d.doctor_notes || []).map(n => ({ at: n.at, icon: 'shield', title: n.doctor, text: n.ask_visit ? 'Asked to see her' : 'Reviewed her record', tone: n.ask_visit ? 'accent' : 'brand' })),
         ...d.alerts.map(a => ({ at: a.created_at, icon: 'bell', title: 'Pharmacist alerted', text: a.status === 'resolved' ? 'Sorted by the pharmacist' : 'The pharmacist will call her', tone: a.status === 'resolved' ? 'brand' : 'accent' })),
       ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 25);
       const nOpen = d.alerts.filter(a => a.status === 'open').length;
@@ -79,6 +80,15 @@ App.register('carelink', {
           <span class="fa-ic">${I('store', 24)}</span>
           <div><small>Her pharmacy</small><b>${esc(d.pharmacy || p.store)}</b><p class="muted">${esc(p.store)} · pharmacist ${esc(p.pharmacist)}</p></div>
         </section>
+        ${(() => {
+          const n = d.doctor_notes && d.doctor_notes[0];
+          const ask = n && n.ask_visit && (now - new Date(n.at)) < 21 * 864e5;
+          const docs = d.doctors_with_access || [];
+          if (!docs.length && !n) return '';
+          return `<section class="fa-card fa-row ${ask ? 'fa-ask' : ''}"><span class="fa-ic">${I('shield', 24)}</span><div>
+            <small>Her doctor</small><b>${esc(ask ? n.doctor + ' would like to see her' : (docs[0] || {}).name || (n && n.doctor) || '')}</b>
+            <p class="muted">${ask ? 'The pharmacy will call her to set up a visit.' : n ? `Reviewed her record on ${day(n.at)}.` : 'Sees her Vaido record.'}</p></div></section>`;
+        })()}
         ${d.pharmacy_phone ? `<a class="btn primary fa-call" href="tel:${esc(d.pharmacy_phone.replace(/\s+/g, ''))}">${I('phone', 20)} Call the pharmacy</a>` : ''}`;
 
       const medsHtml = () => `
@@ -126,65 +136,88 @@ App.register('carelink', {
       draw();
     }
 
-    root.innerHTML = `
-      <section class="cl">
-        <header class="cl-top"><span class="cl-brand">${Icon.logo(36)}<b>Vaido Care</b></span>
-          <span>${docAcc ? `<button class="btn ghost sm" id="mine">${I('arrowLeft', 16)} My patients</button>` : ''}
-          <button class="btn ghost sm" id="out">Sign out</button></span></header>
-        <p class="cl-who">${doctor ? 'Doctor view' : 'Family view'} · shared by ${esc(d.pharmacy || p.store)} with ${esc(p.name)}'s consent</p>
-        <h1>${esc(p.name)}</h1>
-        <p class="muted">${esc(LANG[p.language] || p.language)} · ${esc(p.store)} pharmacy, pharmacist ${esc(p.pharmacist)}${d.doctor ? ` · Doctor: ${esc(d.doctor)}` : ''}</p>
+    doctorView();
 
-        <div class="kpis cl-kpis">
-          <div class="card kpi ${feel && feel.feeling === 'worse' ? 'bad' : ''}"><small>This week</small><b>${feel ? FEEL[feel.feeling][0] : '–'}</b>
-            <span>${feel ? `said on ${day(feel.at)}` : 'weekly check-in not yet'}</span></div>
-          <div class="card kpi"><small>Calls answered</small><b>${d.adherence.answered}</b><span>${d.adherence.missed} not answered</span></div>
-          <div class="card kpi"><small>Next call</small><b>${next ? day(next.scheduled_at) : '–'}</b><span>${next ? esc(TYPE[next.type] || next.type) : 'none planned'}</span></div>
-        </div>
-
-        <section class="card"><div class="card-h"><span class="ri-sm">${I('pill', 18)}</span><h2>Medicines</h2></div>
-          <div class="card-b">${d.medicines.length ? `<ul class="ad-list">${d.medicines.map(m => `<li><span><b>${esc(m.name)}</b><br>
-            <small class="muted">${esc(m.dose)}${m.food ? `, ${esc(m.food)} food` : ''}</small></span>
-            <span class="muted">${m.runs_out ? `runs out ${day(m.runs_out)}` : ''}</span></li>`).join('')}</ul>` : '<p class="hint flush">No medicines yet.</p>'}</div></section>
-
-        <section class="card"><div class="card-h"><span class="ri-sm">${I('leaf', 18)}</span><h2>Food advice from the doctor</h2></div>
-          <div class="card-b">${d.diet ? `
-            ${d.diet.eat.length ? `<p><b class="diet-l eat">Eat</b><br>${esc(d.diet.eat.join(', '))}</p>` : ''}
-            ${d.diet.avoid.length ? `<p><b class="diet-l avoid">Avoid</b><br>${esc(d.diet.avoid.join(', '))}</p>` : ''}
-            ${d.diet.note ? `<p><b>Note</b><br>${esc(d.diet.note)}</p>` : ''}` : '<p class="hint flush">None recorded.</p>'}</div></section>
-
-        <section class="card"><div class="card-h"><span class="ri-sm">${I('smile', 18)}</span><h2>How ${esc(p.name.split(' ')[0])} feels each week</h2></div>
-          <div class="card-b">${d.checkins.length ? `<ul class="ad-list">${d.checkins.map(x => `<li><span>${day(x.at)}</span>
-            <span class="badge ${FEEL[x.feeling][1]}">${FEEL[x.feeling][0]}</span></li>`).join('')}</ul>`
-            : '<p class="hint flush">From the first week, Vaido asks on the call: better, worse or the same?</p>'}</div></section>
-
-        <section class="card"><div class="card-h"><span class="ri-sm">${I('phone', 18)}</span><h2>Recent calls</h2></div>
-          <div class="card-b">${past.length ? `<ul class="ad-list">${past.slice(0, 8).map(c => {
-            const [label, tone] = STATUS[c.status] || [c.status, 'neutral'];
-            return `<li><span>${esc(TYPE[c.type] || c.type)}<br><small class="muted">${when(c.scheduled_at)}</small></span><span class="badge ${tone}">${label}</span></li>`;
-          }).join('')}</ul>` : '<p class="hint flush">No calls yet.</p>'}</div></section>
-
-        <section class="card"><div class="card-h"><span class="ri-sm">${I('message', 18)}</span><h2>Doctor's notes to the pharmacist</h2></div>
-          <div class="card-b">${d.doctor_notes.length ? `<ul class="ad-list">${d.doctor_notes.map(n => `<li><span>${esc(n.text)}<br>
-            <small class="muted">${esc(n.doctor)} · ${when(n.at)}</small></span></li>`).join('')}</ul>` : '<p class="hint flush">No notes yet.</p>'}
-            ${doctor ? `<form id="noteForm" class="cl-note"><label class="v-field">Write to the pharmacist
-              <textarea name="text" required minlength="2" maxlength="500" rows="3" placeholder="e.g. Continue the same dose. Review in 4 weeks."></textarea></label>
-              <button class="btn primary" type="submit">${I('check', 18)} Send note</button>
-              <p class="hint flush">The pharmacist sees it on ${esc(p.name)}'s page. It is never played to the patient automatically.</p></form>` : ''}</div></section>
-
-        <p class="hint cl-foot">${I('shield', 14)} Vaido does not give medical advice. It shows what the patient pressed on calls and what the pharmacist recorded.
-          ${doctor ? '' : 'Worried? Call the pharmacy or the doctor.'}</p>
-      </section>`;
-    root.querySelector('#out').addEventListener('click', async () => {
-      try { await api('/api/auth/logout', { method: 'POST' }); } catch (e) { /* signed out anyway */ }
-      App.signedIn(null); App.state.account = null; App.go('login');
-    });
-    root.querySelector('#mine')?.addEventListener('click', () => App.go('doctors'));
-    root.querySelector('#noteForm')?.addEventListener('submit', async e => {
-      e.preventDefault();
-      const text = new FormData(e.target).get('text').trim();
-      try { await api('/api/carelink/note' + q, { method: 'POST', body: { text } }); toast('Note sent to the pharmacist'); App.go('carelink'); }
-      catch (err) { toast('Could not send the note. Please try again.'); }
-    });
+    /* The doctor's page for one patient: the questions a doctor asks first, then the record, then a note back. */
+    function doctorView() {
+      const ALERT = { problem_reported: 'Reported a problem on a call', two_no_answer: 'Missed two calls in a row', missed_refill: 'Refill not collected',
+        callback_requested: 'Asked the pharmacist to call', family_alert: 'Family alerted' };
+      const now = new Date(d.now || Date.now());
+      const since = new Date(now.getTime() - 28 * 864e5);
+      const checks = d.calls.filter(c => c.type === 'dose_check' && c.status !== 'scheduled' && new Date(c.scheduled_at) >= since)
+        .sort((x, y) => x.scheduled_at.localeCompare(y.scheduled_at));
+      const took = checks.filter(c => c.keypress === '1').length, prob = checks.filter(c => c.keypress === '2').length,
+        missed = checks.filter(c => c.status === 'no_answer').length;
+      const weeks = d.checkins.slice(0, 8).reverse();
+      const open = d.alerts.filter(x => x.status === 'open');
+      const first = p.name.split(' ')[0];
+      const initials = p.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+      const SLOT = [['morning', 'Morning'], ['afternoon', 'Afternoon'], ['night', 'Night']];
+      root.innerHTML = `
+        <div class="fa dv">
+          <header class="fa-top"><span class="cl-brand">${Icon.logo(32)}<b>Vaido for doctors</b></span>
+            <span><button class="btn ghost sm" id="mine">${I('arrowLeft', 16)} My patients</button>
+            <button class="btn ghost sm" id="out">Sign out</button></span></header>
+          <section class="fa-hero">
+            <span class="fa-av" aria-hidden="true">${esc(initials)}</span>
+            <div><small>Shared by ${esc(d.pharmacy || p.store)} with her consent</small><h1>${esc(p.name)}</h1>
+              <p>${esc(LANG[p.language] || p.language)}${p.age_band ? ' · ' + esc(p.age_band) : ''} · pharmacist ${esc(p.pharmacist)}, ${esc(p.store)}</p></div>
+          </section>
+          <main class="fa-body dv-grid">
+            <section class="fa-card">
+              <small>Is she taking her medicines? Last 4 weeks</small>
+              ${checks.length ? `<div class="dv-stats"><span class="good"><b>${took}</b>took them</span><span class="${prob ? 'warn' : ''}"><b>${prob}</b>problems</span>
+                <span class="${missed ? 'warn' : ''}"><b>${missed}</b>not answered</span></div>
+                <div class="dv-dots" aria-label="Each medicine check call, oldest first">${checks.slice(-14).map(c => `<i class="${c.keypress === '1' ? 'ok' : c.keypress === '2' ? 'bad' : c.status === 'no_answer' ? 'miss' : ''}"
+                  title="${when(c.scheduled_at)}"></i>`).join('')}</div>
+                <p class="muted">What she pressed on Vaido's medicine-check calls (1 took it, 2 a problem).</p>`
+              : '<p class="muted">No medicine-check calls yet. The first comes the day after enrolment.</p>'}
+            </section>
+            <section class="fa-card">
+              <small>How she feels, week by week</small>
+              ${weeks.length ? `<div class="dv-weeks">${weeks.map(x => `<span class="${x.feeling}"><b>${FEEL[x.feeling][0]}</b>${day(x.at)}</span>`).join('')}</div>`
+              : '<p class="muted">From the first week Vaido asks her: better, worse or the same?</p>'}
+            </section>
+            <section class="fa-card ${open.length ? 'dv-alert' : ''}">
+              <small>Alerts</small>
+              ${d.alerts.length ? `<ul class="dv-list">${d.alerts.slice(0, 5).map(x => `<li><span>${esc(ALERT[x.type] || x.type.replace(/_/g, ' '))}</span>
+                <span class="badge ${x.status === 'open' ? 'accent' : 'neutral'}">${x.status === 'open' ? 'Open' : 'Handled'} · ${day(x.created_at)}</span></li>`).join('')}</ul>`
+              : '<p class="muted">No alerts.</p>'}
+            </section>
+            <section class="fa-card dv-wide">
+              <small>Medicines${d.doctor ? ' (prescribed by ' + esc(d.doctor) + ')' : ''}</small>
+              ${d.medicines.length ? d.medicines.map(m => `<div class="dv-med"><div><b>${esc(m.name)}</b>
+                <p class="muted">${m.food ? esc(m.food) + ' food' : ''}${m.long_term ? ' · long-term' : m.days ? ` · ${m.days} days` : ''}${m.runs_out ? ` · runs out ${day(m.runs_out)}` : ''}</p></div>
+                <div class="fa-slots">${SLOT.map(([k, label]) => `<span class="${m.slots && m.slots[k] ? 'on' : ''}">${label}${m.slots && m.slots[k] ? `<b>${m.slots[k]}</b>` : ''}</span>`).join('')}</div></div>`).join('')
+              : '<p class="muted">No medicines recorded.</p>'}
+              ${d.diet ? `<p class="fa-l">Food advice</p><div class="fa-chips">${d.diet.eat.map(x => `<span class="eat">${esc(x)}</span>`).join('')}${d.diet.avoid.map(x => `<span class="avoid">avoid ${esc(x)}</span>`).join('')}</div>
+                ${d.diet.note ? `<p>${esc(d.diet.note)}</p>` : ''}` : ''}
+            </section>
+            <section class="fa-card dv-wide">
+              <small>Notes to the pharmacist</small>
+              ${d.doctor_notes.length ? `<ul class="dv-list">${d.doctor_notes.map(n => `<li><span>${esc(n.text)}<br><small class="muted">${esc(n.doctor)} · ${when(n.at)}</small></span>
+                ${n.ask_visit ? '<span class="badge accent">Asked to see her</span>' : ''}</li>`).join('')}</ul>` : ''}
+              <form id="noteForm" class="cl-note"><label class="v-field">Write to ${esc(p.pharmacist)}, her pharmacist
+                <textarea name="text" required minlength="2" maxlength="500" rows="3" placeholder="e.g. Continue the same dose. Review in 4 weeks."></textarea></label>
+                <label class="ck"><input type="checkbox" name="ask_visit"> Ask ${esc(first)} to come and see me (the pharmacy tells her and her family)</label>
+                <button class="btn primary" type="submit">${I('check', 18)} Send to the pharmacist</button>
+                <p class="hint flush">Never played to the patient automatically. Her family sees only that you reviewed her record.</p></form>
+            </section>
+          </main>
+        </div>`;
+      root.querySelector('#mine').addEventListener('click', () => App.go('doctors'));
+      root.querySelector('#out').addEventListener('click', async () => {
+        try { await api('/api/auth/logout', { method: 'POST' }); } catch (e) { /* signed out anyway */ }
+        App.signedIn(null); App.state.account = null; App.go('login');
+      });
+      root.querySelector('#noteForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        const f = new FormData(e.target);
+        try {
+          await api('/api/carelink/note' + q, { method: 'POST', body: { text: f.get('text').trim(), ask_visit: !!f.get('ask_visit') } });
+          toast(f.get('ask_visit') ? 'Sent. The pharmacy will ask her to visit you.' : 'Note sent to the pharmacist'); App.go('carelink');
+        } catch (err) { toast('Could not send the note. Please try again.'); }
+      });
+    }
   },
 });

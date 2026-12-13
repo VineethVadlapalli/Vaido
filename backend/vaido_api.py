@@ -589,6 +589,8 @@ def active_consent(patient_id: int) -> dict | None:
 def list_patients(store_id: int):
     rows = db.all("""
         SELECT p.*, (SELECT COUNT(*) FROM family_contacts f WHERE f.patient_id = p.id) AS family_count,
+               (SELECT MAX(at) FROM doctor_notes n WHERE n.patient_id = p.id) AS doctor_note_at,
+               (SELECT n.ask_visit FROM doctor_notes n WHERE n.patient_id = p.id ORDER BY n.at DESC LIMIT 1) AS doctor_ask_visit,
                (SELECT COUNT(*) FROM medicines m JOIN prescriptions r ON r.id = m.prescription_id
                  WHERE r.patient_id = p.id AND r.id = (SELECT MAX(id) FROM prescriptions WHERE patient_id = p.id
                                                        AND confirmed_by_pharmacist = 1)) AS medicine_count

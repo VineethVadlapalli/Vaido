@@ -274,6 +274,7 @@ class VaidoDB:
         self.ensure_columns("patients", {"phone_enc": "TEXT", "phone_hash": "TEXT"})
         self.ensure_columns("prescriptions", {"diet_eat": "TEXT", "diet_avoid": "TEXT", "diet_note": "TEXT"})
         self.ensure_columns("stores", {"address": "TEXT NOT NULL DEFAULT ''"})
+        self.ensure_columns("doctor_notes", {"ask_visit": "INTEGER NOT NULL DEFAULT 0"})
         self.ensure_columns("family_contacts", {"phone_enc": "TEXT", "phone_hash": "TEXT"})
         with self.conn() as c:
             c.execute("CREATE INDEX IF NOT EXISTS ix_patients_phone_hash ON patients(phone_hash)")

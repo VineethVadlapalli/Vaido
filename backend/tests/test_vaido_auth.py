@@ -338,3 +338,27 @@ def test_your_pharmacy_by_voice_fills_fields_and_saves_the_address(world):
                                            "address": f["address"]})
     assert r.status_code == 200 and r.json()["stores"][0]["address"] == "Shop 4, MG Road, Gudur, Nellore 524101"
     assert ph.put(f"/api/stores/{sid}", json={"town": "Gudur", "pharmacist_name": "Anil", "address": "<script>"}).status_code == 422
+
+
+def test_doctor_asks_to_see_her_and_pharmacist_and_family_see_it(world):
+    ph = pharmacy("Sri Lakshmi Medicals", "9000000101")
+    pid = enrolled(ph, "9848012345")
+    doc = TestClient(main.app)
+    doc.post("/api/auth/doctor-signup", json={"name": "Dr. Rao", "mobile": "9000000666", "password": "secret-1",
+                                              "reg_no": "TS 1", "council": "TSMC"})
+    ph.post("/api/care/access", json={"patient_id": pid, "role": "doctor", "name": "Dr. Rao", "mobile": "9000000666", "patient_agreed": True})
+    code = ph.post("/api/care/access", json={"patient_id": pid, "role": "family", "name": "Suresh", "mobile": "9000000555",
+                                             "patient_agreed": True}).json()["code"]
+    aid = doc.get("/api/doctor/patients").json()["patients"][0]["access_id"]
+    assert doc.post(f"/api/carelink/note?a={aid}", json={"text": "Sugar is high; bring her in.", "ask_visit": True}).json()["ok"]
+    care = ph.get(f"/api/patients/{pid}/care").json()
+    assert care["doctor_notes"][0]["ask_visit"] == 1 and care["doctors_with_access"][0] == {
+        "name": "Dr. Rao", "on_vaido": True, "verified": False, "last_opened": care["doctors_with_access"][0]["last_opened"]}
+    sid = ph.get("/api/pharmacy").json()["stores"][0]["id"]
+    row = ph.get(f"/api/patients?store_id={sid}").json()["patients"][0]
+    assert row["doctor_ask_visit"] == 1 and row["doctor_note_at"]
+    fam = TestClient(main.app)
+    fam.post("/api/auth/care-login", json={"mobile": "9000000555", "code": code})
+    v = fam.get("/api/carelink/view").json()
+    assert v["doctor_notes"][0]["ask_visit"] == 1 and "text" not in v["doctor_notes"][0]       # no clinical text to family
+    assert v["doctors_with_access"][0]["name"] == "Dr. Rao"

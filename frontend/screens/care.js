@@ -37,7 +37,7 @@ App.register('care', {
         <div class="card table-card"><table class="table"><thead><tr><th>Patient</th><th>Language</th><th>Mobile</th>
           <th class="num">Medicines</th><th></th></tr></thead><tbody id="plist">${patients.map(x => `
           <tr data-pid="${x.id}" data-name="${esc((x.name || '').toLowerCase())}" class="row-link" tabindex="0">
-            <td><b>${esc(x.name)}</b>${x.family_count ? ' <span class="badge accent">Family</span>' : ''}${x.consent === null ? ' <span class="badge danger">Calls stopped</span>' : ''}</td>
+            <td><b>${esc(x.name)}</b>${x.doctor_ask_visit ? ' <span class="badge danger">Doctor wants to see her</span>' : x.doctor_note_at ? ' <span class="badge brand">Doctor note</span>' : ''}${x.family_count ? ' <span class="badge accent">Family</span>' : ''}${x.consent === null ? ' <span class="badge danger">Calls stopped</span>' : ''}</td>
             <td>${esc(LANG[x.language] || x.language)}</td><td>${esc(x.phone)}</td><td class="num">${x.medicine_count}</td>
             <td class="num"><span class="add-link">Open ${I('chevronRight', 16)}</span></td></tr>`).join('')}</tbody></table></div>`
         : `<div class="card empty">${I('users', 28)}<b>No patients yet</b>Enrol a patient at the Counter and they appear here.</div>`}`;
@@ -107,8 +107,9 @@ App.register('care', {
         <div class="ad-two">
           <section class="card"><div class="card-h"><span class="ri-sm">${I('message', 18)}</span><h2>Doctor's notes</h2></div>
             <div class="card-b">${d.doctor_notes.length ? `<ul class="ad-list">${d.doctor_notes.map(n => `<li><span>${esc(n.text)}<br>
-              <small class="muted">${esc(n.doctor)} · ${when(n.at)}</small></span></li>`).join('')}</ul>`
-              : '<p class="hint flush">When you share this patient with their doctor, the doctor can write to you here.</p>'}</div></section>
+              <small class="muted">${esc(n.doctor)} · ${when(n.at)}</small></span>${n.ask_visit ? '<span class="badge danger">Call her to book a visit</span>' : ''}</li>`).join('')}</ul>`
+              : '<p class="hint flush">When you share this patient with their doctor, the doctor can write to you here.</p>'}
+              ${(d.doctors_with_access || []).length ? `<p class="hint flush">Shared with ${d.doctors_with_access.map(x => `<b>${esc(x.name)}</b>${x.on_vaido ? (x.verified ? ' (verified on Vaido)' : ' (on Vaido)') : ''}`).join(', ')}.</p>` : ''}</div></section>
           <section class="card no-print"><div class="card-h"><span class="ri-sm">${I('family', 18)}</span><h2>Family and doctor access</h2></div>
             <div class="card-b"><div id="acc"></div>
               <form id="accForm" class="lg-form">

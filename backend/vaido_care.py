@@ -187,9 +187,22 @@ def patient_360(patient_id: int):
                       "missed": sum(1 for c in calls if c["status"] == "no_answer"),
                       "upcoming": sum(1 for c in calls if c["status"] == "scheduled" and c["scheduled_at"] > iso(now))},
         "alerts": alerts,
-        "doctor_notes": db().all("SELECT doctor, text, at FROM doctor_notes WHERE patient_id = ? ORDER BY at DESC LIMIT 20",
+        "doctors_with_access": doctors_with_access(patient_id),
+        "doctor_notes": db().all("SELECT doctor, text, at, ask_visit FROM doctor_notes WHERE patient_id = ? ORDER BY at DESC LIMIT 20",
                                  (patient_id,)),
     }
+
+
+def doctors_with_access(patient_id: int) -> list[dict]:
+    """Doctors this patient is shared with (names only), so the pharmacist and family know who sees her record."""
+    from . import vaido_auth
+    with vaido_auth.conn() as c:
+        rows = c.execute("SELECT a.name, a.last_login_at, d.name AS registered, d.verified_at FROM care_access a "
+                         "LEFT JOIN doctors d ON d.login_hash = a.login_hash WHERE a.tenant = ? AND a.patient_id = ? "
+                         "AND a.role = 'doctor' AND a.revoked_at IS NULL ORDER BY a.id DESC",
+                         (vaido_api.TENANT.get() or "", patient_id)).fetchall()
+    return [{"name": r["registered"] or r["name"], "on_vaido": bool(r["registered"]), "verified": bool(r["verified_at"]),
+             "last_opened": r["last_login_at"]} for r in rows]
 
 
 # ------------------------------------------------------------------ family and doctor access (pharmacist gives a code)
@@ -260,12 +273,15 @@ def carelink_view(request: Request):
         return JSONResponse({"error": "patient_not_found"}, status_code=404)
     pharmacy = db().one("SELECT ph.name, s.phone FROM patients p JOIN stores s ON s.id = p.store_id JOIN pharmacies ph "
                         "ON ph.id = s.pharmacy_id WHERE p.id = ?", (a["patient_id"],))
+    if a["role"] == "family":       # the family sees that the doctor reviewed her record, not the clinical note
+        d["doctor_notes"] = [{"doctor": n["doctor"], "at": n["at"], "ask_visit": n["ask_visit"]} for n in d["doctor_notes"]]
     return {**d, "role": a["role"], "viewer": a["name"], "pharmacy": pharmacy["name"] if pharmacy else "",
             "pharmacy_phone": pharmacy["phone"] if pharmacy else "", "now": iso(clock_now())}
 
 
 class NoteIn(BaseModel):
     text: str = Field(min_length=2, max_length=500)
+    ask_visit: bool = False
 
 
 @router.post("/api/carelink/note")
@@ -276,6 +292,6 @@ def doctor_note(body: NoteIn, request: Request):
     if a["role"] != "doctor":
         return JSONResponse({"error": "doctor_only"}, status_code=403)
     with db().conn() as c:
-        c.execute("INSERT INTO doctor_notes(patient_id, doctor, text, at) VALUES (?, ?, ?, ?)",
-                  (a["patient_id"], a["name"], body.text.strip(), iso(clock_now())))
+        c.execute("INSERT INTO doctor_notes(patient_id, doctor, text, at, ask_visit) VALUES (?, ?, ?, ?, ?)",
+                  (a["patient_id"], a["name"], body.text.strip(), iso(clock_now()), int(body.ask_visit)))
     return {"ok": True}
