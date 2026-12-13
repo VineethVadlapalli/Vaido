@@ -577,6 +577,22 @@ def create_patient(body: PatientIn):
     return {"id": pid, "phone": privacy.mask(phone), "existing": bool(existing)}
 
 
+@router.get("/api/patients/known")
+def known_patient(store_id: int, phone: str):
+    """Is this mobile number already a patient at this store? The Counter flags a returning patient and her consent
+    instead of treating her as new (enrolling again updates the same record)."""
+    m = norm_phone(phone)
+    p = db.one("SELECT id, name, language, enrolled_at FROM patients WHERE store_id = ? AND phone_hash = ?",
+               (store_id, privacy.phone_hash(m))) if m else None
+    if not p:
+        return {"found": False}
+    last = db.one("SELECT * FROM consents WHERE patient_id = ? ORDER BY id DESC LIMIT 1", (p["id"],))
+    return {"found": True, "name": p["name"], "language": p["language"], "enrolled_at": p["enrolled_at"],
+            "consent": None if not last else {
+                "given": not last["withdrawn_at"], "since": last["created_at"], "withdrawn_at": last["withdrawn_at"],
+                "on_call": last["recorded_by"] == CONFIRMED_BY, "purposes": loads(last["purposes"], {})}}
+
+
 def active_consent(patient_id: int) -> dict | None:
     c = db.one("SELECT * FROM consents WHERE patient_id = ? ORDER BY id DESC LIMIT 1", (patient_id,))
     if not c or c["withdrawn_at"]:

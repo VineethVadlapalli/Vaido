@@ -1329,3 +1329,11 @@ body[data-screen="carelink"] #footer, body[data-screen="carelink"] .app-footer {
 @media (max-width: 600px) { .dv-med { grid-template-columns: 1fr; } }
 .dv .fa-top > span { display: flex; gap: 8px; }
 .fa-ask { background: var(--v-accent-soft); border-color: var(--v-accent-line); }
+
+/* Counter: returning patient flag */
+.known { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 4px; padding: 10px 12px; border-radius: 12px; font-size: 14px; }
+.known small { color: var(--v-ink-2); }
+.known.ok { background: var(--v-brand-tint); border: 1px solid var(--v-brand-soft); color: var(--v-brand-ink); }
+.known.warn { background: var(--v-accent-soft); border: 1px solid var(--v-accent-line); color: var(--v-accent-ink); }
+.known.new { color: var(--v-muted); padding: 4px 2px; margin: 6px 0 0; }
+.known .add-link { display: inline; margin-left: 6px; }

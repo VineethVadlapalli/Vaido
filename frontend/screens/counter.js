@@ -412,6 +412,7 @@ App.register('counter', {
             <label class="v-field">Name<input id="pName" value="${esc(S.name)}" autocomplete="off" placeholder="Full name"></label>
             <label class="v-field">Mobile<span class="v-prefix"><span>+91</span><input id="pPhone" type="tel" inputmode="tel" value="${esc(S.phone)}" placeholder="98480 22338" autocomplete="off"></span></label>
           </div>
+          <div id="knownFlag" aria-live="polite">${knownHtml()}</div>
           <div class="lbl-row"><span class="lbl">Language for calls</span><div class="lang-grid">${L}</div></div>
           <div class="row2 gap-top">
             <div class="lbl-row flush"><span class="lbl">Has a smartphone?</span><div class="chips">${yn(true)}${yn(false)}</div></div>
@@ -430,7 +431,9 @@ App.register('counter', {
         </div>`;
       const card = $('#patientCard');
       card.querySelector('#pName').addEventListener('input', e => { S.name = e.target.value; drawPatientStep(); drawEnrol(); });
-      card.querySelector('#pPhone').addEventListener('input', e => { S.phone = e.target.value; drawPatientStep(); drawEnrol(); });
+      card.querySelector('#pPhone').addEventListener('input', e => { S.phone = e.target.value; drawPatientStep(); drawEnrol(); checkKnown(); });
+      card.querySelector('#knownUse')?.addEventListener('click', useKnown);
+      checkKnown();   // also when the number arrived by voice
       card.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => {
         S.lang = b.dataset.lang; S.schedule = null; S.played = false; drawPatient(); loadConsent(); drawSchedule();
       }));
@@ -458,6 +461,44 @@ App.register('counter', {
       drawConsent();
     }
     const agreed = () => Object.values(S.purposes).some(Boolean);
+
+    // A mobile number already at this store is the same patient: flag her and her consent, never a new patient.
+    let knownT, knownFor = '';
+    function checkKnown() {
+      clearTimeout(knownT);
+      const digits = (S.phone || '').replace(/\D/g, '');
+      if (digits.length < 10) { knownFor = ''; if (S.known) { S.known = null; paintKnown(); } return; }
+      if (digits === knownFor) return;
+      knownT = setTimeout(async () => {
+        knownFor = digits;
+        try { S.known = await api(`/api/patients/known?store_id=${store.id}&phone=${digits}`); } catch (e) { S.known = null; }
+        paintKnown();
+      }, 300);
+    }
+    function paintKnown() { const el = $('#knownFlag'); if (el) { el.innerHTML = knownHtml(); el.querySelector('#knownUse')?.addEventListener('click', useKnown); } }
+    function knownHtml() {
+      const k = S.known;
+      if (!k) return '';
+      if (!k.found) return `<p class="known new">${I('plus', 16)} New patient: not enrolled at this store yet.</p>`;
+      const c = k.consent, day = iso => iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '';
+      const head = `<b>Already enrolled: ${esc(k.name)}</b>${k.enrolled_at ? ` (since ${day(k.enrolled_at)})` : ''}.`;
+      if (c && c.given) return `<div class="known ok">${I('check', 18)}<div>${head} <span class="badge brand">Consent given</span>
+        ${c.on_call ? 'agreed on the welcome call' : 'at the counter'}, ${day(c.since)}.<br>
+        <small>Enrolling again updates her medicines on the same record. Her consent stays on record.</small>
+        ${S.name.trim() ? '' : ' <button type="button" class="add-link" id="knownUse">Use her details</button>'}</div></div>`;
+      return `<div class="known warn">${I('alert', 18)}<div>${head} <span class="badge danger">${c ? 'Calls stopped' : 'No consent'}</span>
+        ${c && c.withdrawn_at ? `she pressed 9 on ${day(c.withdrawn_at)}.` : ''}<br>
+        <small>Ask her again and record consent below before any call.</small>
+        ${S.name.trim() ? '' : ' <button type="button" class="add-link" id="knownUse">Use her details</button>'}</div></div>`;
+    }
+    function useKnown() {
+      const k = S.known;
+      if (!k || !k.found) return;
+      S.name = k.name; S.lang = k.language || S.lang;
+      if (k.consent && k.consent.given) Object.keys(S.purposes).forEach(p => { if (p in k.consent.purposes) S.purposes[p] = !!k.consent.purposes[p]; });
+      S.schedule = null; S.played = false;
+      drawPatient(); loadConsent(); drawSchedule(); drawEnrol();
+    }
     function drawConsent() {
       const c = S.consentText;
       const sw = (key, label, help, disabled) => `<label class="switch ${disabled ? 'off' : ''}">

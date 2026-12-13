@@ -362,3 +362,14 @@ def test_doctor_asks_to_see_her_and_pharmacist_and_family_see_it(world):
     v = fam.get("/api/carelink/view").json()
     assert v["doctor_notes"][0]["ask_visit"] == 1 and "text" not in v["doctor_notes"][0]       # no clinical text to family
     assert v["doctors_with_access"][0]["name"] == "Dr. Rao"
+
+
+def test_counter_flags_a_returning_patient_and_her_consent(world):
+    ph = pharmacy("Sri Lakshmi Medicals", "9000000101")
+    sid = ph.get("/api/pharmacy").json()["stores"][0]["id"]
+    assert ph.get(f"/api/patients/known?store_id={sid}&phone=9848012345").json() == {"found": False}
+    pid = enrolled(ph, "9848012345")
+    k = ph.get(f"/api/patients/known?store_id={sid}&phone=98480 12345").json()
+    assert k["found"] and k["name"] == "Test Patient" and k["consent"]["given"] is True and k["consent"]["purposes"]["reminders"]
+    again = ph.post("/api/patients", json={"store_id": sid, "name": "Test Patient", "phone": "9848012345", "language": "te"}).json()
+    assert again["id"] == pid and again["existing"] is True                                  # same record, not a new patient
