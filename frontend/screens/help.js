@@ -7,6 +7,7 @@ App.register('help', {
   async render(root, epoch) {
     const { esc, api, toast } = App;
     const I = Icon.svg;
+    const VAIDO_MIC = false;   // for now staff speak through Wispr Flow; set true to bring Vaido's own mic back
     await Staff.pharmacy();
     if (!App.alive(epoch)) return;
     const store = Staff.store() || {};
@@ -26,9 +27,9 @@ App.register('help', {
           <div class="help-starters" role="group" aria-label="Common questions">${starters.map(a =>
             `<button type="button" class="chip-btn" data-q="${esc(a.title)}">${esc(a.title)}</button>`).join('')}</div>
           <form class="help-ask" id="hpForm">
-            <button type="button" class="icon-btn" id="hpMic" aria-label="Speak your question" title="Speak your question">${I('mic', 20)}</button>
+            <button type="button" class="icon-btn" id="hpMic" aria-label="Speak your question" title="Speak your question" ${VAIDO_MIC ? '' : 'style="display:none"'}>${I('mic', 20)}</button>
             <input class="v-input" id="hpText" maxlength="500" autocomplete="off" aria-label="Your question"
-              placeholder="e.g. Why didn't my patient get a call?">
+              placeholder="Dictate with Wispr Flow, or type: why didn't my patient get a call?">
             <button class="btn primary sm" type="submit">${I('arrowRight', 16)} Ask</button>
           </form>
           <p class="hint help-note">Answers come only from Vaido's written guide, so the agent never makes one up. If it can't
@@ -41,6 +42,18 @@ App.register('help', {
       </div>`;
 
     const $ = s => root.querySelector(s);
+    // Wispr Flow types a whole sentence at once: when text arrives in one burst, send it after a short pause.
+    // Typing key by key never sends on its own (press Enter or Ask).
+    function wisprSend(input, send) {
+      let last = input.value.length, t;
+      input.addEventListener('input', () => {
+        const jump = input.value.length - last;
+        last = input.value.length;
+        clearTimeout(t);
+        if (jump >= 8) t = setTimeout(() => { if (input.value.trim()) send(); }, 900);
+      });
+    }
+    wisprSend($('#hpText'), () => $('#hpForm').requestSubmit());
     const log = $('#hpLog');
     const ask = (text, channel = 'chat') => api('/api/support/ask', { method: 'POST', body: { text, store_id: Staff.storeId(), channel } });
 
@@ -111,8 +124,8 @@ App.register('help', {
       clearInterval(timer);
       box.innerHTML = `
         ${summary ? `<p class="help-sum">${summary}</p>` : ''}
-        <p class="hint flush">Vaido support's AI agent calls you and you just talk. In this demo the call rings here on
-          screen; a real phone call-back comes with real calls.</p>
+        <p class="hint flush">Vaido support's AI agent calls you; you answer by speaking with Wispr Flow. In this demo the
+          call rings here on screen; a real phone call-back comes with real calls.</p>
         <button type="button" class="btn primary" id="hpCallBtn">${I('phone', 18)} Call me</button>`;
       box.querySelector('#hpCallBtn').addEventListener('click', ring);
     }
@@ -141,9 +154,10 @@ App.register('help', {
         <p class="hc-state" id="hcState" role="status"></p>
         <div class="convo hc-log" id="hcLog" role="log" aria-live="polite" aria-label="Call transcript" tabindex="0"></div>
         <form class="help-ask" id="hcForm">
-          <button type="button" class="icon-btn" id="hcMic" aria-label="Speak" title="Speak">${I('mic', 20)}</button>
+          <button type="button" class="icon-btn" id="hcMic" aria-label="Speak" title="Speak" ${VAIDO_MIC ? '' : 'style="display:none"'}>${I('mic', 20)}</button>
           <input class="v-input" id="hcText" maxlength="500" autocomplete="off"
-          aria-label="Or type what you would say" placeholder="Or type what you'd say"><button class="btn secondary sm" type="submit">Say it</button></form>`;
+          aria-label="What you would say" placeholder="Hold your Wispr Flow key and speak, or type"><button class="btn secondary sm" type="submit">Say it</button></form>`;
+      wisprSend(box.querySelector('#hcText'), () => box.querySelector('#hcForm').requestSubmit());
       const clock = box.querySelector('#hcTime');
       timer = setInterval(() => {
         const s = Math.round((Date.now() - started) / 1000);
@@ -180,6 +194,12 @@ App.register('help', {
       return new Promise(resolve => {
         turnResolve = resolve;
         micTry = () => {
+          if (!VAIDO_MIC) {
+            state('Your turn: hold your Wispr Flow key and speak into the box below, or type.');
+            const box2 = box.querySelector('#hcText');
+            if (box2) box2.focus();
+            return;
+          }
           if (!Voice.canListen()) { state('Type what you would say below.'); return; }
           state('Your turn: speak now, or type below.');
           Voice.listen('en-IN', { mode: 'codemix', autoLang: true }).then(t => {
