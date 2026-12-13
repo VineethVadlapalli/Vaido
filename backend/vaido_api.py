@@ -30,7 +30,7 @@ MEDICAL_ADVICE_LINE = "Vaido does not give medical advice. It repeats what your 
 LANGS = ("te", "kn", "hi", "en")
 PURPOSES = ("reminders", "refill_calls", "family_alerts")
 CALL_PURPOSES = ("reminders", "refill_calls")
-WELCOME_DELAY_MIN = 2
+WELCOME_DELAY_S = 10        # the welcome call rings while she is still at the counter
 CHRONIC_CHECK_WEEKS = 8
 DOSE_CHECK_TIME = {"night": "20:30", "afternoon": "14:30", "morning": "09:30"}  # 30 min after the latest dose
 REFILL_CALL_TIME = "11:00"
@@ -813,7 +813,7 @@ def refill_call_time(run_out: date, now: datetime) -> datetime | None:
     t = at(run_out - timedelta(days=REFILL_LEAD_DAYS), REFILL_CALL_TIME)
     if t > now:
         return t
-    return now + timedelta(minutes=WELCOME_DELAY_MIN + 3) if run_out >= now.date() else None
+    return now + timedelta(minutes=5) if run_out >= now.date() else None
 
 
 def plan_refill(c, patient_id: int, med: dict, supply_until: date, now: datetime, call: bool) -> str | None:
@@ -868,7 +868,7 @@ def enrol(body: EnrolIn):
     may_call = any(purposes.get(p) for p in CALL_PURPOSES)
     calls: list[tuple] = []   # (type, time, medicine_id)
     if may_call:
-        calls.append(("welcome", now + timedelta(minutes=WELCOME_DELAY_MIN), None))
+        calls.append(("welcome", now + timedelta(seconds=WELCOME_DELAY_S), None))
     if purposes.get("reminders"):
         for t in plan_dose_checks(meds, today, now):
             last = last_days_antibiotic(meds, today, t.date())

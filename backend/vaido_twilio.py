@@ -42,7 +42,7 @@ API = "https://api.twilio.com/2010-04-01"
 RING_SECONDS = 25          # then Twilio reports no-answer
 GATHER_SECONDS = 8         # time to press a key after the menu
 RECORD_SECONDS = 10        # the patient's short voice message
-TICK_EVERY_S = 20          # without a phone screen open, due calls still ring
+TICK_EVERY_S = 5           # without a phone screen open, due calls still ring (within ~5 s of being due)
 UNHEARD = "(voice message: could not be transcribed, please call back)"
 # Fallback voices if Sarvam audio cannot be made (not the demo path; Google te/kn voices are untested here)
 SAY_VOICES = {"hi": ("hi-IN", "Polly.Aditi"), "en": ("en-IN", "Polly.Aditi"),

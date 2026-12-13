@@ -32,7 +32,7 @@ GUIDE = [
      "words": ["enrol", "enroll", "register", "add a patient", "new patient", "sign up a patient", "onboard"],
      "answer": "Open Counter. Say or type the prescription (tap the mic, or dictate with Wispr Flow), check each "
                "medicine line and say or tap Confirm. Choose the patient's language and play the schedule aloud. "
-               "Record their consent, then tap Enrol patient. The welcome call rings about 2 minutes later.",
+               "Record their consent, then tap Enrol patient. The welcome call rings about 15 seconds later, while the patient is still at the counter.",
      "link": ["counter", "Open Counter"]},
     {"id": "consent", "title": "How does consent work?",
      "words": ["consent", "permission", "agree", "opt in", "opt-in"],
@@ -46,14 +46,14 @@ GUIDE = [
                "not received", "didn't receive", "did not receive", "no calls", "get a call", "got a call",
                "getting a call", "receive a call", "receive the call", "get the call", "get any call"],
      "answer": "Check three things. 1) The patient was enrolled and agreed to calls. 2) The call is due yet: the "
-               "welcome call rings about 2 minutes after enrolment, check-in calls 30 minutes after their last dose "
+               "welcome call rings about 15 seconds after enrolment, check-in calls 30 minutes after their last dose "
                "time, refill calls at 11 AM three days before the tablets run out. 3) In this demo, calls ring on the "
                "on-screen Patient phone; real phone calls are switched on per pharmacy after setup.",
      "link": ["vphone", "Open Patient phone"]},
     {"id": "call_schedule", "title": "When does Vaido call patients?",
      "words": ["when does vaido call", "when will vaido call", "when do calls", "how often", "call timing",
                "calls timing", "what time does", "which time", "schedule of calls", "call schedule"],
-     "answer": "Welcome call about 2 minutes after enrolment. Check-in calls 30 minutes after the patient's last dose "
+     "answer": "Welcome call about 15 seconds after enrolment. Check-in calls 30 minutes after the patient's last dose "
                "time of the day: every day during an antibiotic course; for long-term medicines the next day, then "
                "weekly for 8 weeks. Refill calls at 11 AM, three days before the tablets run out. Reminder calls stay "
                "under 45 seconds."},
