@@ -22,7 +22,7 @@ App.register('counter', {
     const PLACEHOLDER = 'Type like the doctor wrote it: Metformin 500 1-0-1 after food';
 
     const S = {
-      rows: [], photo: null, photoUrl: null, doctor: '',
+      rows: [], photo: null, photoUrl: null, doctor: '', diet: { eat: [], avoid: [], note: '' },
       name: '', phone: '', lang: null, smartphone: null, age: '',
       family: null, familyOpen: false,
       purposes: { reminders: false, refill_calls: false, family_alerts: false },
@@ -152,6 +152,13 @@ App.register('counter', {
               <div class="rx-after">
                 <button type="button" class="add-link" id="addRow">${I('plus', 18)} Add a line by hand</button>
                 <label class="v-field">Doctor (optional)<input id="doctor" autocomplete="off" placeholder="Dr. name"></label>
+              </div>
+              <div class="diet" id="dietBox" aria-labelledby="dietH">
+                <h3 id="dietH">${I('leaf', 18)} Food advice from the doctor <small>optional</small></h3>
+                <p class="hint flush">Tick what the doctor told the patient. Vaido repeats it on the calls, in the patient's language.</p>
+                <div id="dietChips"></div>
+                <label class="v-field">Anything else the doctor said <small class="muted">(shown to staff and in the doctor summary, not read on calls)</small>
+                  <input id="dietNote" maxlength="300" autocomplete="off" placeholder="e.g. walk 30 minutes a day"></label>
               </div>
             </div>
           </section>
@@ -302,6 +309,22 @@ App.register('counter', {
     });
     $('#addRow').addEventListener('click', () => { S.rows.push(blankRow()); drawRows(); $('.rx:last-child input')?.focus(); });
     $('#doctor').addEventListener('input', e => { S.doctor = e.target.value; });
+    // Food advice: fixed items (translated for the call) the pharmacist ticks from what the doctor said.
+    function drawDiet(opts) {
+      const box = $('#dietChips');
+      if (!box || !opts) return;
+      const group = (kind, label) => `<div class="diet-g"><b class="diet-l ${kind}">${label}</b><div class="chips">${opts[kind].map(o =>
+        `<button type="button" class="chip-btn ${S.diet[kind].includes(o.id) ? 'on' : ''}" data-diet="${kind}" data-id="${o.id}"
+          aria-pressed="${S.diet[kind].includes(o.id)}">${esc(o.label)}</button>`).join('')}</div></div>`;
+      box.innerHTML = group('eat', 'Eat') + group('avoid', 'Avoid');
+      box.querySelectorAll('[data-diet]').forEach(b => b.addEventListener('click', () => {
+        const list = S.diet[b.dataset.diet], i = list.indexOf(b.dataset.id);
+        if (i >= 0) list.splice(i, 1); else list.push(b.dataset.id);
+        drawDiet(opts); drawEnrol();
+      }));
+    }
+    api('/api/diet/options').then(drawDiet).catch(() => { const d = $('#dietBox'); if (d) d.hidden = true; });
+    $('#dietNote').addEventListener('input', e => { S.diet.note = e.target.value; });
     // Strip QR: fills a line from what the label says. The pharmacist still sets doses from the prescription.
     $('#qr').addEventListener('click', async () => {
       Voice.unlock();
@@ -544,6 +567,7 @@ App.register('counter', {
         ['Mobile', phoneOk(S.phone), phoneOk(S.phone) ? S.phone : ''],
         ['Language', !!S.lang, S.lang ? LANG_NAMES[S.lang].english : ''],
         ['Consent recorded', nAgreed > 0, nAgreed ? `${nAgreed} of 3` : 'no calls yet'],
+        ['Food advice', S.diet.eat.length + S.diet.avoid.length > 0, S.diet.eat.length + S.diet.avoid.length ? `${S.diet.eat.length + S.diet.avoid.length} items` : 'optional'],
         ['Schedule played', S.played, 'optional'],
       ];
       const m = missing();
@@ -598,6 +622,9 @@ App.register('counter', {
         const rx = await api('/api/prescriptions', { method: 'POST', body: fd });
         await api(`/api/prescriptions/${rx.id}/confirm`, { method: 'POST',
           body: { confirmed_by: store.pharmacist_name, medicines: S.rows.map(payloadRow) } });
+        if (S.diet.eat.length || S.diet.avoid.length || S.diet.note.trim()) {
+          await api(`/api/prescriptions/${rx.id}/diet`, { method: 'POST', body: { ...S.diet, note: S.diet.note.trim() } });
+        }
         await api('/api/consents', { method: 'POST', body: {
           patient_id: p.id, purposes: S.purposes, method: 'verbal_at_counter',
           recorded_by: store.pharmacist_name, language: S.lang,
@@ -988,7 +1015,7 @@ App.register('counter', {
         <thead><tr><th>Patient</th><th>Language</th><th>Mobile</th><th class="num">Medicines</th><th>Consent</th><th class="num">Enrol time</th></tr></thead>
         <tbody>${patients.slice(0, 12).map(x => {
           const on = x.consent ? Object.entries(x.consent).filter(([, v]) => v).map(([k]) => k) : null;
-          return `<tr>
+          return `<tr class="row-link" data-care="${x.id}" tabindex="0" title="Open in Patients">
           <td><span class="who"><span class="av">${esc((x.name || '?')[0].toUpperCase())}</span>${esc(x.name)}${x.family_count ? ' <span class="badge accent">Family plan</span>' : ''}</span></td>
           <td>${esc((LANG_NAMES[x.language] || {}).english || x.language)}</td>
           <td>${esc(x.phone)}</td><td class="num">${x.medicine_count}</td>
@@ -998,6 +1025,9 @@ App.register('counter', {
           <td class="num">${x.enrol_seconds != null ? `<b>${Math.round(x.enrol_seconds)} s</b>` : '–'}</td></tr>`;
         }).join('')}</tbody></table></div>`
         : `<div class="card empty">${I('users', 28)}<b>Nobody enrolled at ${esc(store.town)} yet</b>The first patient you enrol appears here.</div>`;
+      $('#recent').querySelectorAll('[data-care]').forEach(tr => tr.addEventListener('click', () => {
+        sessionStorage.setItem('vaido.care', tr.dataset.care); App.go('care');
+      }));
     }
 
     drawTimer(); drawRows(); drawPatient(); drawConsent(); drawSchedule(); loadRecent();

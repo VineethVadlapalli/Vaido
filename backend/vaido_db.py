@@ -203,6 +203,13 @@ CREATE TABLE IF NOT EXISTS support_questions (
     ticket_id INTEGER REFERENCES tickets(id),
     created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS checkins (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    patient_id INTEGER NOT NULL,
+    call_id INTEGER,
+    feeling TEXT NOT NULL CHECK (feeling IN ('better', 'same', 'worse')),
+    at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS number_reveals (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     alert_id INTEGER,
@@ -258,6 +265,7 @@ class VaidoDB:
         self.ensure_columns("calls", {"provider": "TEXT"})
         # Privacy: numbers are stored masked; the full number only encrypted, plus a keyed hash for lookups
         self.ensure_columns("patients", {"phone_enc": "TEXT", "phone_hash": "TEXT"})
+        self.ensure_columns("prescriptions", {"diet_eat": "TEXT", "diet_avoid": "TEXT", "diet_note": "TEXT"})
         self.ensure_columns("family_contacts", {"phone_enc": "TEXT", "phone_hash": "TEXT"})
         with self.conn() as c:
             c.execute("CREATE INDEX IF NOT EXISTS ix_patients_phone_hash ON patients(phone_hash)")

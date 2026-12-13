@@ -9,6 +9,7 @@ const Staff = (() => {
     ['Pharmacy', [
       { id: 'counter', icon: 'counter', label: 'Counter' },
       { id: 'inbox', icon: 'bell', label: 'Alerts', count: 'inbox-count' },
+      { id: 'care', icon: 'users', label: 'Patients' },
       { id: 'pickups', icon: 'store', label: 'Pickups', count: 'pk-count' },
       { id: 'owner', icon: 'chart', label: 'Shop owner' },
       { id: 'setup', icon: 'edit', label: 'Your pharmacy' },
@@ -229,7 +230,7 @@ const Staff = (() => {
   setInterval(() => { if (!bar.hidden) loadClock(); }, 30000);
 
   // Screens that work on one store's data: before the first store exists, they point to Your pharmacy instead.
-  const NEEDS_STORE = new Set(['counter', 'inbox', 'pickups', 'owner', 'vphone']);
+  const NEEDS_STORE = new Set(['counter', 'inbox', 'care', 'pickups', 'owner', 'vphone']);
   async function setupFirst(name, root) {
     if (!NEEDS_STORE.has(name)) return false;
     const ph = await pharmacy();

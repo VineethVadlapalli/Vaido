@@ -1181,3 +1181,28 @@ body[data-screen="admin"] .muted { color: var(--v-muted); }
   body.vaido #root { padding-bottom: 170px; }
   .toast { bottom: 160px; }
 }
+
+/* Counter: food advice from the doctor */
+.diet { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--v-line); }
+.diet h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 16px; }
+.diet h3 small { font-weight: 500; color: var(--v-muted); font-size: 13px; }
+.diet-g { margin: 12px 0; }
+.diet-l { display: inline-block; margin-bottom: 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
+.diet-l.eat { color: var(--v-brand); }
+.diet-l.avoid { color: #B42318; }
+.diet .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Patients (Patient 360) */
+.row-link { cursor: pointer; }
+.row-link:hover td, .row-link:focus-visible td { background: var(--v-brand-50, #EAF5F4); }
+.care-search { max-width: 360px; margin-bottom: 12px; }
+.care-top { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.care-kpis { margin-bottom: 0; }
+.print-only { display: none; }
+@media print {
+  .rolebar, .clockbar, .ct-dock, .no-print, #banner, #footer, .disclaimer, .toast { display: none !important; }
+  body.shell, body.vaido #root, body.vaido main { padding: 0 !important; margin: 0 !important; }
+  .print-only { display: block; }
+  .card { box-shadow: none !important; break-inside: avoid; }
+  .ad-two { grid-template-columns: 1fr 1fr; }
+}

@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from backend import i18n, vaido_api, vaido_calls
 from backend.main import app
+from backend.tests import test_vaido_calls as test_calls
 from backend.tests.test_vaido_calls import enrol, ring_next
 
 client = TestClient(app)
@@ -85,3 +86,35 @@ def test_other_calls_also_answer_an_unknown_key_politely():
     call = answered_dose_check(pid)
     r = key(call["id"], "6")
     assert r["say"] == [i18n.v("say_not_a_choice", "en")] and r["menu"] == i18n.v("menu_dose", "en")
+
+
+def test_food_advice_is_read_on_the_call_and_shown_in_patient_360():
+    pid, cid, _ = welcome("te")
+    rx = vaido_api.db.one("SELECT id FROM prescriptions WHERE patient_id = ? ORDER BY id DESC", (pid,))["id"]
+    assert client.post(f"/api/prescriptions/{rx}/diet", json={"eat": ["vegetables"], "avoid": ["sugar", "pickles"],
+                                                               "note": "Walk 30 minutes"}).json()["ok"]
+    assert client.post(f"/api/prescriptions/{rx}/diet", json={"avoid": ["chocolate"]}).status_code == 422
+    key(cid, "1")                                                          # agrees
+    food = key(cid, "5")["say"]
+    assert food == [i18n.v("diet_eat", "te", items="ఆకుకూరలు, కూరగాయలు"),
+                    i18n.v("diet_avoid", "te", items="చక్కెర, స్వీట్లు, ఊరగాయలు, అప్పడాలు")]
+    assert not any("Walk" in s for s in food)                              # the free note is never read out
+    care = client.get(f"/api/patients/{pid}/care").json()
+    assert care["diet"] == {"eat": ["green vegetables"], "avoid": ["sugar and sweets", "pickles and papad"],
+                            "note": "Walk 30 minutes"}
+    assert care["consent"]["agreed_on_call"] and "•" in care["patient"]["phone"]
+
+
+def test_weekly_check_in_records_feeling_and_worse_alerts_the_pharmacist():
+    pid = enrol(lang="en", meds=(test_calls.METFORMIN,))
+    client.post(f"/api/calls/{ring_next(pid)['id']}/end", json={"answered": False})       # welcome
+    client.post(f"/api/calls/{ring_next(pid)['id']}/end", json={"answered": False})       # day-after dose check
+    call = ring_next(pid)                                                                  # week 1: the check-in
+    r = client.post(f"/api/calls/{call['id']}/answer").json()
+    assert r["say"][1] == i18n.v("call_purpose_checkin", "en") and r["menu"] == i18n.v("menu_checkin", "en")
+    out = key(call["id"], "2")
+    assert out["say"] == [i18n.v("say_pharmacist_will_call", "en")] and out["then"] == "reply"
+    alert = vaido_api.db.one("SELECT * FROM alerts WHERE call_id = ?", (call["id"],))
+    assert alert["type"] == "problem_reported" and "feeling worse" in alert["transcript"]
+    care = client.get(f"/api/patients/{pid}/care").json()
+    assert care["checkins"][0]["feeling"] == "worse"

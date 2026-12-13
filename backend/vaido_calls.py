@@ -19,7 +19,7 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
-from . import i18n, limits, llm, privacy, vaido_api, vaido_reply
+from . import i18n, limits, llm, privacy, vaido_api, vaido_care, vaido_reply
 from .vaido_api import clock_now, err, iso
 
 router = APIRouter()
@@ -247,6 +247,8 @@ def purpose_line(patient: dict, call: dict) -> str:
                         else i18n.v("course_end_check", lang, medicine=med["name"]))
             last = "last_day_today" if k >= n else "last_day_tomorrow"
             return f'{i18n.v("antibiotic_exact", lang, name=med["name"], n=n)} {i18n.v(last, lang)}'
+    if kind == "dose_check" and vaido_care.is_checkin(call, patient):
+        return i18n.v("call_purpose_checkin", lang)
     if kind == "welcome":       # consent first: the patient agrees on the call before hearing anything else
         return i18n.v("call_purpose_welcome" if patient_confirmed(patient["id"]) else "welcome_consent_ask", lang)
     line = i18n.v("call_purpose_dose", lang)
@@ -271,6 +273,10 @@ MENUS = {"welcome": "menu_welcome", "refill_due": "menu_refill", "refill_ready":
          "course_end": "menu_course_end"}
 
 
+def menu_for(call: dict, patient: dict, lang: str) -> str:
+    return menu("checkin" if vaido_care.is_checkin(call, patient) else call["type"], lang, patient)
+
+
 def menu(call_type: str, lang: str, patient: dict | None = None) -> str:
     from . import vaido_helpline
     if call_type in vaido_helpline.TYPES:
@@ -279,6 +285,8 @@ def menu(call_type: str, lang: str, patient: dict | None = None) -> str:
         return i18n.v("menu_refill_pickup", lang)
     if call_type == "welcome" and patient and not patient_confirmed(patient["id"]):
         return i18n.v("menu_consent", lang)
+    if call_type == "checkin":
+        return i18n.v("menu_checkin", lang)
     return i18n.v(MENUS.get(call_type, "menu_dose"), lang)
 
 
@@ -344,6 +352,8 @@ def welcome_reply(call: dict, patient: dict, key: str) -> tuple[list[str], str]:
             if not c.execute("SELECT 1 FROM alerts WHERE call_id = ?", (call["id"],)).fetchone():
                 add_alert(c, patient, "question_for_pharmacist", call_id=call["id"])
         return [i18n.v("say_pharmacist_will_call", lang)], "reply"
+    if key == "5":
+        return vaido_care.diet_lines(patient["id"], lang) or [i18n.v("say_no_diet", lang)], "menu"
     if key == "0":
         return [], "menu"
     return [i18n.v("say_invalid_key", lang)], "menu"
@@ -462,9 +472,9 @@ def answer(call_id: int):
         english = [english[0], note["intro_en"], note["text"], *english[1:]]
         note = {**note, "index": 2}
     return {**call_view({**call, "status": "answered"}), "say": say,
-            "menu": menu(call["type"], patient["language"], patient),
+            "menu": menu_for(call, patient, patient["language"]),
             "voice_note": note,
-            "english": {"say": english, "menu": menu(call["type"], "en", patient)}}
+            "english": {"say": english, "menu": menu_for(call, patient, "en")}}
 
 
 class KeyIn(BaseModel):
@@ -519,6 +529,9 @@ def _reply_for_key(call: dict, patient: dict, key: str) -> tuple[list[str], str]
         return [i18n.v("say_withdrawn", lang, pharmacy=patient["pharmacy_name"])], "end"
     if call["type"] == "welcome":
         return welcome_reply(call, patient, key)
+    if vaido_care.is_checkin(call, patient):
+        r = vaido_care.checkin_reply(call, patient, key)
+        return r if r else ([], "menu")
     if call["type"] == "refill_due":
         return refill_reply(call, patient, key)
     from . import vaido_helpline
@@ -570,7 +583,7 @@ def keypress(call_id: int, body: KeyIn):
             c.execute("UPDATE calls SET keypress = ? WHERE id = ?", (body.key, call_id))
     out = {"key": body.key, "say": say, "then": then, "lang": patient["language"]}
     if then == "menu":
-        out["menu"] = menu(call["type"], patient["language"], patient)
+        out["menu"] = menu_for(call, patient, patient["language"])
     if then == "reply":
         out["prompt"] = i18n.v("say_reply_prompt", patient["language"])
     return out
