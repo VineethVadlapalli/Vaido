@@ -198,7 +198,8 @@ App.register('carelink', {
               ${d.doctor_notes.length ? `<ul class="dv-list">${d.doctor_notes.map(n => `<li><span>${esc(n.text)}<br><small class="muted">${esc(n.doctor)} · ${when(n.at)}</small></span>
                 ${n.ask_visit ? '<span class="badge accent">Asked to see her</span>' : ''}</li>`).join('')}</ul>` : ''}
               <form id="noteForm" class="cl-note"><label class="v-field">Write to ${esc(p.pharmacist)}, her pharmacist
-                <textarea name="text" required minlength="2" maxlength="500" rows="3" placeholder="e.g. Continue the same dose. Review in 4 weeks."></textarea></label>
+                <span class="dv-wispr">${I('mic', 16)} Click in the box, hold your Wispr Flow key and speak. Read it before you send.</span>
+                <textarea name="text" required minlength="2" maxlength="500" rows="3" placeholder="Dictate with Wispr Flow, or type: e.g. Continue the same dose. Review in 4 weeks."></textarea></label>
                 <label class="ck"><input type="checkbox" name="ask_visit"> Ask ${esc(first)} to come and see me (the pharmacy tells her and her family)</label>
                 <button class="btn primary" type="submit">${I('check', 18)} Send to the pharmacist</button>
                 <p class="hint flush">Never played to the patient automatically. Her family sees only that you reviewed her record.</p></form>
