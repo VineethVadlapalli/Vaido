@@ -325,3 +325,16 @@ def test_doctor_joins_and_sees_only_patients_shared_with_them_across_pharmacies(
     relog = TestClient(main.app)
     assert relog.post("/api/auth/doctor-login", json={"mobile": "9000000666", "password": "wrong"}).status_code == 401
     assert relog.post("/api/auth/doctor-login", json={"mobile": "9000000666", "password": "secret-1"}).json()["doctor"]
+
+
+def test_your_pharmacy_by_voice_fills_fields_and_saves_the_address(world):
+    ph = pharmacy("Sri Lakshmi Medicals", "9000000101")
+    f = ph.post("/api/pharmacy/parse", json={"text": "Ganesh Medicals, owner Suresh, pharmacist Anil, phone 90000 12345, "
+                                                      "address Shop 4, MG Road, Gudur, Nellore 524101"}).json()["fields"]
+    assert f == {"name": "Ganesh Medicals", "owner_name": "Suresh", "pharmacist_name": "Anil", "phone": "9000012345",
+                 "address": "Shop 4, MG Road, Gudur, Nellore 524101", "town": "Gudur, Nellore"}
+    sid = ph.get("/api/pharmacy").json()["stores"][0]["id"]
+    r = ph.put(f"/api/stores/{sid}", json={"town": f["town"], "pharmacist_name": f["pharmacist_name"], "phone": f["phone"],
+                                           "address": f["address"]})
+    assert r.status_code == 200 and r.json()["stores"][0]["address"] == "Shop 4, MG Road, Gudur, Nellore 524101"
+    assert ph.put(f"/api/stores/{sid}", json={"town": "Gudur", "pharmacist_name": "Anil", "address": "<script>"}).status_code == 422

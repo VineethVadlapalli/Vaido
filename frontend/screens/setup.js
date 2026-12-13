@@ -20,6 +20,7 @@ App.register('setup', {
           <label class="v-field">Pharmacist<input name="pharmacist_name" required minlength="2" maxlength="40" value="${s ? esc(s.pharmacist_name) : ''}" placeholder="Name patients know" autocomplete="off"></label>
           <label class="v-field">Shop phone (optional)<input name="phone" maxlength="20" inputmode="tel" value="${s ? esc(s.phone) : ''}" placeholder="+91" autocomplete="off"></label>
           <button class="btn ${s ? 'secondary' : 'primary'} sm" type="submit">${s ? `${I('check', 16)} Save` : `${I('plus', 16)} Add store`}</button>${del}
+          <label class="v-field su-addr">Full address (optional)<input name="address" maxlength="200" value="${s ? esc(s.address || '') : ''}" placeholder="Shop no., street, area, city, PIN" autocomplete="off"></label>
         </form>`;
     }
 
@@ -31,8 +32,21 @@ App.register('setup', {
       root.innerHTML = `
         <div class="page-head"><div><h1>Your pharmacy</h1>
           <p>${none ? 'Start here: type' : 'Type'} your shop's name, place and pharmacist. Patients hear these names at the start of every call.
-            Type, or dictate with Wispr Flow into any box.</p>
+            Say it once with Wispr Flow, or type into any box.</p>
           ${(App.state.config || {}).logins ? '' : `<p class="su-mem">${I('check', 14)} This browser remembers them, and puts them back if the server restarts.</p>`}</div></div>
+        <section class="card vbar su-voice" aria-label="Say your pharmacy details">
+          <div class="vb-top">
+            <span class="vb-mic flow" aria-hidden="true">${I('mic', 26)}</span>
+            <div class="vb-body">
+              <div class="vb-title"><b>Say it once with Wispr Flow</b><span>Click into the bar, hold your Wispr Flow key and speak. Vaido fills the boxes when you pause.</span></div>
+              <form class="vb-form" id="suVoiceForm"><input id="suVoice" autocomplete="off" aria-label="Say your pharmacy details"
+                placeholder="Dictate here with Wispr Flow, or type"></form>
+            </div>
+          </div>
+          <p class="vb-say">Say <q>Sri Lakshmi Medicals, owner Ravi, store in Jayanagar Bengaluru, pharmacist Asha, phone 98480 22338,
+            address 12 Main Road, Jayanagar, Bengaluru 560041</q></p>
+          <p class="hint flush su-filled" id="suFilled" aria-live="polite"></p>
+        </section>
         ${pub ? `<p class="su-notice">This link is a shared demo: a change here applies to everyone using it.</p>` : ''}
         <section class="card"><div class="card-h"><span class="ri-sm">${I('store', 18)}</span><h2>Pharmacy</h2></div>
           <form class="card-b su-row su-ph" id="suPh">
@@ -62,6 +76,34 @@ App.register('setup', {
           pharmacist; in a chain, the owner sees every store on the <a href="#owner">Shop owner</a> screen.</p>`;
 
       root.querySelector('#suPh').addEventListener('submit', e => save(e, '/api/pharmacy', 'PUT'));
+      // One dictated sentence fills the boxes (rules on the server, nothing saved until the owner presses Save).
+      const voice = root.querySelector('#suVoice');
+      let idle;
+      const LABEL = { name: 'pharmacy name', owner_name: 'owner', town: 'place', pharmacist_name: 'pharmacist', phone: 'shop phone', address: 'address' };
+      async function fill() {
+        clearTimeout(idle);
+        const text = voice.value.trim();
+        if (text.split(/\s+/).length < 2) return;
+        let fields;
+        try { ({ fields } = await api('/api/pharmacy/parse', { method: 'POST', body: { text } })); }
+        catch (x) { toast('Could not read that. Please try again.'); return; }
+        const ph = root.querySelector('#suPh');
+        const st = root.querySelector('form[data-store]');
+        const done = [];
+        Object.entries(fields).forEach(([k, v]) => {
+          const form = (k === 'name' || k === 'owner_name') ? ph : st;
+          const box = form && form.querySelector(`[name="${k}"]`);
+          if (!box) return;
+          box.value = v; box.classList.add('su-just'); done.push(LABEL[k]);
+          setTimeout(() => box.classList.remove('su-just'), 2500);
+        });
+        const filled = root.querySelector('#suFilled');
+        filled.innerHTML = done.length ? `${I('check', 14)} Filled: ${done.join(', ')}. Check them, then press <b>Save</b>${st && fields.town ? ' on each card' : ''}.`
+          : 'I could not find the details in that. Try: “Sri Lakshmi Medicals, owner Ravi, pharmacist Asha…”';
+        if (done.length) voice.value = '';
+      }
+      voice.addEventListener('input', () => { clearTimeout(idle); idle = setTimeout(fill, 1400); });
+      root.querySelector('#suVoiceForm').addEventListener('submit', e => { e.preventDefault(); fill(); });
       root.querySelectorAll('form[data-store]').forEach(f => f.addEventListener('submit', e => {
         const id = f.dataset.store;
         save(e, id === 'new' ? '/api/stores' : `/api/stores/${id}`, id === 'new' ? 'POST' : 'PUT');
@@ -98,7 +140,7 @@ App.register('setup', {
         ph = await api(path, { method, body });
         Staff.remember(ph);
         if (ph.new_store_id) { adding = false; try { localStorage.setItem('vaido.store', String(ph.new_store_id)); } catch (x) { /* ok */ } }
-        await done(ph.new_store_id ? 'Store added' : 'Saved');
+        await done(ph.new_store_id ? 'Store added' : 'Saved', form);
       } catch (err) {
         btn.disabled = false;
         toast(err.message === 'too_many_stores' ? 'Up to 20 stores'
@@ -107,11 +149,18 @@ App.register('setup', {
       }
     }
 
-    async function done(msg) {
+    async function done(msg, saved) {
+      // Keep what is typed (or dictated) in the other cards: saving one card redraws the page.
+      const keep = [...root.querySelectorAll('form.su-row')].filter(f => f !== saved)
+        .map(f => [f.id || f.dataset.store, Object.fromEntries(new FormData(f).entries())]);
       await Staff.reload();
       if (!App.alive(epoch)) return;
       ph = await Staff.pharmacy();
       draw();
+      keep.forEach(([key, vals]) => {
+        const f = key === 'suPh' ? root.querySelector('#suPh') : root.querySelector(`form[data-store="${key}"]`);
+        if (f) Object.entries(vals).forEach(([k, v]) => { const box = f.querySelector(`[name="${k}"]`); if (box && v) box.value = v; });
+      });
       toast(msg);
     }
 

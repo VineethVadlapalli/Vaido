@@ -180,6 +180,15 @@ class StoreIn(BaseModel):
     town: str = Field(min_length=2, max_length=40)
     pharmacist_name: str = Field(min_length=2, max_length=40)
     phone: str = Field("", max_length=20)
+    address: str = Field("", max_length=200)
+
+    @field_validator("address")
+    @classmethod
+    def address_ok(cls, v: str) -> str:
+        v = " ".join((v or "").split())
+        if re.search(r"[<>{}\[\]`$]", v):
+            raise ValueError("letters, numbers and normal punctuation only")
+        return v
 
     @field_validator("town", "pharmacist_name")
     @classmethod
@@ -202,6 +211,60 @@ def rename_stores(c, pharmacy_id: int, name: str) -> None:
     c.execute("UPDATE stores SET name = ? || ', ' || town WHERE pharmacy_id = ?", (name, pharmacy_id))
 
 
+# ------------------------------------------------------------------ "Your pharmacy" by voice (Wispr Flow dictation)
+# The owner says it once: "Sri Lakshmi Medicals, owner Ravi, store in Jayanagar Bengaluru, pharmacist Asha,
+# phone 98480 22338, address 12 Main Road, Jayanagar, Bengaluru 560041". Rules only: each keyword starts a field,
+# the words before the first keyword are the pharmacy's name. Nothing is saved until the owner checks and saves.
+SETUP_KEYS = [
+    ("address", r"(?:shop |store |full )?address(?: is)?|pata"),
+    ("owner_name", r"owner(?: name)?(?: is)?|owned by|proprietor|malik"),
+    ("pharmacist_name", r"pharmacist(?: name)?(?: is)?|chemist(?: name)? is"),
+    ("phone", r"(?:shop |store )?(?:phone|mobile|contact)(?: number)?(?: is)?|number is"),
+    ("town", r"(?:store|shop|branch) (?:is )?(?:in|at)|located (?:in|at)|place(?: is)?|area(?: is)?"),
+    ("name", r"(?:pharmacy|shop|store|medical(?:s)?)(?: name)?(?: is| called)|pharmacy name|name is"),
+]
+SETUP_RX = re.compile(r"\b(" + "|".join(f"(?P<{k}>{rx})" for k, rx in SETUP_KEYS) + r")\b[\s:,-]*", re.I)
+
+
+class SetupTextIn(BaseModel):
+    text: str = Field(min_length=2, max_length=600)
+
+
+def parse_setup(text: str) -> dict:
+    text = " ".join(text.split())
+    marks = [(m.start(), m.end(), m.lastgroup if m.lastgroup in dict(SETUP_KEYS) else
+              next(k for k, _ in SETUP_KEYS if m.group(k))) for m in SETUP_RX.finditer(text)]
+    out: dict[str, str] = {}
+    first = text[:marks[0][0]] if marks else text
+    if first.strip(" ,.;"):
+        out["name"] = first
+    for i, (_, end, key) in enumerate(marks):
+        stop = marks[i + 1][0] if i + 1 < len(marks) else len(text)
+        val = text[end:stop]
+        if val.strip(" ,.;") and key not in out:
+            out[key] = val
+    clean = {k: v.strip(" ,.;:-") for k, v in out.items()}
+    if "phone" in clean:
+        digits = re.sub(r"[^\d+]", "", clean["phone"])
+        clean["phone"] = digits if 6 <= len(digits.lstrip("+")) <= 15 else ""
+    for k in ("name", "owner_name", "pharmacist_name", "town"):
+        if k in clean:
+            clean[k] = clean_name(re.sub(r"[^\w .,&'()/-]", " ", clean[k], flags=re.U))[:60 if k != "town" else 40]
+    if "address" in clean:
+        clean["address"] = clean["address"][:200]
+        if "town" not in clean:                  # "…, Jayanagar, Bengaluru 560041" → place "Jayanagar, Bengaluru"
+            parts = [p.strip() for p in re.sub(r"\b\d{6}\b", "", clean["address"]).split(",") if p.strip()]
+            if len(parts) >= 2:
+                clean["town"] = clean_name(", ".join(parts[-2:]))[:40]
+    return {k: v for k, v in clean.items() if v}
+
+
+@router.post("/api/pharmacy/parse")
+def setup_from_voice(body: SetupTextIn):
+    """Fill the 'Your pharmacy' boxes from one dictated sentence. Returns the fields it found; saves nothing."""
+    return {"fields": parse_setup(body.text)}
+
+
 @router.put("/api/pharmacy")
 def update_pharmacy(body: PharmacyIn):
     """The pharmacy's own name and owner: every call, schedule and briefing says this name."""
@@ -218,8 +281,8 @@ def update_store(store_id: int, body: StoreIn):
     if not s:
         return err("store_not_found", 404)
     with db.conn() as c:
-        c.execute("UPDATE stores SET town = ?, pharmacist_name = ?, phone = ?, name = ? WHERE id = ?",
-                  (body.town, body.pharmacist_name, body.phone, f"{s['pharmacy_name']}, {body.town}", store_id))
+        c.execute("UPDATE stores SET town = ?, pharmacist_name = ?, phone = ?, address = ?, name = ? WHERE id = ?",
+                  (body.town, body.pharmacist_name, body.phone, body.address, f"{s['pharmacy_name']}, {body.town}", store_id))
     return pharmacy()
 
 
@@ -231,8 +294,9 @@ def add_store(body: StoreIn):
     if len(p["stores"]) >= 20:
         return err("too_many_stores", 409)
     with db.conn() as c:
-        new_id = c.execute("INSERT INTO stores(pharmacy_id, name, town, pharmacist_name, phone) VALUES (?, ?, ?, ?, ?)",
-                           (p["id"], f"{p['name']}, {body.town}", body.town, body.pharmacist_name, body.phone)).lastrowid
+        new_id = c.execute("INSERT INTO stores(pharmacy_id, name, town, pharmacist_name, phone, address) "
+                           "VALUES (?, ?, ?, ?, ?, ?)", (p["id"], f"{p['name']}, {body.town}", body.town,
+                                                         body.pharmacist_name, body.phone, body.address)).lastrowid
     return {**pharmacy(), "new_store_id": new_id}
 
 

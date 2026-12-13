@@ -273,6 +273,7 @@ class VaidoDB:
         # Privacy: numbers are stored masked; the full number only encrypted, plus a keyed hash for lookups
         self.ensure_columns("patients", {"phone_enc": "TEXT", "phone_hash": "TEXT"})
         self.ensure_columns("prescriptions", {"diet_eat": "TEXT", "diet_avoid": "TEXT", "diet_note": "TEXT"})
+        self.ensure_columns("stores", {"address": "TEXT NOT NULL DEFAULT ''"})
         self.ensure_columns("family_contacts", {"phone_enc": "TEXT", "phone_hash": "TEXT"})
         with self.conn() as c:
             c.execute("CREATE INDEX IF NOT EXISTS ix_patients_phone_hash ON patients(phone_hash)")

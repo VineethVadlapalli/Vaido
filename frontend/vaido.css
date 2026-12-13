@@ -1227,3 +1227,12 @@ body[data-screen="admin"] .muted { color: var(--v-muted); }
 .ck { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; font-size: 14px; }
 .ck input { width: 20px; height: 20px; margin-top: 2px; }
 .notice { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: var(--v-sand, #FFF3E4); }
+
+/* Your pharmacy by voice */
+.su-voice { margin-bottom: 16px; }
+.su-voice .vb-mic { pointer-events: none; }
+.su-filled { margin: 6px 20px 14px; color: var(--v-brand-ink); }
+.su-filled:empty { display: none; }
+.su-addr { grid-column: 1 / -1; }
+.su-just { box-shadow: 0 0 0 3px var(--v-brand-soft); border-color: var(--v-brand) !important; transition: box-shadow .3s; }
+.su-filled svg { display: inline; vertical-align: -2px; margin-right: 4px; }
