@@ -62,7 +62,8 @@ App.register('care', {
       const lastFeel = d.checkins[0];
       root.innerHTML = `
         <div class="care-top no-print"><button class="btn ghost sm" id="back">${I('arrowLeft', 16)} Vaido Care: all patients</button>
-          <button class="btn secondary sm" id="print">${I('download', 16)} Print summary for the doctor</button></div>
+          <span><button class="btn secondary sm" id="print">${I('download', 16)} Print summary for the doctor</button>
+          <button class="btn ghost sm" id="erase">${I('x', 16)} Remove patient</button></span></div>
         <div class="page-head"><div><h1>${esc(p.name)}</h1>
           <p>${esc(LANG[p.language] || p.language)} · ${esc(p.phone)} · ${esc(p.store)}, pharmacist ${esc(p.pharmacist)}${
             p.enrolled_at ? ` · enrolled ${day(p.enrolled_at)}` : ''}${d.doctor ? ` · Doctor: ${esc(d.doctor)}` : ''}</p></div></div>
@@ -180,6 +181,11 @@ App.register('care', {
         }
       });
       root.querySelector('#print').addEventListener('click', () => window.print());
+      root.querySelector('#erase').addEventListener('click', async () => {
+        if (!confirm(`Remove ${p.name} from Vaido?\n\nThis erases her medicines, consent, calls, alerts, notes and every family and doctor access. It cannot be undone.`)) return;
+        try { await api(`/api/patients/${pid}`, { method: 'DELETE' }); sessionStorage.removeItem('vaido.care'); App.toast(`${p.name} was removed`); list(); }
+        catch (e) { App.toast('Could not remove the patient. Please try again.'); }
+      });
       window.scrollTo(0, 0);
     }
 

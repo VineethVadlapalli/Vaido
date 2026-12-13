@@ -373,3 +373,21 @@ def test_counter_flags_a_returning_patient_and_her_consent(world):
     assert k["found"] and k["name"] == "Test Patient" and k["consent"]["given"] is True and k["consent"]["purposes"]["reminders"]
     again = ph.post("/api/patients", json={"store_id": sid, "name": "Test Patient", "phone": "9848012345", "language": "te"}).json()
     assert again["id"] == pid and again["existing"] is True                                  # same record, not a new patient
+
+
+def test_pharmacist_erases_a_patient_and_her_number_reads_as_new(world):
+    ph = pharmacy("Sri Lakshmi Medicals", "9000000101")
+    sid = ph.get("/api/pharmacy").json()["stores"][0]["id"]
+    pid = enrolled(ph, "9848012345")
+    code = ph.post("/api/care/access", json={"patient_id": pid, "role": "family", "name": "Suresh", "mobile": "9000000555",
+                                             "patient_agreed": True}).json()["code"]
+    fam = TestClient(main.app)
+    assert fam.post("/api/auth/care-login", json={"mobile": "9000000555", "code": code}).status_code == 200
+    assert ph.delete(f"/api/patients/{pid}").json()["ok"]
+    assert ph.get(f"/api/patients/known?store_id={sid}&phone=9848012345").json() == {"found": False}
+    assert ph.get(f"/api/patients?store_id={sid}").json()["patients"] == []
+    assert fam.get("/api/carelink/view").status_code in (401, 403)              # family access ends with her record
+    assert ph.delete(f"/api/patients/{pid}").status_code == 404
+    other = pharmacy("Other Medicals", "9000000202")                           # another pharmacy cannot erase her
+    pid2 = enrolled(ph, "9848012399")
+    assert other.delete(f"/api/patients/{pid2}").status_code == 404

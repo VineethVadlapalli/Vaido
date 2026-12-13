@@ -577,6 +577,53 @@ def create_patient(body: PatientIn):
     return {"id": pid, "phone": privacy.mask(phone), "existing": bool(existing)}
 
 
+@router.delete("/api/patients/{patient_id}")
+def erase_patient(patient_id: int):
+    """Erase a patient and everything about her at this pharmacy (her right to be forgotten): consents, prescriptions,
+    medicines, calls, alerts, check-ins, family contacts, doctor notes, and every family or doctor access to her record.
+    Her mobile number then reads as a new patient at the Counter."""
+    if not db.one("SELECT id FROM patients WHERE id = ?", (patient_id,)):
+        return err("patient_not_found", 404)
+    with db.conn() as c:
+        c.execute("PRAGMA foreign_keys = OFF")   # erase in any order, then clear every row left pointing at her data
+        tables = [r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()]
+        cols = {t: {r[1] for r in c.execute(f"PRAGMA table_info({t})").fetchall()} for t in tables}
+        rx = [r[0] for r in c.execute("SELECT id FROM prescriptions WHERE patient_id = ?", (patient_id,)).fetchall()]
+        meds = [r[0] for r in c.execute(f"SELECT id FROM medicines WHERE prescription_id IN ({','.join('?' * len(rx)) or 'NULL'})", rx).fetchall()]
+        calls = [r[0] for r in c.execute("SELECT id FROM calls WHERE patient_id = ?", (patient_id,)).fetchall()]
+        def gone(t, col, ids):
+            if ids and col in cols[t]:
+                c.execute(f"DELETE FROM {t} WHERE {col} IN ({','.join('?' * len(ids))})", ids)
+        for t in tables:
+            if t in ("patients", "stores", "pharmacies", "clock"):
+                continue
+            if "patient_id" in cols[t]:
+                c.execute(f"DELETE FROM {t} WHERE patient_id = ?", (patient_id,))
+            gone(t, "call_id", calls)
+            gone(t, "medicine_id", meds)
+            gone(t, "prescription_id", rx)
+        for t, ids in (("calls", calls), ("medicines", meds), ("prescriptions", rx)):
+            gone(t, "id", ids)
+        c.execute("DELETE FROM patients WHERE id = ?", (patient_id,))
+        for _ in range(6):      # rows that pointed at what was just erased (messages on her alerts, notes on her tickets…)
+            orphans = c.execute("PRAGMA foreign_key_check").fetchall()
+            if not orphans:
+                break
+            for t, rowid, *_ in orphans:
+                c.execute(f"DELETE FROM {t} WHERE rowid = ?", (rowid,))
+        c.commit()
+        c.execute("PRAGMA foreign_keys = ON")
+    from . import vaido_auth
+    tenant = TENANT.get() or ""
+    with vaido_auth.conn() as a:
+        ids = [r[0] for r in a.execute("SELECT id FROM care_access WHERE tenant = ? AND patient_id = ?", (tenant, patient_id)).fetchall()]
+        for i in ids:
+            a.execute("DELETE FROM care_sessions WHERE access_id = ?", (i,))
+        a.execute("DELETE FROM care_access WHERE tenant = ? AND patient_id = ?", (tenant, patient_id))
+    vaido_auth.audit(None, "patient_erased", f"{tenant}:{patient_id}")
+    return {"ok": True}
+
+
 @router.get("/api/patients/known")
 def known_patient(store_id: int, phone: str):
     """Is this mobile number already a patient at this store? The Counter flags a returning patient and her consent
