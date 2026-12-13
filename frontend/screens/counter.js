@@ -1015,7 +1015,7 @@ App.register('counter', {
         <thead><tr><th>Patient</th><th>Language</th><th>Mobile</th><th class="num">Medicines</th><th>Consent</th><th class="num">Enrol time</th></tr></thead>
         <tbody>${patients.slice(0, 12).map(x => {
           const on = x.consent ? Object.entries(x.consent).filter(([, v]) => v).map(([k]) => k) : null;
-          return `<tr class="row-link" data-care="${x.id}" tabindex="0" title="Open in Patients">
+          return `<tr class="row-link" data-care="${x.id}" tabindex="0" title="Open in Vaido Care">
           <td><span class="who"><span class="av">${esc((x.name || '?')[0].toUpperCase())}</span>${esc(x.name)}${x.family_count ? ' <span class="badge accent">Family plan</span>' : ''}</span></td>
           <td>${esc((LANG_NAMES[x.language] || {}).english || x.language)}</td>
           <td>${esc(x.phone)}</td><td class="num">${x.medicine_count}</td>

@@ -30,9 +30,9 @@ App.register('care', {
       if (!App.alive(epoch)) return;
       root.innerHTML = `
         ${Staff.pharmTabs ? Staff.pharmTabs('care') : ''}
-        <div class="page-head"><div><h1>Patients</h1>
-          <p>Everyone enrolled at ${esc(store.town)}. Open a patient to see their medicines, food advice, how they feel each
-            week, and a summary for their doctor.</p></div></div>
+        <div class="page-head"><div><h1>Vaido Care</h1>
+          <p>Care between visits for everyone enrolled at ${esc(store.town)}. Open a patient to see their medicines, food
+            advice, how they feel each week, and a summary for their doctor.</p></div></div>
         ${patients.length ? `<label class="v-field care-search">Find a patient<input id="q" autocomplete="off" placeholder="Name"></label>
         <div class="card table-card"><table class="table"><thead><tr><th>Patient</th><th>Language</th><th>Mobile</th>
           <th class="num">Medicines</th><th></th></tr></thead><tbody id="plist">${patients.map(x => `
@@ -61,7 +61,7 @@ App.register('care', {
       const PURPOSE = { reminders: 'Medicine reminders', refill_calls: 'Refill calls', family_alerts: 'Family alerts' };
       const lastFeel = d.checkins[0];
       root.innerHTML = `
-        <div class="care-top no-print"><button class="btn ghost sm" id="back">${I('arrowLeft', 16)} All patients</button>
+        <div class="care-top no-print"><button class="btn ghost sm" id="back">${I('arrowLeft', 16)} Vaido Care: all patients</button>
           <button class="btn secondary sm" id="print">${I('download', 16)} Print summary for the doctor</button></div>
         <div class="page-head"><div><h1>${esc(p.name)}</h1>
           <p>${esc(LANG[p.language] || p.language)} · ${esc(p.phone)} · ${esc(p.store)}, pharmacist ${esc(p.pharmacist)}${

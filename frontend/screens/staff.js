@@ -9,7 +9,7 @@ const Staff = (() => {
     ['Pharmacy', [
       { id: 'counter', icon: 'counter', label: 'Counter' },
       { id: 'inbox', icon: 'bell', label: 'Alerts', count: 'inbox-count' },
-      { id: 'care', icon: 'users', label: 'Patients' },
+      { id: 'care', icon: 'users', label: 'Vaido Care' },
       { id: 'pickups', icon: 'store', label: 'Pickups', count: 'pk-count' },
       { id: 'owner', icon: 'chart', label: 'Shop owner' },
       { id: 'setup', icon: 'edit', label: 'Your pharmacy' },
