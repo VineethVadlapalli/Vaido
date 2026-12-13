@@ -2,17 +2,26 @@
 
 *Formerly Dawa Saathi.*
 
-**Refill retention and medicine understanding for neighbourhood pharmacies in India.**
-At the counter the pharmacist confirms the prescription and enrols the patient in about 20 seconds, with consent.
-The patient hears their dose schedule in Telugu, Kannada or Hindi, gets short two-way voice calls on any basic phone,
-and presses 1 when a refill is due so the pharmacy keeps the medicine ready. The owner sees how many refills Vaido brought back.
+**The pharmacist speaks. The patient hears. Her family and her doctor stay in the loop.**
 
-**Try it:** https://dawa-saathi-1.onrender.com (open **Demo mode** → *Start / reset demo* → step 1). It is a shared
-demo with made-up data on a free server: the first load can take about a minute.
+Vaido is a care platform for India's neighbourhood pharmacies. At the counter the pharmacist dictates the prescription
+(with Wispr Flow), confirms it, records the patient's consent and enrols her in about 20 seconds. Within seconds her
+phone rings: a call in Telugu, Kannada, Hindi or English, on any basic phone, from her own pharmacy. After that Vaido
+calls her with dose checks and refill reminders, the pharmacist sees every problem she reports, her family follows
+along in the family app, and her doctor sees how she is doing between visits and writes back to the pharmacist.
+
+**Live:** https://dawa-saathi-1.onrender.com (free server: the first load can take about a minute)
+
+| Who | How to get in |
+|---|---|
+| Pharmacy | **Sign up** (pharmacy name, mobile, password). Each pharmacy gets its own private database. |
+| Doctor | **Doctor** tab → *Join as a doctor* (registration number and council), or sign in |
+| Family member (or a doctor without an account) | *Family member or doctor? Sign in with your code*: the mobile number and the 6-digit code from the pharmacist |
+| Anyone curious | **Try the demo (made-up data)**: a shared sandbox with ~120 simulated patients and the guided demo script |
 
 > **Vaido does not give medical advice. It repeats what your doctor and pharmacist decided.**
-> Calls ring an on-screen phone by default. Real calls (Twilio) are optional and only ever dial numbers on an
-> allowlist of people who agreed to be called: see [`docs/real_calls.md`](docs/real_calls.md).
+> Real calls (Twilio) only ever dial numbers on an allowlist of people who agreed to be called; everyone else gets an
+> on-screen phone. See [`docs/real_calls.md`](docs/real_calls.md).
 
 ## Why I built this
 
@@ -27,36 +36,74 @@ every month is her pharmacist, so Vaido gives the pharmacist a voice that reache
 on any phone.
 
 **Built with Wispr Flow.** We used Wispr Flow while building Vaido, and inside the product it is how the pharmacist
-talks to Vaido: dictating a prescription into the counter's voice bar, or a reply in the Alerts screen that the
-patient hears in her own language.
+talks to Vaido: dictating a prescription into the counter's voice bar, the pharmacy's details in one sentence, a
+question to Vaido support, or a reply in the Alerts screen that the patient hears in her own language.
+
+## What Vaido does
+
+One platform, one patient record, four views. Each person sees only what the patient agreed to share.
+
+| | What they do in Vaido |
+|---|---|
+| **Pharmacist** (Counter, Alerts, Pickups, Vaido Care) | Dictates the prescription; Vaido reads every line back and nothing goes out until it is confirmed. Records consent per purpose. A returning patient is recognised by her number (*Already enrolled · Consent given*, or *Calls stopped*), never duplicated. Sees problems patients report, refill orders, how each patient feels week by week, and the doctor's notes. Gives family and doctor access, and can remove a patient and everything about her. |
+| **Patient** | Needs no app. Short calls in her language that name the pharmacy: a welcome call about 15 seconds after enrolment, dose checks (press 1 took it, 2 a problem), refill reminders, a weekly "how do you feel?", and food advice from her pharmacist. Any problem gets "Your pharmacist will call you". Pressing 9 stops every call. |
+| **Family** (family app) | *Today*: did she take her tablets, how she feels, the next call, her doctor's requests, a button to call the pharmacy. *Medicines*: morning / afternoon / night and run-out dates, food advice. *Updates*: a timeline of calls, check-ins, alerts and doctor reviews. The family never sees the doctor's clinical note. |
+| **Doctor** (Vaido for doctors) | *My patients* from every pharmacy that shared one with them. Per patient: is she taking her medicines (last 4 weeks of calls), how she feels week by week, alerts, medicines by time of day, food advice. Writes a note to the pharmacist and can tick *Ask her to come and see me*: the pharmacist gets a red badge and the family sees the request. |
+| **Vaido team** (Admin) | Every pharmacy and store, enrolments, consents, call outcomes (numbers masked), pharmacy sign-ins and password resets, doctor verification against the medical council register, and the support desk. |
+
+### How a doctor joins
+
+Through the patient's pharmacy. The prescription names the doctor; the pharmacist, with the patient's consent, gives
+that doctor access and sends a one-tap WhatsApp invite with a link and a code. The doctor opens that one patient
+with no sign-up; if it is useful, they join with their registration number, the Vaido team verifies it, and from then
+on every patient shared with their mobile number appears in *My patients* automatically, across pharmacies.
+
+### The loop, end to end
+
+1. **Counter:** the pharmacist dictates *"Metformin 500, one zero one, after food, regular"*; Vaido fills the form and reads it back; the pharmacist confirms, adds food advice, records consent and taps **Enrol**.
+2. **Welcome call** (about 15 s later): names the pharmacy, asks for consent on the call (press 1), explains the schedule. Press 5 hears the food advice.
+3. **Daily:** dose-check calls 30 minutes after her last dose; weekly *better / same / worse*.
+4. **Problem:** she presses 2 or says she feels unwell → an alert on the pharmacist's screen with her words; she hears only "Your pharmacist will call you".
+5. **Refill:** before her medicine runs out Vaido calls; she presses 1 and the order appears in Pickups; "your medicine is ready" call; she collects it, and the owner sees the refill counted in rupees.
+6. **Family** see all of it in the family app and get a call if she misses two calls in a row.
+7. **Doctor** reviews her record between visits and writes back; *Ask her to come and see me* reaches the pharmacist and the family.
+
+## Business model (planned, not yet proven)
+
+- **Pharmacy store plan: the main business.** Starter ₹499 a month (up to 100 patients), Standard ₹899 (up to 250). The value is refills that would otherwise be lost; the pilot measures it.
+- **Family plan (optional):** a small monthly fee paid by a son or daughter for the family app and alerts.
+- **Doctors (next):** a software fee for the doctor view, or a booking fee when a visit is set up through Vaido. No commission on consultation fees.
+- **The patient never pays.**
+
+## Data and privacy
+
+- **Each pharmacy has its own SQLite database.** Accounts, sessions, doctors and family/doctor access live in a separate `accounts.db`. No pharmacy can see another's patients.
+- **Phone numbers are never stored readable:** masked for display, encrypted for the dialler, and a keyed hash to recognise a returning patient (`backend/privacy.py`).
+- **Consent first, per purpose** (reminders, refill calls, family alerts), recorded with who took it and how; on the welcome call she can agree by pressing 1; pressing 9 on any call withdraws it.
+- **Family and doctor access only after the patient agrees**, one patient at a time, revocable, with the last time it was opened. Doctors are verified by the Vaido team before being marked verified.
+- **Right to be forgotten:** *Remove patient* erases her medicines, consent, calls, alerts, notes and every family or doctor access.
+- **Backups:** the free host wipes its disk on every restart, so every database that changed is snapshotted every 30 s to a private Supabase Storage bucket and restored on start (`backend/vaido_backup.py`).
 
 ## Run it
 
 ```bash
-cp .env.example .env              # optional: SARVAM_API_KEY=... for natural Indian voices (never commit it)
+cp .env.example .env              # optional keys (never commit them): SARVAM_API_KEY, GEMINI_API_KEY, Twilio
 docker compose up --build -d      # http://localhost:8080
-docker compose exec vaido python -m backend.seed_demo          # demo pharmacy: 3 stores, ~120 patients
+docker compose exec vaido python -m backend.seed_demo          # demo sandbox: 3 stores, ~120 patients
 docker compose exec vaido python -m backend.cache_demo_audio   # pre-record every demo sentence (needs the key)
 ```
 
 Without Docker: `python -m venv .venv && .venv/bin/pip install -r backend/requirements.txt`,
-then `.venv/bin/uvicorn backend.main:app --port 8080`. Tests: `.venv/bin/python -m pytest -q backend/tests`
-(or `docker compose run --rm vaido python -m pytest -q backend/tests`).
+then `.venv/bin/uvicorn backend.main:app --port 8080`. Tests (471): `.venv/bin/python -m pytest -q backend/tests`.
 
-- **No keys needed to start.** Without `SARVAM_API_KEY` the app says *"Sarvam key not set: using browser voice"*
-  and keeps working with the browser's own voice.
-- **Optional second model.** With `GEMINI_API_KEY` (a Google AI Studio key), Google Gemini sorts a patient's reply or a
-  support question when Sarvam's model fails or is switched off (`backend/llm.py`). Like Sarvam, it may only pick from a
-  fixed list; rules run first and a symptom can never be downgraded.
-- **Calls ring an on-screen basic phone by default.** With `CALL_PROVIDER=twilio` and Twilio credentials, a call to
-  a number on `REAL_CALL_NUMBERS` also rings that real phone (same scripts, same keys, signed webhooks, a daily
-  limit per number). The made-up demo patients are never dialled. Setup: [`docs/real_calls.md`](docs/real_calls.md).
-- **All demo data is made up** and labelled *Demo data* on screen. `seed_demo` replaces every Vaido patient
-  (Round 2 data is not touched); so does *Start / reset demo* in Demo mode.
+- **No keys needed to start.** Without `SARVAM_API_KEY` the app says *"Sarvam key not set: using browser voice"* and keeps working.
+- **Models only sort, never speak.** Sarvam's model sorts a patient's reply or a support question into a fixed list of categories; Google Gemini (`GEMINI_API_KEY`) takes over if Sarvam fails (`backend/llm.py`). Rules run first, the more cautious answer wins, and a symptom can never be downgraded. Patients only hear reviewed templates.
+- **Real calls (optional):** `CALL_PROVIDER=twilio` with Twilio credentials and `REAL_CALL_NUMBERS` (allowlist). Same scripts and keys as the on-screen phone, signed webhooks, at most 10 calls per number per day. Setup: [`docs/real_calls.md`](docs/real_calls.md).
+- **All demo data is made up** and labelled *Demo data* on screen.
 
-## The finale demo (Demo mode → Demo script)
+## Demo mode (made-up data)
 
-Open **Demo mode** in the sidebar and press **Start / reset demo**, then the big button once per step.
+On the sign-in page, **Try the demo** → **Demo mode** → **Start / reset demo**, then the big button once per step.
 Left: the staff screen. Right: the patient's basic phone. Every step uses the real screens and API; the phone's
 autopilot only answers and presses the keys a patient would.
 
@@ -74,7 +121,7 @@ autopilot only answers and presses the keys a patient would.
 | 10 | She collects it | A refill kept, counted in rupees |
 | 11 | Ramesh (34, Kannada, smartphone): antibiotic last-day call | "Take exactly as your doctor prescribed for 5 days" |
 | 12 | Lakshmamma misses two calls | Pharmacist alerted; her son's phone rings with a family alert, he presses 2 |
-| 13 | Owner: closing briefing in Telugu, and the payback | Counts and rupees spoken in Telugu, no patient names; margin on refills brought back vs the ₹699 plan (assumptions, labelled) |
+| 13 | Owner: closing briefing in Telugu, and the payback | Counts and rupees spoken in Telugu, no patient names; margin on refills brought back vs the planned store plan (assumptions, labelled) |
 
 The ~120 other patients are **simulated**: their calls, refills (kept and lost) and alerts are written when the
 demo clock moves, so the dashboard keeps changing as days pass. They never ring the demo phone.
@@ -96,37 +143,41 @@ Shop owner → **Coming next**, **Intended use**, footer **A / A+ / A++**.
   interaction checks, no symptom triage, no "stop / continue / take more". Any problem gets "Your pharmacist will
   call you." The line *"Vaido does not give medical advice. It repeats what your doctor and pharmacist decided."*
   is on every screen. See **Intended use** in the app.
+- **Models only sort.** What a patient hears is always a reviewed template in her language, never model text.
+- **Doctor notes go to the pharmacist**, never played to the patient automatically; the family sees only that the doctor reviewed her record or asked to see her.
 - **No substitution.** No automatic brand or generic swaps.
-- **Consent first**, recorded per purpose (reminders, refill calls, family alerts). Pressing 9 on any call stops calls.
-- **Calls must not sound like fraud.** Each call names the pharmacy and pharmacist, says it is automated, never
-  names a disease in the first sentence, and reminder calls end within 45 s (a call-back the patient asked
-  for can run to 90 s).
+- **Consent first**, recorded per purpose. Pressing 9 on any call stops calls.
+- **Calls must not sound like fraud.** Each call names the pharmacy, says it is automated, never names a disease in
+  the first sentence. Reminder calls end within 45 s; the welcome call can run to 180 s.
 - **Antibiotics:** "Take exactly as your doctor prescribed for N days." Never "stop when you feel better".
 - **The strip QR reader reads the label.** It never claims a medicine is genuine.
-- **Keys** live only in `.env` (git-ignored), never in code or in the browser.
+- **Keys** live only in `.env` (git-ignored) or the host's environment settings, never in code or in the browser.
 
 ## Repo map (Vaido)
 
 | Path | What |
 |---|---|
-| `backend/vaido_api.py` | Counter: patients, prescriptions, consent, enrolment, call plan, demo clock |
-| `backend/vaido_calls.py` | Call engine: ringing, keypresses, voice replies, pharmacist inbox |
+| `backend/vaido_auth.py` | Sign-ins: pharmacies, the Vaido team, family/doctor codes, doctor accounts; which screens each may use |
+| `backend/vaido_api.py` | Counter: patients (returning-patient check, remove), prescriptions, consent, enrolment, call plan, "Your pharmacy" by voice |
+| `backend/vaido_care.py` | Vaido Care: the patient's full record, family and doctor access, the family app and doctor views, doctor notes |
+| `backend/vaido_doctors.py` | Doctor sign-up and sign-in, *My patients* across pharmacies, verification by the Vaido team |
+| `backend/vaido_calls.py`, `backend/vaido_reply.py` | Call engine: ringing, keypresses, routing a spoken reply (never answering it), pharmacist inbox |
+| `backend/vaido_twilio.py` | Real calls: allowlisted numbers only, signed Twilio webhooks, Sarvam audio, the call scheduler |
 | `backend/vaido_refills.py`, `vaido_courses.py`, `vaido_family.py` | Refills and pickups, antibiotic courses, family alerts |
-| `backend/vaido_owner.py` | Owner dashboard, stock forecast, billing import, strip QR parsing |
-| `backend/vaido_depth.py`, `backend/outage.py` | Under the hood: each layer with its fallback, a step-by-step trace of any sentence, live counts, and a simulated Sarvam outage that switches itself off |
-| `backend/vaido_support.py` | Vaido support: the written guide, the AI agent (a model may only pick an article), tickets for the Vaido team |
-| `backend/vaido_voice.py` | Hands-free counter: spoken lines → draft, commands, read-back, voice consent |
-| `backend/vaido_helpline.py` | Missed-call helpline (Ask Vaido), the store's delivery switch, translated replies |
-| `backend/vaido_voicenote.py`, `vaido_briefing.py` | Family voice note (pharmacist-approved); owner's spoken closing briefing and payback |
-| `backend/vaido_twilio.py` | Real calls (optional): allowlisted numbers only, signed Twilio webhooks, Sarvam audio |
-| `backend/seed_demo.py` | Demo pharmacy + the simulated patients |
-| `backend/cache_demo_audio.py` | Offline audio for the demo story (also its end-to-end test) |
+| `backend/vaido_owner.py`, `vaido_briefing.py` | Owner dashboard, stock forecast, billing import, strip QR; spoken closing briefing and payback |
+| `backend/vaido_admin.py` | The Vaido team's view across all pharmacies (numbers masked) |
+| `backend/vaido_support.py` | Vaido support: the written guide, the AI agent (a model may only pick an article), tickets |
+| `backend/vaido_voice.py`, `vaido_meds.py` | Hands-free counter: dictated lines → draft, commands, read-back, the prescription-notation parser |
+| `backend/vaido_helpline.py`, `vaido_voicenote.py` | Missed-call helpline; family voice note (pharmacist-approved) |
+| `backend/vaido_depth.py`, `backend/outage.py`, `backend/llm.py` | Under the hood: each layer with its fallback, a trace of any sentence, Sarvam → Gemini → rules |
+| `backend/privacy.py`, `vaido_backup.py` | Phone numbers masked / encrypted / hashed; 30-second backups to private storage |
 | `backend/i18n.py` | Every patient-facing sentence in te / kn / hi / en |
-| `frontend/screens/` | Counter, Alerts, Pickups, Shop owner, Your pharmacy, Help, Patient phone, Family, Support desk, Under the hood, Demo, Intended use |
-| `frontend/card.html` | The table card for mentors (QR, three things to try, "now try to break it"); prints on one A4 page |
-| `scripts/finale_local.sh`, `docs/finale_runbook.md` | Run the demo on a laptop (port 8090), and the finale-day checklist |
+| `frontend/screens/` | `login`, `counter`, `inbox` (Alerts), `pickups`, `care` (Vaido Care), `carelink` (family app and doctor's patient page), `doctors`, `owner`, `setup` (Your pharmacy), `help`, `support`, `admin`, `demo`, `depth`, `vphone` |
+| `docs/` | `real_calls.md`, `call_script.md`, `finale_runbook.md`, `field_research.md`, `icp_and_revenue.md`, `design_system.md` |
 
-## Round 2: Dawa Saathi patient app
+## Round 2: Dawa Saathi patient app (earlier version)
+
+*Everything below describes the Round 2 app, kept for history. Its limitations (no login, no real calls, one patient) are what the Vaido finale build above addresses.*
 
 > Built for **Scaler × Wispr Flow "Build for Bharat"**, Round 2. Theme: **Healthcare access**.
 > **Round 2 live demo: https://dawa-saathi.onrender.com** · Prototype with sample data. **Not medical advice.**
@@ -156,8 +207,8 @@ Primary language: Telugu. Also Hindi, English and Kannada, including code-switch
 ## How to run (one command)
 
 ```bash
-git clone https://github.com/VineethVadlapalli/dawa-saathi.git
-cd dawa-saathi
+git clone https://github.com/VineethVadlapalli/Vaido.git
+cd Vaido
 cp .env.example .env        # optional: add SARVAM_API_KEY=... for natural Indian voices
 docker compose up --build
 ```
