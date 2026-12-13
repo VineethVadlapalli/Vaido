@@ -147,6 +147,9 @@ App.register('care', {
       drawAccess();
       root.querySelectorAll('[data-r]').forEach(b => b.addEventListener('click', () => {
         role = b.dataset.r;
+        const nameBox = root.querySelector('#accForm input[name="name"]');
+        if (role === 'doctor' && d.doctor && !nameBox.value.trim()) nameBox.value = d.doctor;
+        nameBox.placeholder = role === 'doctor' ? 'e.g. Dr. Srinivas Rao' : 'e.g. Suresh (son)';
         root.querySelectorAll('[data-r]').forEach(x => x.classList.toggle('on', x === b));
       }));
       root.querySelector('#accForm').addEventListener('submit', async e => {
@@ -155,11 +158,22 @@ App.register('care', {
         try {
           const r = await api('/api/care/access', { method: 'POST', body: { patient_id: pid, role, name: f.get('name').trim(),
             mobile: f.get('mobile'), patient_agreed: !!f.get('agreed') } });
+          const digits = String(f.get('mobile')).replace(/\D/g, '').slice(-10);
+          const site = location.origin + '/';
+          const who = f.get('name').trim();
+          const store = Staff.store() || {};
+          const msg = role === 'doctor'
+            ? (r.doctor_account
+              ? `Namaskaram ${who}, ${store.name || 'our pharmacy'} has shared ${p.name}'s medicine record with you on Vaido, with her consent. She is now in your "My patients" list: ${site}`
+              : `Namaskaram ${who}, ${store.name || 'our pharmacy'} has shared ${p.name}'s medicine record with you on Vaido, with her consent: medicines, how she feels each week, and alerts between visits. Open ${site} , tap "Family member or doctor?", enter your mobile and code ${r.code}. To see all your patients from every pharmacy in one place, tap Doctor → Join as a doctor (registration number needed).`)
+            : `Namaskaram ${who}, ${store.name || 'our pharmacy'} has shared ${p.name}'s medicines and reminder calls with you on Vaido, with her consent. Open ${site} , tap "Family member or doctor?", enter your mobile and code ${r.code}.`;
+          const wa = `https://wa.me/91${digits}?text=${encodeURIComponent(msg)}`;
+          const invite = `<a class="btn primary sm wa-btn" href="${wa}" target="_blank" rel="noopener">${I('message', 16)} Send the invite on WhatsApp</a>`;
           root.querySelector('#accCode').innerHTML = r.doctor_account ? `<div class="notice"><b>${esc(f.get('name'))} has a Vaido
-            doctor account.</b><p class="hint flush">${esc(p.name)} now appears in their patient list. No code needed.</p></div>`
+            doctor account.</b><p class="hint flush">${esc(p.name)} now appears in their patient list. No code needed.</p>${invite}</div>`
             : `<div class="notice"><b>Code for ${esc(f.get('name'))}: </b>
             <span class="ca-code">${r.code}</span><p class="hint flush">Tell them: open ${esc(location.host)}, tap
-            <b>Family member or doctor?</b>, type their mobile (${esc(r.mobile)}) and this code. It is shown only once.</p></div>`;
+            <b>Family member or doctor?</b>, type their mobile (${esc(r.mobile)}) and this code. It is shown only once.</p>${invite}</div>`;
           e.target.reset(); drawAccess();
         } catch (err) {
           App.toast({ bad_phone: 'Check the mobile number', patient_consent_needed: 'Tick that the patient agreed first' }[err.message] || 'Could not give access');
