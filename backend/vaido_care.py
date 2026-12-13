@@ -10,7 +10,9 @@ from __future__ import annotations
 import json
 from datetime import datetime
 
-from fastapi import APIRouter
+import secrets
+
+from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -184,4 +186,93 @@ def patient_360(patient_id: int):
                       "missed": sum(1 for c in calls if c["status"] == "no_answer"),
                       "upcoming": sum(1 for c in calls if c["status"] == "scheduled" and c["scheduled_at"] > iso(now))},
         "alerts": alerts,
+        "doctor_notes": db().all("SELECT doctor, text, at FROM doctor_notes WHERE patient_id = ? ORDER BY at DESC LIMIT 20",
+                                 (patient_id,)),
     }
+
+
+# ------------------------------------------------------------------ family and doctor access (pharmacist gives a code)
+
+class AccessIn(BaseModel):
+    patient_id: int
+    role: str = Field(pattern="^(family|doctor)$")
+    name: str = Field(min_length=2, max_length=60)
+    mobile: str = Field(min_length=6, max_length=20)
+    patient_agreed: bool
+
+
+def tenant() -> str:
+    return vaido_api.TENANT.get() or ""
+
+
+@router.post("/api/care/access")
+def give_access(body: AccessIn, request: Request):
+    """The pharmacist shares ONE patient with a family member or the treating doctor, after the patient agreed.
+    Returns a 6-digit code once; only its hash is kept."""
+    from . import vaido_auth
+    if not body.patient_agreed:
+        return JSONResponse({"error": "patient_consent_needed"}, status_code=422)
+    if not db().one("SELECT id FROM patients WHERE id = ? AND enrolled_at IS NOT NULL", (body.patient_id,)):
+        return JSONResponse({"error": "patient_not_found"}, status_code=404)
+    mobile = vaido_api.norm_phone(body.mobile)
+    if not mobile:
+        return JSONResponse({"error": "bad_phone"}, status_code=422)
+    lh = privacy.phone_hash(mobile)
+    code = f"{secrets.randbelow(10 ** 6):06d}"
+    staff = getattr(request.state, "account", None) or {}
+    with vaido_auth.conn() as c:
+        c.execute("UPDATE care_access SET revoked_at = ? WHERE tenant = ? AND patient_id = ? AND login_hash = ? "
+                  "AND role = ? AND revoked_at IS NULL", (iso(clock_now()), tenant(), body.patient_id, lh, body.role))
+        aid = c.execute("INSERT INTO care_access(tenant, patient_id, role, name, login_hash, login_masked, code_hash, "
+                        "created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        (tenant(), body.patient_id, body.role, vaido_api.clean_name(body.name), lh, privacy.mask(mobile),
+                         vaido_auth.code_hash(lh, code), staff.get("login_masked", ""), iso(clock_now()))).lastrowid
+    vaido_auth.audit(staff.get("id"), f"care_access_{body.role}", f"patient {body.patient_id}, access {aid}")
+    return {"ok": True, "id": aid, "code": code, "mobile": privacy.mask(mobile)}
+
+
+@router.get("/api/care/access")
+def list_access(patient_id: int):
+    from . import vaido_auth
+    with vaido_auth.conn() as c:
+        rows = c.execute("SELECT id, role, name, login_masked, created_at, last_login_at FROM care_access WHERE tenant = ? "
+                         "AND patient_id = ? AND revoked_at IS NULL ORDER BY id DESC", (tenant(), patient_id)).fetchall()
+    return {"access": [dict(r) for r in rows]}
+
+
+@router.delete("/api/care/access/{access_id}")
+def revoke_access(access_id: int):
+    from . import vaido_auth
+    with vaido_auth.conn() as c:
+        n = c.execute("UPDATE care_access SET revoked_at = ? WHERE id = ? AND tenant = ? AND revoked_at IS NULL",
+                      (iso(clock_now()), access_id, tenant())).rowcount
+        c.execute("DELETE FROM care_sessions WHERE access_id = ?", (access_id,))
+    return {"ok": bool(n)}
+
+
+@router.get("/api/carelink/view")
+def carelink_view(request: Request):
+    a = request.state.care
+    d = patient_360(a["patient_id"])
+    if not isinstance(d, dict):
+        return JSONResponse({"error": "patient_not_found"}, status_code=404)
+    pharmacy = db().one("SELECT ph.name FROM patients p JOIN stores s ON s.id = p.store_id JOIN pharmacies ph "
+                        "ON ph.id = s.pharmacy_id WHERE p.id = ?", (a["patient_id"],))
+    return {**d, "role": a["role"], "viewer": a["name"], "pharmacy": pharmacy["name"] if pharmacy else ""}
+
+
+class NoteIn(BaseModel):
+    text: str = Field(min_length=2, max_length=500)
+
+
+@router.post("/api/carelink/note")
+def doctor_note(body: NoteIn, request: Request):
+    """The treating doctor writes back to the pharmacist. Shown on the pharmacist's Vaido Care page; never played to
+    the patient automatically."""
+    a = request.state.care
+    if a["role"] != "doctor":
+        return JSONResponse({"error": "doctor_only"}, status_code=403)
+    with db().conn() as c:
+        c.execute("INSERT INTO doctor_notes(patient_id, doctor, text, at) VALUES (?, ?, ?, ?)",
+                  (a["patient_id"], a["name"], body.text.strip(), iso(clock_now())))
+    return {"ok": True}

@@ -241,7 +241,8 @@ const Staff = (() => {
       ${pharmacyOnly() ? '' : '<span class="hint">Or try the made-up sample pharmacy: <a href="#demo">Demo mode</a> → Start / reset demo.</span>'}</div>`;
     return true;
   }
-  const allowed = name => name === 'login' || ROLES.some(r => r.id === name)
+  const allowed = name => (account && account.care) ? (name === 'login' || name === 'carelink')
+    : name === 'login' || ROLES.some(r => r.id === name)
     || (!pharmacyOnly() && !(account && account.role === 'demo' && name === 'admin'));
 
   return { pharmacyOnly, setAccount, account: () => account, setupFirst, allowed, pharmacy, reload, remember, storeId, store, pharmTabs, setInboxCount, setPickupCount, refreshInboxCount, loadClock, moveClock, drawDemoFlag };

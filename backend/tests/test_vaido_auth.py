@@ -247,3 +247,46 @@ def test_admin_resets_a_forgotten_password(world):
     assert c.post("/api/auth/login", json={"mobile": "9000000101", "password": "secret-1"}).status_code == 401
     assert c.post("/api/auth/login", json={"mobile": "9000000101", "password": "new-pass-7"}).status_code == 200
     assert team.post("/api/admin/accounts/99999/password", json={"password": "new-pass-7"}).status_code == 404
+
+
+def enrolled(c, mobile):
+    pid = enrol(c, mobile)["id"]
+    rx = c.post("/api/prescriptions", data={"patient_id": pid}).json()["id"]
+    c.post(f"/api/prescriptions/{rx}/confirm", json={"confirmed_by": "Asha", "medicines": [{"name": "Metformin",
+           "strength": "500 mg", "morning": 1, "night": 1, "food_timing": "after", "is_chronic": True, "confirmed": True}]})
+    c.post(f"/api/prescriptions/{rx}/diet", json={"avoid": ["sugar"]})
+    c.post("/api/consents", json={"patient_id": pid, "recorded_by": "Asha", "language": "te",
+                                  "purposes": {"reminders": True, "refill_calls": True}})
+    assert c.post("/api/enrol", json={"patient_id": pid, "prescription_id": rx}).json()["ok"]
+    return pid
+
+
+def test_family_and_doctor_see_only_their_patient_and_the_doctor_writes_back(world):
+    ph = pharmacy("Sri Lakshmi Medicals", "9000000101")
+    pid = enrolled(ph, "9848012345")
+    other = enrolled(ph, "9848054321")
+    give = lambda role, name, mobile, agreed=True: ph.post("/api/care/access", json={
+        "patient_id": pid, "role": role, "name": name, "mobile": mobile, "patient_agreed": agreed})
+    assert give("family", "Suresh", "9000000555", agreed=False).status_code == 422          # the patient must agree
+    fam_code = give("family", "Suresh", "9000000555").json()["code"]
+    doc_code = give("doctor", "Dr. Rao", "9000000666").json()["code"]
+    assert len(fam_code) == 6 and [a["role"] for a in ph.get(f"/api/care/access?patient_id={pid}").json()["access"]] == ["doctor", "family"]
+
+    fam = TestClient(main.app)
+    assert fam.post("/api/auth/care-login", json={"mobile": "9000000555", "code": "000000" if fam_code != "000000" else "111111"}).status_code == 401
+    assert fam.post("/api/auth/care-login", json={"mobile": "9000000555", "code": fam_code}).json()["role"] == "family"
+    v = fam.get("/api/carelink/view").json()
+    assert v["patient"]["id"] == pid and v["diet"]["avoid"] == ["sugar and sweets"] and "•" in v["patient"]["phone"]
+    assert fam.get("/api/pharmacy").status_code == 401 and fam.get(f"/api/patients/{other}/care").status_code == 401
+    assert fam.post("/api/carelink/note", json={"text": "hello doctor"}).status_code == 403
+
+    doc = TestClient(main.app)
+    assert doc.post("/api/auth/care-login", json={"mobile": "9000000666", "code": doc_code}).json()["role"] == "doctor"
+    assert doc.post("/api/carelink/note", json={"text": "Continue same dose. Review in 4 weeks."}).json()["ok"]
+    notes = ph.get(f"/api/patients/{pid}/care").json()["doctor_notes"]
+    assert notes[0]["doctor"] == "Dr. Rao" and notes[0]["text"].startswith("Continue")
+
+    aid = next(a["id"] for a in ph.get(f"/api/care/access?patient_id={pid}").json()["access"] if a["role"] == "family")
+    assert ph.delete(f"/api/care/access/{aid}").json()["ok"]
+    assert fam.get("/api/carelink/view").status_code == 401                                   # access taken back
+    assert pharmacy("Ganesh Medicals", "9000000202").delete(f"/api/care/access/{aid}").json()["ok"] is False

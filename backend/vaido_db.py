@@ -203,6 +203,13 @@ CREATE TABLE IF NOT EXISTS support_questions (
     ticket_id INTEGER REFERENCES tickets(id),
     created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS doctor_notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    patient_id INTEGER NOT NULL,
+    doctor TEXT NOT NULL DEFAULT '',
+    text TEXT NOT NULL,
+    at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS checkins (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     patient_id INTEGER NOT NULL,

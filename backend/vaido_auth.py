@@ -53,6 +53,25 @@ CREATE TABLE IF NOT EXISTS sessions (
     created_at TEXT NOT NULL,
     expires_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS care_access (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tenant TEXT NOT NULL DEFAULT '',
+    patient_id INTEGER NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('family', 'doctor')),
+    name TEXT NOT NULL DEFAULT '',
+    login_hash TEXT NOT NULL,
+    login_masked TEXT NOT NULL DEFAULT '',
+    code_hash TEXT NOT NULL,
+    created_by TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    revoked_at TEXT,
+    last_login_at TEXT
+);
+CREATE TABLE IF NOT EXISTS care_sessions (
+    token_hash TEXT PRIMARY KEY,
+    access_id INTEGER NOT NULL REFERENCES care_access(id),
+    expires_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS audit (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     at TEXT NOT NULL,
@@ -282,8 +301,13 @@ def logout(request: Request):
     if token:
         with conn() as c:
             c.execute("DELETE FROM sessions WHERE token_hash = ?", (hashlib.sha256(token.encode()).hexdigest(),))
+    care = request.cookies.get(CARE_COOKIE)
+    if care:
+        with conn() as c:
+            c.execute("DELETE FROM care_sessions WHERE token_hash = ?", (hashlib.sha256(care.encode()).hexdigest(),))
     r = JSONResponse({"ok": True})
     r.delete_cookie(COOKIE, path="/")
+    r.delete_cookie(CARE_COOKIE, path="/")
     return r
 
 
@@ -293,8 +317,64 @@ def me(request: Request):
         return {"role": "open", "pharmacy_name": "", "owner_name": "", "login": "", "auth": False}
     a = account_for(request)
     if not a:
+        c = care_account_for(request)
+        if c:
+            return care_view(c)
         return err("login_required", 401)
     return {**public_view(a), "auth": True}
+
+
+# ------------------------------------------------------------------ family and doctor: one patient, by a pharmacist's code
+
+CARE_COOKIE = "vaido_care"
+CARE_DAYS = 30
+
+
+def code_hash(login_h: str, code: str) -> str:
+    return hashlib.sha256(f"{login_h}:{code}".encode()).hexdigest()
+
+
+def care_account_for(request: Request) -> dict | None:
+    token = request.cookies.get(CARE_COOKIE)
+    if not token:
+        return None
+    return one("SELECT a.* FROM care_sessions s JOIN care_access a ON a.id = s.access_id WHERE s.token_hash = ? "
+               "AND s.expires_at > ? AND a.revoked_at IS NULL",
+               (hashlib.sha256(token.encode()).hexdigest(), now().isoformat()))
+
+
+def care_view(c: dict) -> dict:
+    return {"role": c["role"], "pharmacy_name": c["name"], "owner_name": "", "login": c["login_masked"],
+            "auth": True, "care": True}
+
+
+class CareLoginIn(BaseModel):
+    mobile: str = Field(min_length=6, max_length=20)
+    code: str = Field(min_length=6, max_length=6)
+
+
+@router.post("/api/auth/care-login")
+def care_login(body: CareLoginIn, request: Request):
+    lh = privacy.phone_hash(vaido_api.norm_phone(body.mobile) or "")
+    key, ip = "care:" + lh, "ip:" + client_ip(request)
+    if too_many(key, ip):
+        return err("too_many_tries", 429)
+    a = one("SELECT * FROM care_access WHERE login_hash = ? AND code_hash = ? AND revoked_at IS NULL "
+            "ORDER BY id DESC LIMIT 1", (lh, code_hash(lh, body.code.strip())))
+    if not lh or not a:
+        failed(key, ip)
+        return err("wrong_code", 401)
+    token = secrets.token_urlsafe(32)
+    t = now()
+    with conn() as c:
+        c.execute("INSERT INTO care_sessions(token_hash, access_id, expires_at) VALUES (?, ?, ?)",
+                  (hashlib.sha256(token.encode()).hexdigest(), a["id"], (t + timedelta(days=CARE_DAYS)).isoformat()))
+        c.execute("UPDATE care_access SET last_login_at = ? WHERE id = ?", (t.isoformat(), a["id"]))
+    audit(None, f"care_login_{a['role']}", f"access {a['id']}")
+    https = request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+    r = JSONResponse(care_view(a))
+    r.set_cookie(CARE_COOKIE, token, max_age=CARE_DAYS * 86400, httponly=True, samesite="lax", secure=https, path="/")
+    return r
 
 
 def reset_password(account_id: int, password: str) -> bool:
@@ -332,6 +412,12 @@ def gate(request: Request) -> tuple[JSONResponse | None, str | None]:
     if p.startswith("/api/twilio/"):
         t = request.query_params.get("p")
         return None, t if t and vaido_api.TENANT_ID.match(t) else None
+    if p.startswith("/api/carelink/"):                 # a family member's or doctor's one patient, nothing else
+        c = care_account_for(request)
+        if not c:
+            return err("login_required", 401), None
+        request.state.care = c
+        return None, c["tenant"] or None
     if p.startswith(PUBLIC):
         return None, None
     a = account_for(request)

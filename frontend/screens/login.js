@@ -11,7 +11,7 @@ App.register('login', {
     const ERR = { wrong_login: 'Mobile number or password is wrong', mobile_taken: 'This mobile already has a Vaido pharmacy: sign in instead',
       bad_phone: 'Please type a 10-digit Indian mobile number', bad_name: 'Pharmacy name: letters, numbers and simple punctuation only',
       too_many_tries: 'Too many tries. Please wait 15 minutes',
-      updating: 'Vaido is updating. Please try again in a minute', signups_full: 'Sign-ups are full right now' };
+      updating: 'Vaido is updating. Please try again in a minute', wrong_code: 'Mobile number or code is wrong. Ask the pharmacy for a new code.', signups_full: 'Sign-ups are full right now' };
 
     function draw() {
       const up = mode === 'up';
@@ -37,6 +37,15 @@ App.register('login', {
             <button type="button" class="btn secondary" id="lgDemo">${I('clapper', 18)} Try the demo (made-up data)</button>
             <p class="hint">For mentors and judges: a shared sandbox. No real patient's records.</p>
           </div>
+          <details class="card lg-care" id="lgCare">
+            <summary>${I('family', 18)} Family member or doctor? Sign in with your code</summary>
+            <form id="careForm" class="lg-form" autocomplete="on">
+              <p class="hint flush">The pharmacy gives you a 6-digit code after the patient agrees to share their care with you.</p>
+              <label class="v-field">Your mobile number<input name="mobile" required maxlength="20" inputmode="tel" autocomplete="tel"></label>
+              <label class="v-field">Code from the pharmacy<input name="code" required minlength="6" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code"></label>
+              <button class="btn primary" type="submit">${I('check', 18)} Open</button>
+            </form>
+          </details>
           <p class="hint lg-team">Vaido team: sign in with <b>admin</b> as the mobile number.</p>
           <p class="hint lg-note">${I('shield', 14)} Vaido repeats what the doctor and pharmacist decided. It never gives medical advice.</p>
         </section>`;
@@ -52,6 +61,10 @@ App.register('login', {
         pwIn.focus();
       });
       root.querySelector('#lgDemo').addEventListener('click', () => go('/api/auth/demo', undefined, root.querySelector('#lgDemo')));
+      root.querySelector('#careForm').addEventListener('submit', e => {
+        e.preventDefault();
+        go('/api/auth/care-login', Object.fromEntries(new FormData(e.target).entries()), e.target.querySelector('button[type=submit]'));
+      });
       const first = root.querySelector('#lgForm input');
       if (first) first.focus();
     }
@@ -68,7 +81,7 @@ App.register('login', {
         const me = await api(path, { method: 'POST', body: body || {} });
         App.signedIn({ ...me, auth: true });
         try { localStorage.removeItem('vaido.store'); } catch (x) { /* ok */ }
-        const next = me.role === 'admin' ? 'admin' : me.role === 'demo' ? 'demo'
+        const next = me.care ? 'carelink' : me.role === 'admin' ? 'admin' : me.role === 'demo' ? 'demo'
           : mode === 'up' ? 'setup' : (App.state.afterLogin && App.state.afterLogin !== 'login' ? App.state.afterLogin : 'counter');
         App.state.afterLogin = null;
         if (mode === 'up') toast('Your pharmacy is ready. Now add your store.');

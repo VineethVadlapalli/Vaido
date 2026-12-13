@@ -104,6 +104,23 @@ App.register('care', {
               <p class="hint">${d.family.length ? `Family: ${d.family.map(f => `${esc(f.name)} (${esc(f.relation || 'family')})`).join(', ')}` : 'No family contact.'}</p></div></section>
         </div>
 
+        <div class="ad-two">
+          <section class="card"><div class="card-h"><span class="ri-sm">${I('message', 18)}</span><h2>Doctor's notes</h2></div>
+            <div class="card-b">${d.doctor_notes.length ? `<ul class="ad-list">${d.doctor_notes.map(n => `<li><span>${esc(n.text)}<br>
+              <small class="muted">${esc(n.doctor)} · ${when(n.at)}</small></span></li>`).join('')}</ul>`
+              : '<p class="hint flush">When you share this patient with their doctor, the doctor can write to you here.</p>'}</div></section>
+          <section class="card no-print"><div class="card-h"><span class="ri-sm">${I('family', 18)}</span><h2>Family and doctor access</h2></div>
+            <div class="card-b"><div id="acc"></div>
+              <form id="accForm" class="lg-form">
+                <div class="chips"><button type="button" class="chip-btn on" data-r="family">Family member</button>
+                  <button type="button" class="chip-btn" data-r="doctor">Treating doctor</button></div>
+                <label class="v-field">Name<input name="name" required minlength="2" maxlength="60" autocomplete="off" placeholder="e.g. Suresh (son)"></label>
+                <label class="v-field">Their mobile<input name="mobile" required maxlength="20" inputmode="tel" autocomplete="off"></label>
+                <label class="ck"><input type="checkbox" name="agreed" required> ${esc(p.name)} agreed to share their care details with this person</label>
+                <button class="btn primary" type="submit">${I('key', 18)} Give access</button>
+              </form><div id="accCode"></div></div></section>
+        </div>
+
         <section class="card table-card"><div class="card-h"><span class="ri-sm">${I('clock', 18)}</span><h2>Calls</h2>
           <span class="aside">latest first</span></div>
           ${d.calls.length ? `<table class="table"><thead><tr><th>When</th><th>Call</th><th>Result</th></tr></thead><tbody>${d.calls.slice(0, 15).map(x => {
@@ -113,6 +130,38 @@ App.register('care', {
           }).join('')}</tbody></table>` : '<div class="card-b"><p class="hint flush">No calls yet.</p></div>'}
         </section>`;
       root.querySelector('#back').addEventListener('click', list);
+      // Family and doctor access: one patient each, after the patient agreed. The code is shown once.
+      let role = 'family';
+      const accBox = root.querySelector('#acc');
+      async function drawAccess() {
+        const { access } = await api(`/api/care/access?patient_id=${pid}`);
+        accBox.innerHTML = access.length ? `<ul class="ad-list">${access.map(a => `<li><span><b>${esc(a.name)}</b>
+          <span class="badge ${a.role === 'doctor' ? 'brand' : 'accent'}">${a.role === 'doctor' ? 'Doctor' : 'Family'}</span><br>
+          <small class="muted">${esc(a.login_masked)} · ${a.last_login_at ? 'last opened ' + when(a.last_login_at) : 'not opened yet'}</small></span>
+          <button class="btn ghost sm" data-rm="${a.id}">Remove</button></li>`).join('')}</ul>` : '<p class="hint flush">Nobody else can see this patient yet.</p>';
+        accBox.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', async () => {
+          await api(`/api/care/access/${b.dataset.rm}`, { method: 'DELETE' }); drawAccess();
+        }));
+      }
+      drawAccess();
+      root.querySelectorAll('[data-r]').forEach(b => b.addEventListener('click', () => {
+        role = b.dataset.r;
+        root.querySelectorAll('[data-r]').forEach(x => x.classList.toggle('on', x === b));
+      }));
+      root.querySelector('#accForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        const f = new FormData(e.target);
+        try {
+          const r = await api('/api/care/access', { method: 'POST', body: { patient_id: pid, role, name: f.get('name').trim(),
+            mobile: f.get('mobile'), patient_agreed: !!f.get('agreed') } });
+          root.querySelector('#accCode').innerHTML = `<div class="notice"><b>Code for ${esc(f.get('name'))}: </b>
+            <span class="ca-code">${r.code}</span><p class="hint flush">Tell them: open ${esc(location.host)}, tap
+            <b>Family member or doctor?</b>, type their mobile (${esc(r.mobile)}) and this code. It is shown only once.</p></div>`;
+          e.target.reset(); drawAccess();
+        } catch (err) {
+          App.toast({ bad_phone: 'Check the mobile number', patient_consent_needed: 'Tick that the patient agreed first' }[err.message] || 'Could not give access');
+        }
+      });
       root.querySelector('#print').addEventListener('click', () => window.print());
       window.scrollTo(0, 0);
     }
