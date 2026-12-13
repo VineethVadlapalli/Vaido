@@ -26,7 +26,7 @@ App.register('care', {
 
     async function list() {
       sessionStorage.removeItem('vaido.care');
-      const patients = await api(`/api/patients?store_id=${store.id}`);
+      const { patients } = await api(`/api/patients?store_id=${store.id}`);
       if (!App.alive(epoch)) return;
       root.innerHTML = `
         ${Staff.pharmTabs ? Staff.pharmTabs('care') : ''}
